@@ -4,15 +4,15 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.20；[R21 单窗口受限恢复设计](#r21)；仅 T2 设计，未实现、未独立验收，实盘 HOLD |
-| 本次窄修订 | V1.20，2026-11-27：冻结旧窗证据资格、原 `prepare_account` 双读接线、原发布与全 guard CAS 顺序，及 D21-01–07；不叠加往期 allowlist |
-| 作者 / 创建 / 更新 | YQuant Principal；2026-11-19 / 2026-11-27，Asia/Shanghai（UTC+08:00） |
-| 来源 RFC | [RFC-07-007](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r21) V1.20，§R21.1–R21.4 |
-| 来源 SPEC | [SPEC-07-007](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r21) V1.20，§R21.1–R21.6、D21-01–07 |
-| 来源任务 | T1 `t_247f4962`（run 4180，由主控核对解锁）→ T2 `t_74644667`；R20/R19 及更早阶段记录保留 |
+| 状态 / 版本 | V1.30；[R22 持仓差异有界复核](#r22)；V1.24 为 T2 已签收基线；独立验收未通过，实盘 HOLD |
+| 本次窄修订 | V1.30，2026-11-28：按 Pascal 批准，仅补明 D22-05 私有 JSON-RPC 错误解码接线与真实解码回归；业务语义、16 路径和 G3 上限不变。 |
+| 作者 / 创建 / 更新 | YQuant Principal；2026-11-19 / 2026-11-28，Asia/Shanghai（UTC+08:00） |
+| 来源 RFC | [RFC-07-007](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r22) V1.23，§R22.1–R22.3 |
+| 来源 SPEC | [SPEC-07-007](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r22) V1.24，§4.6、§R22.1–R22.5、D22-01–07 |
+| 来源任务 | T1 `t_4bed6b88`（run 4203）→ T2 `t_0753a57f`（V1.22 未签收；V1.23 run 4208 REVISE；V1.24 run 4209）；补证输入 `data/reports/2026-11-28-btc5m-inventory-reconciliation/evidence/r22-bsc-payout-projection.json`（SHA-256 `f0241dbdda08b3959f404ac4860c7b1d191a9771a308e093ecf20f14cc3a1023`）；R21 `t_74644667` 等为历史设计 |
 | ROOT | /home/pascal/workspace/yquant-investment |
 | BOT | ROOT/skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits |
-| 后续 | 本卡仅修改本 Design；RFC/SPEC 保持 T1 冻结字节（其“Design 未交付”是 T1 时点说明）。主控核对后另行决定 T3，随后独立 Validate；不解锁历史卡，不部署、不启动交易 |
+| 后续 | R22 业务范围仍以 V1.28 的最终收敛为准。沿用原 Implement 与独立 Validate；没有生产授权、不解锁历史卡。 |
 
 历史 V1.1 Amendment 记录（非本轮 source pointer）：RFC V1.0 SHA256=`38356736b1132689a276be720eed9ff1cd9c009d3d02a0342f9e595f8f8d8416`、SPEC V1.0 SHA256=`12f8afda7b29026fe9139d49024a92b096a91b7b96411a94718de49cb114d873`当时重新核对一致；原 Design V1.0 SHA256=`58562e2b78c606467b2d8ca60e67493fec49592371857ae85d53aa75c7f2ec49`为当时基线。V1.1只细化内部模块/测试，不升级wire。本轮 source、身份与范围以下节为准，不能把历史未完成清单当R16重建授权。
 
@@ -689,7 +689,7 @@ Canonical `tools/predictfun/btc5m_launch.py` 仅机械归位获准旧 wrapper �
 
 ## 1. 设计结论与范围
 
-继续唯一 RoundTaker → DecisionCore → Broker → PredictFunTrader。显式新候选共用 phase1_net_shares，live 不创建 PaperCash；原 LiveState 保存实际金额/份额/预占/水位，新增运行元数据及原子量投影，不另建交易主账。Mongo 只记录一次 ARMED 拒绝屏障，不恢复余额、不自动续跑。健康单进程可做不同轮次的合法交易；任何停手/未知不可自愈回 READY；WAIT_CASH 是唯一可撤销的等待：claim 与已确认官方结果逐atoms精确相等时可清回 READY，其余仍停。
+继续唯一 RoundTaker → DecisionCore → Broker → PredictFunTrader。显式新候选共用 phase1_net_shares，live 不创建 PaperCash；原 LiveState 保存实际金额/份额/预占/水位，新增运行元数据及原子量投影，不另建交易主账。Mongo 只记录一次 ARMED 拒绝屏障，不恢复余额、不自动续跑。健康单进程可做不同轮次的合法交易；硬停或未知提交不可自愈回 READY。WAIT_CASH 仍仅按原 R16 精确现金条件解除；R3 官方结果复核独立。R22 是第三种内部只读观察，只按自身证据/截止清除，不是可撤销的硬停，也不代清其他阻断；见 [§R22](#r22)。
 
 原 T2 唯一新增文件是本文；本次 Amendment 唯一可修改文件仍是本文。下文方案均为目标合同；部分接缝已由 L1 落盘，当前已见能力与尚待实现项严格按§2增量说明区分，不能把 planned implementation 当已执行结果。当前不构建、运行业务、读交易秘密、连接 Mongo/私有 API/RPC、真实签名/认证/订单/取消/资金、发外部告警、改服务/调度/权限/profile/依赖或 commit/push。不能以文档静态通过证明可上线或有 alpha。
 
@@ -1436,10 +1436,119 @@ Implement 若获主控批准，保留真实 RED、正例 GREEN、变异矩阵、
 
 本次交付只有 Design 文档及静态核对，无交易/账户代码、launcher、Mongo、activation、网络、构建、pytest、commit/push；没有创造新的启动许可。后续离线候选如不通过则不采用，保留既有绑定、旧 stop/guard/activation 和接管，不在共享树整体回退；如果以后单独获准部署，仍须原授权和原入口按当前身份做 fresh 双读及原 Handoff。Design、Implement 或离线 Validate 通过均不证明账户已核清、guard 可撤或生产可启动；实盘状态 **HOLD**。
 
+<a id="r22"></a>
+
+## R22：当前 run 持仓差异的 120 秒有界复核（2026-11-28，V1.30）
+
+**T2 仅裁定设计合同；签收与模型实证以看板为准。** V1.22 是 run 4205 fallback 留下的未签候选；后续失败记录保留。运行时以 Broker 提交的本 run 观测锚、同 lane 两段有界现金流水 census 及同 tx 的 condition/token/Q/P 兑付腿为证。补证是历史只读观察，不是旧 run 的生产资格、provider SLA 或全局共识证明；历史样本不回填、不入库。基线 ROOT `a72fb64567b4d446372285e4f3c12c1af65adb23`、BOT `f80214c4247813729a13025d7e7c267f6606ff43`；保留 §R22.5 所列已有 dirty。对照 [RFC §R22](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r22)、[SPEC §R22](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r22)、[归因报告 §1–3](../../../data/reports/2026-11-28-btc5m-inventory-reconciliation/report.md) 及 [r22-bsc-payout-projection.json](../../../data/reports/2026-11-28-btc5m-inventory-reconciliation/evidence/r22-bsc-payout-projection.json)。报告的 2.680s 是两次观察的间隔，不是 API 延迟、独立兑付回执或旧 run 的恢复资格。R3、R16 和启动/接管不改；不新增交易/资金权限、历史水位、可调项或运行入口。
+
+**R22 最终范围（2026-11-28，按 Pascal 裁定）：** 只支持一个可唯一归属的目标结算恢复。允许保留一个已证实的组合：目标派彩在 A 段已证明，C 段最多另有一笔同批可独立核销的派彩，每笔有独立完整证据；已证且已应用的原成交现金腿仍逐笔核对。A 段出现独立新派彩、C 段超出这个组合、第二处结算持仓差异，或另有不同目标的 R16 现金等待与 R22 重叠，均不支持自动恢复：已确认超范围走原保护性硬停，不在本批做部分核销、不发可交易凭证、不新增风险；不可读、缺证及已有更早硬停仍走原分类和首因。原 R3 优先级和原 R16 单独行为不变。硬停后仅复用原安全收尾，能按原路径证实的事实可如实记账；未闭合则如实留作待对账，不新增停后恢复或补证流程。完成这一范围并经独立验收即收口，不再扩展结算组合。
+
+### R22.1 原生产路径与唯一候选入口
+
+1. **适配器已有：** `account.rs::ChainRead::{position,position_balance}` 校验 token 路由后取同 owner ERC-1155 链量；`position` 把 REST/链不等变成原 `positions / INVENTORY_MISMATCH`。`account/runtime_claims.rs::read_runtime_account_observation` 保留完整 `/positions`→原全页 history/matches、并行 `/account`、open orders、chain、抵押/签名绑定和所有 position proof，及原腿错误优先级。仅受控 runtime 用 `position_balance` 累积同次事实（每 token 的 REST 和链量、绑定路由、block），其他调用仍用严格 `position`。拿全批后才能判断恰一个 `REST=Q>0 / 链=0`；第二差异、块/身份/route 矛盾、缺页及反方向均不得吞掉。普通启动/legacy 返回及正常快路径语义不变。**锚候选不等于可信锚：** adapter 只把 `ChainRead` 保留的 hash（`account.rs:217–247`）与该批固定块等事实暂存至 §R22.1(5) 单批作用域；可信 `A0` 只存 Broker 当前受控 run，按 §R22.2/§R22.4 提交，不进公共结果或持久层。
+2. **新私有分流：** 适配器在 runtime 出口用 crate 内部 typed marker 携带同次待裁决事实，不进入 `RuntimeAccountObservation` 成功分支；可用既有 `anyhow::Result` 的类型承载，在 `account_read_error` 映射及 Gate 成功/失败记录前分支，Broker 必须在 `account_failure_reason`/`public_account_error` 前消费，不用错误文案、公共 `VenueError` 或 schema 表达。marker 另带同批 `{block_number, block_hash, timestamp, collateral_atoms}`、所用 `Anchor` 及 §R22.2 的 `CashProof`/`ProofUnavailable`；`PayoutRedemption`/ERC-1155/ERC-20 事件的本地解码（alloy `sol!`，无新依赖）只在 `account/runtime_claims.rs` 定义。缺失结果不能靠 `official_settlement` 的 `None` 判断：`startup_history.rs:517–555` 同样把身份矛盾、缺字段和不确认收成 `None`。针对这一目标须取 `settlement_market` 原始当前轮次，由 `live_accounting.rs::apply_official_result` 共用的只读裁决核 `same_round`、原 `settle_from_facts`、配对 token、截止/报价/官方事实及修订；正常未发布须可证，不能把 verdict 不明作为等待。R3 独占其目标官方重试时，额外复核不调用该目标官方接口；仅可消费该原批本次已证事实，不借缓存跨批。
+3. **Broker 才裁决准入：** `live.rs::check_runtime_account` 原 State→锁外账户批→State；冻结并重核 next-attempt、执行代、当前 Closed 批、baseline、已记 claims/pending/outcome、账务和风险围栏。`claims::closed_inventory` 的净额存在、Closed 和预留零只是入口索引，不代替原 `Accepted` 订单/venue ID/签名、Final 完整页/成交/费用限域、完整 watermark、`net_cash`/`net_inventory` 全已应用的证明。复用 `apply_snapshot_detailed`、`closed_execution` 接受的已核读代及 `with_runtime_claim_read_fence`；若原 sync 已消费同一执行的后续等价读代，可重新取完整证据，不改 T0；未被 sync 消费的并发代、经济变更或读批中漂移则按原冲突。目标按 run/window、完整 `OrderIdentity`、轮次/route/合约、token/side 唯一归属，且经验证 `ends_at <= now.utc`；历史或其他未分离经济 owner 不能匹配。未知提交、未核清订单/预留、外部资产/现金不符照原失败。原正 claim 待到账只有 §R22.2 规定的同目标、原可解释证据才能保持等待，不等同新账户成功。
+4. **等待是第三种内部结果：** `check_runtime_account` 内部区分 `Complete`、R22 `Observing`、原 `Err`；未安排读的调用亦不得记成功。调用者不能将兼容的 tick 返回值、适配器成功或账面差异候选作为 receipt。准入/维持时清 `account_read` 和 `pending_candidate`，不可为该批组装 `complete` reconciliation、不可记 adapter/Broker snapshot/read 成功或清 failure streak；原 transient 才走原分类/计时，其他不合格走原硬停。R22 必须进入 `ControlledLiveState::may_add_risk`，由所有原准备/最终 `with_send_permit` 路径读到；§R22.1 不放出旧候选、预占、签名、提交、赎回，不用 `CASH_PENDING` 代记候选。旧敞口、loss、原 mark/执行监督及原已证官方事实继续走原 owner。
+5. **批绑定：** 沿现有 `OrderVenue::runtime_account_observation` 委托，不改 trait。Broker lane 的单批作用域携带 proof 目的、`A0` 或固定 A、目标、已应用执行证据、时钟/预算与当前官方事实；普通受控完整批仅交回锚候选。`settlement_market` 经 `predict_fun.rs:901–924,996–998` 的 `read_market` 投影成无原生 condition 的 `TradableMarket`（`venue.rs:951–978`），因此仅在该作用域由原成功 `read_market` 同次交回原生 condition、配对 token 和 route；不从更新过的市场缓存或 `polymarket_condition_ids` 补齐，不重复发官方请求。adapter 在同一 observation future 内跑 census，不 spawn、不持 State、不写可信锚；作用域随该批销毁。R22 已活跃即使 REST 已零也先走私有待裁决出口；Broker 提交并通过原审计前不发成功信号。活跃 R3 所锁目标只消费原重试该批的同一份官方事实；「未调度」、观察或无新鲜完整 receipt 不得令 R3 成功。
+
+### R22.2 现金及兑付来源证明（最终支持范围见 §R22）
+
+主控补证见 [r22-bsc-payout-projection.json](../../../data/reports/2026-11-28-btc5m-inventory-reconciliation/evidence/r22-bsc-payout-projection.json)（schema `btc5m-r22-history-proof-v1`，`observed_utc=2026-11-28T04:53:58+00:00`，SHA-256 见元数据）。它显示历史块 136148794 的成功 receipt 在 log 653–657 依次绑定本账户 ERC-1155 出份额、路由 burn、CTF 付款、同 condition/indexSet=1 的 `PayoutRedemption` 和路由付款回本账户，Q/P 均为 `2332400000000000000` atoms；历史区间 `(136148786,136148807]` 的两来源 header 和 7 个候选块 receipts 对照（668 份 / 7235 日志）观察到仅这一笔抵押流入、无流出，且档案余额前后与原审计逐 atom 相等。补证的锚 hash 是重建的；历史路由不授权、覆盖不是 trie/共识验证、观察延迟不是 SLA。不得回填或用于旧 run 恢复。
+
+**生产合同（每段仅在原 account lane 的同一次批内）：** `A0={block_number, block_hash, timestamp, collateral_atoms, identity/route, run binding}` 只取最近一次经 Broker 核清、成功提交且原审计输出成功的同 run/同账户/同 route 完整观测。adapter 不写可信值；未调度、提前返回、等待、冲突、未知风险、审计失败或代变化均不推进；普通启动/legacy 不读写。锚仅在内存，绑定当前 `run_context`（identity/digest）；上下文变更、run 结束或重启即失效，不跨 run/window 复用。准入批 census 为 `(A0.block,A.block]`，闭合批为 `(A.block,C.block]`；A 固定为首次合格差异块，不因重试重锚，C 是该闭合批块；三点皆为实际固定块和现金值。无锚或起点超预算则准入硬停，不改用推算值/历史补证/较近任意块；同高仅 hash 且现金相同才是空区间，回退或已确证重组属冲突。
+
+1. **header 全集：** 用已允许的 `eth_getBlockByNumber(number,false)` 取 `number/hash/parentHash/logsBloom/transactions`，覆盖整段及左锚，并核实固定块读结束时两端仍为预期 canonical hash。要求字段齐备、逐高连续、父链相接、两端 hash 与观测吻合；缺字段、缺块和读失败不能证明覆盖；可比较的 hash/高度/父链矛盾按第 7 条硬停。
+2. **candidate 过滤：** 仅当 header `logsBloom` 同时命中「抵押 USDT 合约地址、ERC-20 `Transfer` 签名、本账户 owner topic」三者才是候选块；bloom 负例直接排除（对合规 header 无假阴性），命中只是候选、不是流事实。
+3. **两层全集，分别验证：** 先按 header `transactions` 的索引和 hash 校验 `eth_getBlockReceipts(blockNumber)` 一一覆盖，无缺失、多出、重复或 `null`；receipt 的 `transactionIndex/transactionHash/blockHash/blockNumber/status` 必须可验，失败 tx 不得有日志。再用同一既有受信链出口的 `eth_getTransactionReceipt(txHash)` 对每份 receipt 独立按 hash 取完整、未过滤 `logs`，逐项比对两种读法的 receipt 身份/状态及有序日志（地址、topics、data，以及原 `account.rs:681–707` 的身份/`removed` 检查）；按 tx 索引串联的块内 `logIndex` 必须从 0 连续。缺项、短集、无法核对或任何差异均拒绝；两个日志数组存在且都是空也必须经上述核对。**tx 齐全、logIndex 连续或 bloom 相等单独不能证明没有静默丢日志**，包括尾部或重复 bloom 位的日志。此合同以已验证为 canonical 且完整的单 tx receipt 读为参照，仍信任原 RPC 的一致性；同源两接口一致失真不能被证明排除，不是跨源共识或 trie 证明，不能验证该读面就不启用。已证明的身份冲突不得当缺页重试，任何缺证都不得记作无资金流。
+4. **逐腿归属：** 两段内本账户抵押 ERC-20 `Transfer` 的每一笔 in/out 必须唯一归属为：(a) 目标兑付 tx 的精确到账腿；(b) 原成交消费者已证且 Broker 已应用的成交腿（按 `txHash/logIndex` 验证实际方向和 atoms，复用 `account.rs:623` 起的 `OrderFilled`/USDT/CTF 证据，不是 tx hash 白名单）；(c) 仅在目标已在 A 段证明时，C 段同批允许至多一笔独立的 `bound_claim` 到账腿（同规则自证 condition/token/Q/P，按原账务投影一次）。A 段有独立新派彩或 C 段越出该组合时硬停，不以已证的部分腿提交。未归属的 in/out（即使同额或净额为零）、重复归属、已证金额/方向矛盾一律原硬停；禁止靠净额抵销通过。同 tx 内出现其他账外入金，不能因 tx 已命中而放行。
+
+   **(b) 的私有接线（V1.25）：** 在 `ChainRead::settled` 现有成功 canonical receipt 验证中，仅投影可唯一归于原 `OrderFilled`/USDT/CTF 成交的 `(txHash, logIndex, direction, atoms)`，保留相应 canonical 块身份供 census 对照。不因原聚合等式通过而接纳该 receipt 中的全部 owner 转账；同方向同额的多义候选、抵销或外来腿不得取得归属。`fills.rs::read_order_execution` 仅将匹配且证据完整的投影交入受控私有作用域，随完整订单身份和实际 snapshot generation 传递，不改变公开 snapshot、原验真真假结果/错误或调用次序，不追加读取。Broker 仅在原应用路径成功接纳匹配读代、经济量已完整应用后才可消费；未应用、旧/并发读代、部分读、跨 run 或旧窗证据不可借用；相关冲突按既有门处理。归属算法和私有证据载体放在既有 `runtime_claims.rs` / `claims.rs` 的职责内，不新增缓存层、持久账本或 history 入口。
+
+5. **目标兑付证明（原子路由）：** 仅允许现有账户绑定下可独立核验的普通 CTF 路由（链/市场类型、USDT/CTF 按 `assets`，`account.rs:92–118`；不把历史路由地址当授权或外推到其他路由）。同 tx `SUCCESS` 且绑定区间和 header hash；由真实 CTF 发出的 `PayoutRedemption` 必须绑定当前原生 `ApiMarket.condition_id`、抵押、零 parent collection、实际 redeemer、唯一 indexSet，以及官方同侧 `on_chain_id` 对应的持仓、整数 Q/P。不得猜 indexSet：按该 CTF 路由核验 condition/indexSet 派生的 position ID 与官方 token 一致；所需只读调用计入同批原预算。仅当同一 tx 中本账户同 token 的 Q 转给该 redeemer、后者由同一 CTF burn，且同 USDT 逐腿 CTF→redeemer→run `trading_address` 各恰为 P，才认作该目标到账；多个候选或合约、份额、官方事实不一致则拒绝。不得硬编码历史账户/condition/tx/路由，也不能凭付款人地址或单条事件确认到账。
+6. **等式：** 令 `N_A`、`N_C` 分别为两段内第 4 条按原账务已证并计入的非目标腿有符号净额；只在逐腿归属后才求和。`N_A` 中不接纳独立新派彩；A/C 段已应用成交归属仍须保留。准入要求 `A.collateral − A0.collateral = N_A + P_A`，且原全量 baseline 等式扣除已证非目标变动后的残差 `Δ = P_A`；`P_A=0` 须无目标正到账腿，`P_A=P>0` 须已按第 5 条证明（含足以归属正额的当前官方事实）才冻结证据键，不入账、不发完整账户凭证。闭合要求 `C.collateral − A.collateral = N_C + P_C`，且 `P_A + P_C = P`；故 D22-01 的目标现金增量为 `C.collateral − A0.collateral − N_A − N_C = P`，不是 `C.collateral − A.collateral`。提前到账时 `P_C=0`，仍保留 `N_C`，只有 `N_C=0` 才要求 `C.collateral=A.collateral`。未提前到账的正额不得在缺少第 5 条的 C 段唯一证明时闭合；这是证明必要条件，不是新路由或 A 后份额来源。零兑付 `P=0` 不造现金，两段各无目标正到账和未归属腿，闭合仍须 REST/链双零。全程 checked 整数 atoms，±1 atom、仅总余额相等或只核最后一段均不通过。
+7. **有界与失败：** 每段区间 `end − start ≤96` 块（不含左锚）、候选块 ≤32、receipt ≤4096 份、log ≤32768 条、墙钟 ≤20s；第 3 条两份响应都计入 receipt/log 预算，已知 tx 总数超预算即不发后续请求。header 并发 ≤8、两种 receipt 调用合计并发 ≤4；单请求沿原 15s 超时和原读失败分类；429 属于读取不可用，不得解释为无资金流或触发 R22 额外重试。仅证据缺失、暂不可读或超预算为 `ProofUnavailable`：准入不宽限，按原分类（已观察差异无足够来源证据时原 `RECONCILIATION_REQUIRED / INVENTORY_MISMATCH`）；闭合在原非冲突等待条件及所有有效预算内可观察，真正瞬时读失败照记原 streak，绝不清其 `since`，不改账/发凭证。已确证的外部转账、逐 atom 等式不符、重复/冲突归属或块/身份/官方事实矛盾，无论在哪段、是否还缺其他读，都即时沿原硬停，不降级为 `ProofUnavailable`。先到的原硬停/时限保留首因。
+
+**初始残差与同额外来入金（D22-04）：** 链上增量只用真实锚和观测块；`Δ` 仍由既有 baseline 全量等式推出并须等于 `P_A`。启动残差归原 baseline，不重算或豁免。闭合仍用原 `check_account_delta_with_claims`，P 只入账一次。任何同额外来入金或外来 in/out 净额互抵都按未归属腿拒绝。合法零兑付走原 `settled_zero`，不用 R16 未烧币例外。
+
+**兼容面（最小，不改公共契约）：** 新增读能力只有 `eth_getBlockReceipts`（现有链出口 5 方法白名单 +1），header 用已允许的 `eth_getBlockByNumber`；`ChainRead` 保留原本解析后丢弃的 block hash（`account.rs:217–247`）。`RuntimeAccountObservation`/`AccountSnapshot`（`venue.rs`）不变，无新 wire/事件/schema/reader、无 trait 必填字段、无新配置项；私有 anchor、typed marker 与 `CashProof` 只在 crate 内传递。历史补证不进入运行时、不落库、不修改旧 run 记录。
+
+**上线前须实测（本卡未执行，不能假定）：** 在实际 RPC 校验 header 的 `logsBloom/transactions`，两种 receipt 读面的完整语义与块绑定、`null`/缺项/截断，以及原读预算下的往返次数、延迟、取消和 429；测的是实际最近一次成功提交的 A0 到 A、固定 A 到 C 的块差及两段证明耗时，不是按 60s/120s 折算的覆盖保证。若 60s poll 或更长的真实锚间隔跨过 96 块，该批不能靠近取块、跳过前缀或重锚。验证官方 `condition_id`/outcome `on_chain_id`、实际允许路由和 CTF/ERC-1155/ERC-20 ABI；历史公网 0.87–6.29s 仅为旧批量读取观察，既未测同源逐 tx 校验代价，也不构成 SLA。实际读面、路线或预算不能满足设计时不启用 R22，不放宽 D22-04。
+
+**旧证据边界：** `BoundClaimEvidence`（`runtime_claims.rs:85–148`）没有兑付交易、现金腿或链上事件标识；`claims.rs:107–167` 只核总现金/总仓；`account.rs:217–247` 读到 hash 后丢弃；`:623` 起的成交 receipt 核验不是市场派彩；官方 `WON` 只证明应兑付。末态相等本身不是来源证明。
+
+**D22-01 裁定：** Pascal 确认以派彩前可信 `A0` 为比较基准，第二槽完成核验而非第二次到账。历史原子兑付块 `136148794` 先于首次链零观察块 `136148795`，前后差为 `2332400000000000000` atoms，仅说明该时序可发生，不回填 `A0` 或当运行时凭证。合成正例从派彩前可信 `A0`、已应用且仍持有的 `Q` 开始；在 `A` 之前由第 5 条的同一成功 canonical receipt 证明原子转份额、burn、派彩与到账，`A` 的链仓为零而 REST 仍为 `Q`，仅冻结 `P_A=P` 的来源证明。槽 1 仍因 REST 滞后不闭合；槽 2 才按 §R22.4 复核且只记一次，`P_C=0`，`C.collateral − A.collateral = N_C`。若在 A 已链零后凭空补出 `Q`、换 owner、只给同额入金或用跨块的未证转份额/付款拼接，均不成立；无法归属的正入款按第 7 条即时硬停，不当作等待。
+
+### R22.3 原 lane 调度、双时钟与独立等待
+
+- 原 lane 从批入口起就受原新增风险 deadline 与既有硬停/失败预算限制，排队醒来、每次实际读（含官方和子 RPC）、返回、账务或凭证写入及解除阻断前均重验，不等 R22 建立才封风险。准入批发现唯一形状且其余原观察腿齐全时，在开始 `(A0,A]` census 前采临时双时钟样本；Broker 在原 State/fence 全验通过时才将该样本固定为 `T0`，census 已耗时间照扣，未合格不建立 episode。失败走 §R22.2(7)。每 episode 仅一个逻辑键、固定 T0/A、早到账证明键、最近有效双时钟样本和两个槽；不保存可交易快照。须同时严格小于 checked `min(T0.utc+120s, deadline_at)` 与 `min(T0.elapsed_ms+120000, run_deadline_elapsed_ms)`，及任何已生效更早原界。任一达到等号或跨界均不发读/凭证、不改账/解封；缺样本、回退/溢出沿原 fail-closed。原控制/deadline/loss/失败预算先到或同时到保原首因；仅 R22 先到且未闭合用原 `RECONCILIATION_REQUIRED / INVENTORY_MISMATCH`，不等下次 poll，不重锚、不重启。原停后安全收尾不是 R22 复核或风险恢复。
+- **两个定向槽，最多两次额外批（首次准入批不算）：** 槽 1 在当前批结束、释放 lane 后的第一个调度机会即可用，名义区间 `[T0+0s,T0+30s)`；槽 2 最早 `max(T0+30s, 前批结束)`，名义区间 `[T0+30s,T0+120s)`。调度偏移以 elapsed 算，同时受 UTC 和原硬界裁决。单批最多 30s，含等 lane、官方、全账户、§R22.2 census（其自身 ≤20s）及提交前核验；槽 1 同时截于 T0+30s。用原 15s 单请求超时与当前 lane；无槽、已到期或剩余时间不足时不发新读，只等既定唤醒或截止。已发批只占一槽。原请求路径的 typed HTTP 429 按原读失败预算处理，保留已有 `since`，不立即重试、不新增批、不延长截止；没有完整证据不记账、不发凭证、不放开风险。R19 第③项继续暂停，本修复不依赖或实现共享额度、429 冷却或配额排队。原 60s poll 原点/周期不动；同醒的原 poll 和定向槽能共用同一完整当前账户批时只发一批，计已满足的定向槽；R3 原 poll 优先。正常原义务不由两个额外槽截断，但不得把高频 tick 的无关 `sync_predict` 变成额外 R22 重试。槽耗完仍保留阻断至较早硬界，不因计数提前硬停。验证健康批确实完成两次、每次 census 的真实 header/候选 receipt 计数与耗时不超上界；429、lane 等待和在途延迟分别给实际批次、截止与取消证据，不以底层 RPC/REST 数替代业务批计数。
+- `runtime.rs::drive` 原循环加入定向唤醒，分派复用 `live/order_wait.rs::observe_tick` 与原 `live_operation_lane`，既有 60s settle 入口仍在原节拍。不得派 worker、await 时持 State 或嵌套获取 lane。`paper.rs::wait_controlled_stop` 与原通知/风险检查保留；R22 另需精确双时钟界的到期唤醒和同步门：等锁或只读 future 与硬停/截止做 biased select，原 R3 整批仍有自己的 scoped cutoff；不得为 R22 取消可能已发送的 live tick。每次计划/发批（含排队醒来及新增子读）、返回、在 fence 内发 `account_receipt`/改 claims 或清等候前重核，最终 permit 再核原运行界与当前 generation/receipt；迟到响应即使同 tick Ready 也不能走恢复分支。R22 清除后的新交易遵守原 run/风险时限，不再受一个已经成功闭合的 R22 时间戳限制。
+- R16 `cash_wait` 起点/600s/待核销集合不动；另一目标的既有 R16 `CASH_PENDING` 在准入/闭合前与 R22 重叠时，按 §R22 最终范围保护性硬停，不为两种顺序开发联合解锁。不把同一审计提交内支持派彩的临时 `CASH_PENDING` 当成既有独立等待。R3 的 `settle_live_results(original_poll=true)`、`recheck_budget_at`/`RECHECK_ACCOUNT_CUTOFF`、`LIVE_TAIL_BUDGET` 600s 及原下一次 poll **唯一**官方重试保持；定向读取不会启动、代耗或提前解除 R3。同一原 R3 重试没有当前完整 receipt（包括 R22 仍 Observing）仍原硬停，不可回退成 R22。定向目标的官方裁决共用原事实权威，但非普通 poll、不得隐式建立 R3；正常未发布不代替官方确认。各 Read/Settlement/Execution 等 streak 的原 since、分类与清除独立；进读、完成及提交前检查已有失败预算是否到界，不能用本批完整之前的信号清除已耗尽预算。要求只读旁路不停止正常 mark 与既有风险监督。
+
+### R22.4 闭合、凭证及严格审计
+
+原官方消费者证实同市场同轮次的当前完整结果；随后同批新鲜完整账户读证目标 REST/链双零。提前到账时，复核冻结的 A 段证明仍锚定 canonical 链（核 `A0`、`A` 及兑付块 hash），且其绑定和金额仍与当前官方事实一致；C 段 census 须逐腿解释全部资金流，不等待或重复计入目标款。按 §R22.2(6) 核两段、去重 P、保留 `N_C`，再验原 `runtime_payouts`/`check_account_delta_with_claims`。§R22.2(7) 区分缺证维持观察与确证冲突硬停；两者在提交前均不改账/发凭证。`live.rs::check_runtime_account` 先生成完整 commit plan，只在原 State 与 `with_runtime_claim_read_fence` 内复核双时钟、读代、唯一 owner 和当前 receipt 后，由原 `record_account_read`、`credit_claim` / `promote_pending_claim` 提交；同一 `(run/window, attempt, signed hash, token, Q, P)` 及证据键不得重记或为旧读重发凭证。审计准备或 `flush_events` 失败沿原输出故障硬停，不承诺回滚已发生的真实原账务；不推进 A0、不解封。原提交及审计输出均成功后，仍持同 lane，重核 State/原 fence 的领取者、代、时钟、上下文和无硬停/未知风险；只有这一步可推进可信 A0（包括正常完整批）并解除本次 R22 等待。失败不覆盖既有可信锚、不补记；下一候选由原 drive 新建并受原 R15/`LiveAccountRead::matches`/最终 permit 门约束，不复用旧候选或把闭合凭证当成下一 tick 的 pre-send 读。
+
+R22 私有候选没有公共 stop 或假完整 reconciliation；只有真正的 R16 `CASH_PENDING` 与正式官方结果/已证 `CASH_CONFIRMED` 按原顺序投影。`prepare_reconciliation`→`prepare_claim_paid`→`prepare_lifecycle`/`flush_events`→原 `BTC5M_EVENT`→`btc5m_control.py::supervise`→`btc5m_live_events.py::LiveEventStore.append`（先严格 stage 再写/ACK）→原 final/ended→`read_live_run`。未通过来源证明不得输出虚假已到账；硬停后仅按 `finish_controlled_live` 原安全收尾接受原路径可证事实；不增设 R22 停后证明/核销入口，未闭合如实记录并留给既有对账。不清硬停、loss、首因或接管，不得再发单。无新 wire 事件、无 reader 拓宽、无历史重解释；如果既有格式不能正确表达正例，必须在回到主控重新锚定前停，不许绕过 reader。
+
+### R22.5 条件性源码/测试写入上界、G3 与身份
+
+以下是候选 **16 个既有路径的精确范围上界**（BOT 相对路径，物理行数，BOT HEAD `f80214c4`）。V1.25 在原 14 路径上增加 `fills.rs` 并明确 `account.rs` 的窄职责；V1.26 仅添加 `controlled.rs` 的 D22-01 test-only 接缝并提高现有 `r16_cash_drive.rs` 上限。没有新文件、依赖、进程或公共接口。若真实证据源需要表外文件、公共输出、不同客户端或额外 API，先回主控；不以过往 allowlist 联集兜底。
+
+| 路径 | 基线 → G3 上界/唯一 delta |
+|---|---|
+| `src/service/predict_fun/account.rs` | 2524 → ≤2528（+≤4 净），架构例外；保留原 hash/白名单/可见性及旧 literal 变更。另准原 `ChainRead::settled` 对已读取且通过原验证的证据作 §R22.2(4)(b) 私有投影，以及 D22-05 既有私有 RPC 解码的最小接线；分类辅助可放既有 `runtime_claims.rs`。其余新证明逻辑不在此实现。本轮不得提高上限或借机迁移仓位读取，不能在上述职责和行数内实现则报主控；原其他场景的拆分方案不因此扩权。 |
+| `src/service/predict_fun/fills.rs` | 2453 → ≤2473（+≤20 净），仅本修复的架构例外；在 `read_order_execution` 原 `settled` 调用及完成出口桥接私有逐腿投影与现有读代。不改公开结构、分页/排序、旧成交语义、历史路径或 RPC；如桥接超上界，先将直接相关的证据搬运 helper 收进既有 `runtime_claims.rs`，复验原执行快照及读代不变；仍超则报主控。 |
+| `src/service/predict_fun.rs` | 2310 → ≤2312，受控扩张；仅 `read_market` 成功路径将同次原生事实交入当前批私有作用域，无 adapter 锚字段、公共签名或额外官方调用。若超过 +2，收至既有 `runtime_claims.rs` 私有 helper，必要时回主控。 |
+| `src/service/predict_fun/account/runtime_claims.rs` | 173 → ≤1200；`Anchor`/typed marker/`CashProof`、`eth_getBlockReceipts` 有界 census（header/bloom/候选/逐腿）、`PayoutRedemption`/ERC-1155/ERC-20 本地事件解码及现有只读 fence，承接现有成交证据的私有投影辅助逻辑；保持冷读出口，无全局缓存。 |
+| `src/bot/runtime/live.rs` | 2768 → ≤2768，架构例外；原 `check_runtime_account` / `sync_predict` 仅接结果分派、fence 和原提交顺序；只把直接相关的纯投影/候选核验迁入既有 `claims.rs`，不搬其它账务或测试。 |
+| `src/bot/runtime/live/claims.rs` | 168 → ≤1200；leg 归属/覆盖/边界/逐 atom 求和的纯核验及 episode 元数据的纯时钟判定，无 IO、第二账本或 writer。 |
+| `src/bot/runtime/live_control.rs` | 1928 → ≤2400，受控扩张；单 run Broker 可信 A0、`r22_wait: Option<R22Wait>`（与 `cash_wait`/`order_wait`/`settlement_recheck` 并列）、原 `may_add_risk`、receipt/stop 屏障；超档先将直接相关纯逻辑收回既有 `claims.rs`。 |
+| `src/bot/runtime/live_accounting.rs` | 1438 → ≤2400，受控扩张；原官方裁决共用、定向目标与 original-poll 分流、同步官方提交 cutoff；若职责需扩展至新历史读取，停止而不拆大块。 |
+| `src/bot/runtime.rs` | 2400 → ≤2400，受控扩张；只接原 drive 唤醒，将直接相关等待分派小段收进既有 `order_wait.rs`，不用跨档。 |
+| `src/bot/runtime/live/order_wait.rs` | 702 → ≤1200；原 drive 的同 lane 唤醒/只读协同（不是改 R17 条件），不在此裁决资金。 |
+| `src/bot/runtime/paper.rs` | 2367 → ≤2400，受控扩张；只接原控制 waiter 的 live deadline 观察，不改 paper 路径；超档先收口到原 live owner。 |
+| `src/service/predict_fun/controlled.rs` | 1176 → ≤1200；只可在 `#[cfg(test)]` 中为 D22-01 指定合成成交手续费，使原成交读取和 Broker 实际应用净 `2.3324` 份；其他测试仍用原 1%，生产编译路径、费率、签单精度及公共接口不变。不加通用手续费配置或测试框架。 |
+| `src/service/predict_fun/controlled/r16_fixture.rs` | 214 → ≤1200；同 `SyntheticTransport` 脚本切换 REST/链/官方响应，增加完整 header、批量和独立逐 tx receipt 响应与计数，沿原 fake 送单；不注入已审核 verdict。 |
+| `src/bot/runtime/live_control/tests/r16_cash_drive.rs` | 1160 → ≤1600（V1.25 上限 1450）；新增余量只用于 D22-01 的原 drive 脚本与断言，优先复用现有夹具。独立 Validate 核查范围；需新体系或超上界先回主控，不把算法或独立 runner 加入测试。 |
+| `src/bot/runtime/live_control/tests/settlement_recheck.rs` | 357 → ≤1200；以既有原 poll fixture 增交错 R3 的正反例，不改原断言。仅为 G3，可从 `r16_cash_drive.rs` 无损移入已有 `r22_a0_advances_only_after_audited_runtime_commit`，沿用本模块已复用的原 adapter fixture；只调整测试导入/定位，不改覆盖、逻辑、16 路径或上限。 |
+| `tools/predictfun/tests/test_btc5m_r16_integrated.py` | 188 → ≤1200；新增原 Rust 帧的 R22 正/负 consumer 断言，保留 R16 历史节点。 |
+
+先原路径钉 RED，再仅迁相关纯核验以满足 G3，复验原 paths，最后接私有 proof/drive/reader 验收。`src/service/venue.rs`（1098）、`account/startup_history.rs`（847）、`live_control/cash_wait.rs`、事件生产者公开类型、Python controller/reader/launcher/signer 与旧档只读，不加 trait 必填字段或调用方批量改动；`ExecutionSnapshot`/`RuntimeAccountObservation`/`AccountSnapshot` 字段不变。上述写入上界所有路径已在 `public_identity(live=True)` 固定成员或 `LIVE_PATHS`（`btc5m_control.py:58–112,600–635`，`predict_fun.rs`/`runtime.rs`/`paper.rs` 在基础 paths），成员不增减；现有 canonical selectors 与 release identity 规则、binary pin、guard/activation 均不改。记录 ROOT/BOT HEAD 和入口实际文件差异/哈希；原 dirty 路径（`tools/predictfun/btc5m_account_recovery.py`、`btc5m_control.py`、`btc5m_launch.py`、`local_signer.py`、`tests/test_btc5m_control.py`、`tests/test_btc5m_launch.py`、`btc5m-live-activation.json`）不是 R22 delta。仅用限定路径的直接 Git 读/`diff --check` 核新差异，不动 index/refs、不重置/stash、不创建候选发布或历史工作。
+
+### R22.6 D22-01–07：原消费者与证伪矩阵（未执行）
+
+“既有”指当前 BOT 已存在、Validate 必须原样执行的消费者/节点/证据；“新增”指本 Design 才要求的证明、脚本与断言（实现后方可执行）。正例的兑付/census 输入是**脚本化只读替身**（按补证记录的腿型与精确 atoms 构造），不是历史原始数据回放，也不追认旧 run；负例必须证明拒绝发生在改账/发送之前。
+
+| D22 | 既有消费者/fixture（既有） | 新执验要求（新增，仅离线） |
+|---|---|---|
+| D22-01 | `ChainRead::position`→runtime adapter→`check_runtime_account`→`drive`；`r16_fixture` 与 `r16_cash_drive::original_drive_result_first_recovers_and_posts_without_restart` | 旧版 RED 保持：`REST_CHAIN_QUANTITY`→`INVENTORY_MISMATCH`，未走 Broker 等式、第二单未发。正例按 SPEC V1.24 和 §R22.2：可信 `A0` 后、`A` 前用同一成功 canonical receipt 证明 `Q=2.3324` 的转份额、burn 和同轮次/condition/indexSet 的 2.3324 USDT 到账。`A` 有可归属正额的绑定与官方事实、REST 仍为 `Q`、同块链零，仅冻结 `P_A=P`。健康预算内槽 1 仍见 REST 滞后；槽 2 取当前官方结果和同次 REST/链双零，重验 A 段 canonical、C 段全归属及原等式（`P_C=0`，保留 `N_C`）。闭合前 0 新预留/签名/POST/赎回，无先行入账或完整账户凭证；原提交与严格审计一次核销后，同 drive 到下一轮原假 POST。不补造 A 后份额，不把已到账算两遍。 |
+| D22-02 | `runtime_claims` 全页/路由→`claims::closed_inventory`/原已应用执行→读代 fence | 按 SPEC 逐项改变资格：Final/全应用、市场到期、历史/双 owner、身份/route/块、1 atom 或反方向、第二差异、缺页、未知提交、交错读代；断言不入等待、不发凭证，保留瞬时与矛盾的原分类。完整成功推进 A0；adapter 早退、未调度、冲突、未知、输出失败不污染 A0。 |
+| D22-03 | 原时钟 `FixtureClock`/`wait_controlled_stop`、State fence、`with_send_permit` | 两时钟分别前/等号/后、向前跳跃/暂停/回退至比 last 小、缺样本/溢出、原 deadline 更早/同时、硬停同 tick；重复差异/合规代更新/别的等待不重锚。分别观察晚读、晚提交、早先硬停无发送，不能只测 helper。 |
+| D22-04 | `apply_official_result`、`runtime_payouts`、`check_account_delta_with_claims`→`credit_claim`；`assets`/`ApiMarket.condition_id` 既有绑定 | 真兑付对照（含 A 段提前到账、目标已在 A 段证明且 C 段有且仅有一个独立已证派彩，各记一次；A 段独立新派彩、C 段超出组合均为硬停反例）与同额外来入金（A/C 段均测且即时硬停）、同 tx 多一个账外腿、外来 in/out 抵销；错 owner/condition/token/indexSet/块 hash；缺 header/父链断裂/重组/回退；缺/多/重复/`null` receipt；**tx 全集和连续 logIndex 均成立但批量漏一条末尾日志**，逐 tx 读揭示短集；重复/非连续 logIndex、两读面身份冲突；各上界、旧/修订官方、±1 atom、库存有余、合法零兑付、重复 proof、启动残差。断言暂缺和确证冲突分别按 §R22.2(7)，均无改账/发送；瞬时失败不清原 since，成功才核销一次。不得用 fake `eligible` 或只测总余额。 |
+| D22-05 | `drive` 原 poll、原请求超时和 typed HTTP 429、原串行 lane、既有私有 JSON-RPC 解码 | 分开测槽 1/2 实际唤醒/批数与原 60s poll 同醒合批；向现有传输边界注入 HTTP 429，沿原消费者断言原分类、已有 `since` 不重置，0 立即重试/额外批，缺证不改账/发凭证/恢复；以 lane 等待和在途延迟覆盖原读失败界与较早硬截止、等号后的取消和拒绝，槽耗尽无第 3 定向批。记录实际 REST/RPC 次数、census header/候选计数与耗时，允许同批原有并行读腿，不允许独立复核批并发。不把假共享额度、429 冷却或配额排队当作基线能力。另按下方 V1.30 原始响应对照关闭 run 4230 的解码缺口。 |
+| D22-06 | `settlement_recheck`、`r16_cash_drive`、R16 `cash_wait` | 保留 R3 原 poll 正反例及已有可解除阻断对照，不能消耗/替代唯一重试或借旧凭证；无当前完整凭证按原规则硬停。不同目标的 R16 与 R22 重叠只验保护性停机及无新增风险、不清既有等待证据，不加两种联合恢复正例或第三笔假 POST。 |
+| D22-07 | 原 Rust 帧经 `LiveEventStore.append` / `ended_from_native` / `read_live_run`；原 `R16RelationsTests` | 正例原帧在闭合后继续，真硬停/输出故障（含迟到证据到达）维持首因和终态/接管；原收尾未核清时准确记为不完整，不要求新建停后 R22 补证机制，不允许后续 RESERVE/FINAL_SEND；对原硬停帧的合法后续前缀做严格拒绝前写断言。保留旧事件与 R16 nullable diagnostic/首因/CASH_PENDING 原兼容；不用手拼健康流替代 Rust。 |
+
+实现后最小原生命令：cwd=BOT，隔离 `$TARGET`/`TMPDIR`，原 `cargo test --locked --offline --target-dir "$TARGET" --lib bot::runtime::live_control::r16_cash_drive::r22_incident_second_probe_then_original_send -- --exact --nocapture`（已有开发正例，保留旧路径真 RED）；D22-02–05/07 复用同模块新增 `r22_refuses_conflicts_and_late_proof`，D22-06 在既有 `settlement_recheck` 模块新增 `r22_does_not_consume_r3_retry`，逐节点 `--exact`。严格终链用 `ROOT/.venv/bin/python -B -m pytest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_r16_integrated.py::R16RelationsTests::test_r22_original_drive_stream_and_irreversible_stop`（已有严格 reader 节点，仍需真实 supervise 断言和最终原生回执），沿原 subprocess `--locked --offline`、独立 target/scratch、120s timeout，复用原帧、metadata/store/final/ended；核原生 exit 与非零命中，含停后拒绝及历史兼容。无需外部 IO 或真实 signer/账户。文档同步不是行为或独立验收通过；最终候选仍须原门禁，实盘 HOLD。
+
+**D22-05 V1.30 原始响应对照（关闭 R2 的唯一返修缺口）：** 响应 ID/版本须正确且 `error` 与 `result` 互斥；只把有明确依据的临时服务错误（首选单个已知的结构化限流类别；不按文案或整个实现自定义码段推断）作为原 `Read` 交给已活跃、已绑定目标的 R22。准入前及普通账户/历史/成交等非活跃 R22 消费者保持旧分类与外部行为。未知码、错误 ID/版本、畸形错误对象及结果缺失/`null` 沿各自原规则；真实块身份/账务冲突和更早硬停仍优先。失败不重置 `since`、T0/A/A0，不调度新请求/增加槽或延长截止，不部分核销、不发凭证、不增风险。复用 `controlled/r16_fixture.rs`、`settlement_recheck.rs` 的既有接缝，让合成原始 JSON 走同一生产解码及原 Broker，覆盖固定块 census、混合仓位子读与真冲突、坏响应/未知码/缺证，以及非活跃 R22 对照；不能注入已分类结果替代。先同一原生节点 RED → GREEN，再由原独立验收执行；不改 R19 或其他验收项。
+
 ## 版本记录
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.30 | 2026-11-28 | D22-05 仅授权既有私有 RPC 解码接线及原夹具回归，对活跃 R22 保留真实临时读失败分类；不改准入、预算、保护、其他消费者、G3 或独立验收。 |
+| V1.29 | 2026-11-28 | G3 收尾：只明确在原有两条测试路径间无损迁移 A0 审计用例；R22 业务语义、验收矩阵、文件上限、独立验收和实盘 HOLD 不变。 |
+| V1.28 | 2026-11-28 | 冻结最终恢复范围：保留原事故与已实测的 C 段单笔独立派彩；其余组合按原规则保护性停机。资金来源、时限、独立验收和实盘 HOLD 不变。 |
+| V1.27 | 2026-11-28 | 按 Pascal 确认，D22-05 改为现有原请求 typed HTTP 429、原读失败预算与 lane/在途截止验收。R19 第③项继续暂停，不实施或验收共享额度、冷却或配额排队；原槽、硬停、资金门禁、G3 和上线前实测不变。 |
+| V1.26 | 2026-11-28 | Pascal 批准的 D22-01 离线夹具范围补正：`controlled.rs` 仅准该场景 test-only 手续费接缝，硬上限 1200；`r16_cash_drive.rs` 上限由 1450 提至 1600。RFC V1.21 / SPEC V1.22 只更新 Design 互引；原验收和生产 HOLD 不变。 |
+| V1.25 | 2026-11-28 | 按 Pascal 确认，仅补原成交逐腿证据的来源与已应用读代绑定、`fills.rs` 私有桥接及 `account.rs` 窄提取；不加 RPC、公共接口或历史读。沿用 D22-01–07、120s/停机与独立门禁；run 4210 的原生 RED 保留，未部署。 |
+| V1.24 | 2026-11-28 | D22-01 时序澄清：相对派彩前可信 A0 证精确增量，A 已证到账但不核销，第二槽按原提交与审计闭合且只计一次；不增加跨 A 路由。对齐 SPEC V1.22，RFC V1.21 仅同步互引；D22-02–07、失败分类、G3 和实盘 HOLD 不变。 |
+| V1.23 | 2026-11-28 | T2 窄复核 REVISE：Broker 成功提交及审计后才推进 A0；分别验 tx 全集与单 receipt 日志全集；统一两段等式、冲突与暂缺、双时钟、G3 与原生反例。原子兑付补证支持提前到账对照，不足以关闭 D22-01 的真实 C 段新增目标款正例；保持 RFC/SPEC V1.21 不变、实盘 HOLD。 |
+| V1.22 | 2026-11-28 | R22 来源合同闭合（PASS 内容；本 run 为 fallback 模型，未签收）：以主控补证（SHA-256 `f0241dbd…`）把 D22-04 定为「持久化完整观测锚 + `(A0,A]`/`(A,C]` 两段有界现金 census + 同一 tx condition/token/Q/P 兑付腿绑定」，给出 header/bloom/`eth_getBlockReceipts` 覆盖、逐腿归属、初始残差/同额外来入金、96 块/32 候选/20s 上界与 fail-closed；兼容面仅 `rpc` +1 方法与 `ChainRead` 保留 hash，私有 anchor/marker 不进入 `venue.rs`/wire；同步 `predict_fun.rs`/`account.rs` allowlist 与 D22 矩阵「既有/新增」。RFC/SPEC 仍 V1.21 不改；未实现、未跑测试、未授权实盘。 |
+| V1.21 | 2026-11-28 | R22 窄修订：当前 run 精确差异的原 lane 有界只读、R3/R16 独立及 D22-01–07/严格审计。D22-04 来源证据不足，Design BLOCKED；未改实现、未验收、未授权实盘。 |
 | V1.20 | 2026-11-27 | R21：只冻结指定旧窗下单前异常退出的原件/原生因果、旧 C0 与有序声明、原 anchored 双读和多重集、activation/全 guard CAS/单次交接及失败副作用；对齐 RFC/SPEC V1.20 和 D21-01–07，限定 G3/候选身份与独立离线验收。仅改 Design，未实现、未验收、未授权实盘。 |
 | V1.19 | 2026-11-26 | R20最小算术Design：仅cumulative逐腿floor候选+原settled逐tx实额/转账精确核对；closed/Final/remaining/expiry/市场不变；实读G3、两路径allowlist、原Scenario的D20-01/02与同源双制品/四pin同步边界。仅追加本Design，RFC/SPEC只读；未实现、未跑业务测试或真实账户、不部署、不恢复旧窗口。 |
 | V1.18 | 2026-11-26 | R19仅③Design：原REST唯一transport及安全观测、同进程双部署共享S/H/G/有限多窗与429头到冷却、task-local caller/页批、mark前同步quota与首次poll、原读120s/取消适配；四小生产叶、精确allowlist/G3/LIVE_PATHS和D19-01–08原消费者RED/GREEN/strict reader。RFC/SPEC仅指针/阶段元数据同步，需求语义不改；无代码/业务测试/生产动作，Implement行政HOLD。 |
