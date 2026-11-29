@@ -4,14 +4,14 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.23；[§R22 结算持仓差异限时复核](#r22)需求冻结；实现未完成、未独立验收，实盘仍 HOLD |
-| 本次窄修订 | V1.23，2026-11-28：按 Pascal 裁定，冻结最终恢复范围：保留原事故与已实测的 C 段单笔独立派彩；其余组合按原规则保护性停机。资金来源、时限、独立验收和实盘 HOLD 不变。 |
+| 状态 / 版本 | V1.24；[§R23 读中断旧窗接管](#r23)需求冻结，锚例接管资格未证；未实现、未独立验收，实盘仍 HOLD |
+| 本次窄修订 | V1.24，2026-11-29：仅在原入口冻结可复用的 `READ_UNAVAILABLE` 旧窗接管准入；不按窗口发放例外，不改既有恢复或 R22。 |
 | 作者 | YQuant Principal / yquantprincipal |
-| 创建 / 更新 | 2026-11-19 / 2026-11-28，Asia/Shanghai（UTC+08:00） |
-| 工作区 / 来源任务 | /home/pascal/workspace/yquant-investment；初版 t_b946f2c3；本轮 t_4bed6b88 |
-| 来源决策 | Pascal 2026-11-28：仅在本 run 处理明确结算不同步；接受范围外保护性停机，不扩充组合、不做历史增量或生产操作 |
-| 对应 SPEC | [SPEC-07-007](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r22) V1.24，§R22.1–R22.5、D22-01–07 |
-| 对应 Design | [DESIGN-07-007](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r22) V1.30，§R22.1–R22.6；V1.20 为 T1 时点的既有只读基线（§R21、§6.3–6.5） |
+| 创建 / 更新 | 2026-11-19 / 2026-11-29，Asia/Shanghai（UTC+08:00） |
+| 工作区 / 来源任务 | /home/pascal/workspace/yquant-investment；初版 t_b946f2c3；R22 t_4bed6b88；R23 t_1d6a2421 |
+| 来源决策 | Pascal 2026-11-29：只批准在原入口增加可信 `READ_UNAVAILABLE` 停机的接管准入，不增加权威来源、不授权操作。R22 的 2026-11-28 裁定保留。 |
+| 对应 SPEC | [SPEC-07-007](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r23) V1.25，§R23.1–R23.7、D23-01–08；原 [§R22](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r22) 合同保留 |
+| 对应 Design | [DESIGN-07-007 V1.30](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r22) 为现存只读基线（§6.3–6.5、§R21 与 §R22）；R23 由下一阶段单独补入同编号 Design，尚无对应设计。 |
 | 依赖 | 07-002 V1.1、07-003 V0.5、07-004 RFC/SPEC V1.1 / Design V1.3、07-005 V1.0、07-006 V1.1；实际能力以当前源码及独立证据为先 |
 | 角色 | 主控 Gate/Closeout；Principal Design；Developer Implement；Reviewer 独立 Validate |
 
@@ -354,6 +354,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 | V1.21 | 2026-11-28 | R22：仅对本 run 已闭合成交的精确 REST/链持仓差异增加 120s 只读复核；冻结逐 atom 恢复、硬停优先、R3/R16 不变及 D22-01–07。 |
 | V1.23 | 2026-11-28 | 冻结最终恢复范围：保留原事故与已实测的 C 段单笔独立派彩；其余组合按原规则保护性停机。资金来源、时限、独立验收和实盘 HOLD 不变。 |
 | V1.22 | 2026-11-28 | R19 第③项保持暂停。D22-05 以当前原请求路径的 typed HTTP 429 和原读失败计时验收，不要求共享额度、冷却或配额排队，不加重试、不延时、不凭缺证恢复。 |
+| V1.24 | 2026-11-29 | R23：冻结可复用读中断旧窗资格、声明及逐笔来源、独立资金锚和原双读/guard 交接；锚例 discovery-only，不追认旧审计或实盘恢复。 |
 
 ## R20：冷启动 NON_ATOMIC_CASH 的最小现金计算修复（2026-11-26，需求冻结）
 
@@ -445,3 +446,22 @@ Final 仍表示本单最终可记账成交数量已封闭且不能再产生新�
 ### R22.3 非目标与交接
 
 不做更多结算组合、历史增量、水位或检查点，不改变启动、旧窗口接管、交易/风险参数或生产授权。原严格 producer/reader 与审计兼容不变，见 SPEC §R22.5；不放松 reader，不改写硬停，不复用旧 cash 信号。沿现有实现与独立验收卡完成本节的冻结边界，实盘仍 HOLD。
+
+<a id="r23"></a>
+## R23：可复用的读中断旧窗接管准入（2026-11-29，需求冻结）
+
+### R23.1 决策：只增加历史资格，不恢复旧 run
+
+仅在操作者另获原授权并再次调用 `scripts/start-btc5m-live.sh` 时，允许原 Python launcher 的 `--auto-prepare` 对可信 `READ_UNAVAILABLE` 停窗判定下一独立窗口的接管资格。Shell 仍只派发一次，返回 0 不是启动成功。条件按证据而非 run、二进制或订单数量白名单判定；旧制品和来源仍须各自验证身份完整性。旧 run 保持停止、原首因和原不完整审计维度不变。不开新入口、服务、恢复触发或自动重启，认证恢复也不会触发 launcher。
+
+现有 `btc5m_account_recovery.known_read_unavailable` 只认可信正常退出的窄 envelope，`qualify_read_unavailable` 则是带旧制品 pin、只认零成交的既有分支；该分支及其他已发布特例仍保留。R23 不以错误名、当前空仓或余额相符扩大资格：严格、不改写的全窗历史与原认证原生只读必须共同证明**每笔订单的真实终态与成交、全部适用结算、正派彩已实际到账及逐 atom 的资金守恒**。未知提交、未知终态、读以外的先发停因、已有硬停或 loss latch，不得借本条解除。不能完整绑定的历史价款、费用、Gas 或外部资金变化不能填零、净额相抵或重置亏损预算。
+
+### R23.2 锚例不是放行证据
+
+`btc5m-live-1d6a37813fbe4b7e` 的[脱敏 receipt](../../../data/reports/2026-11-29-btc5m-controlled-paper/evidence/post-stop-read-1d6a3781-01/sanitized-receipt.json)（SHA-256 `f152eaa3b274b4f057af36abb8491e1218f54a323aded3144150730255a08a1b`）记录原生 exit 4、无独立资金锚，`positions_match_history=false`、`reconciliation_complete=false`、`restart_qualified=false`。只保留 50 条声明、7 条当窗结算匹配这一投影事实，不证明声明全集、逐单明细、到账归属或历史完整。50/7 只用于复述/测试此证据，不做规则常量。公共链发现、历史 sample、计数、fixture 和旧 receipt 都不能替代新的认证原生证据；当前空仓或相对末次完整快照现金净差为零也不能证明历史。
+
+### R23.3 放行边界与后续阶段
+
+从第一读就固定有来源的现金锚和完整有序声明，复用原两次独立、新鲜、完整的 native exit 0 只读、原账户锁、新鲜度和双读一致性。两次都通过逐项及逐 atom 证明，才有资格进入原 preflight、activation 验证/发布、全 guard 快照 CAS 和至多一次 controller 交接；任何缺证、矛盾、未到账、差 1 atom、输入替换或未解释账目立即拒绝，不自动补读、重试或回滚。状态与副作用按实际阶段记录，不把本地发布、guard 与 controller 称作一个原子事务。
+
+权威边界、整数等式、正反例和未决项见 [SPEC V1.25 §R23](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r23)。锚例能否在**当前**原生只读及已有等价权威内闭合仍待证。若 Python 消费端没有足够的权威输入，后续 Design 必须止于最小缺项及拒绝，不得把 exit 4 当成功、声称此窗可接管或扩大到 Rust producer、读边界、策略/限额、持久风险屏障、未发布 R22。部分成交修复和指定旧窗的受限接管原样保留。Design、实现与独立验收各自另行开展；本阶段不改变制品、生产状态或操作授权。

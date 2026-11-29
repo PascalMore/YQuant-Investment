@@ -336,7 +336,7 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - `link` 语义是 `link <parent> <child>`；**子卡已在 running 时会被拒绝**（“child is already running”）。补挂依赖前先 `show` 读回子卡状态；子卡运行中且父边确实缺失时，不要反复重试——先确认该边是否已在创建时通过 `--parent` 写入。
 - **依赖子卡创建后必须正向读回两项**：父门禁尚未完成时，`hermes kanban show <child_id> --json` 的 `task.status` 应为 `todo`（或有明确人工HOLD的`blocked`，不得`ready`/`running`），且返回对象顶层 `parents` 应包含真实父卡 ID；先核本机返回结构，不假定依赖数组位于 `task` 内。只确认“link 成功”不够——漏传 `parents=` 的子卡会以 `ready` 立即开跑，事后 link 会被 running 拒绝；此时按「reclaim → link → 读回整图确认仅一张卡 running/ready」回收，并审计共享树副作用。
 - **共享树并发写同一路径时，用内容而非 mtime 判断是否被覆盖**：并行卡都可能写 `<instance>/reports/agent-backtest.md`。`ls -la` 的 mtime 变化不等于内容变化，必须用 `git diff --stat -- <path>` 判读：diff 为空 = 内容未变（无害），diff 非空 = 一张卡覆盖了另一张卡的证据，须归因后再定处置。不要因 mtime 变了就判定历史证据被污染。
-- `archive <task-id>` 用于关闭一张**从未被派发**的卡（零改动、零 run）；它不等于删除（删除是 `archive --rm`）。
+- `archive <task-id>` 不等于删除（`archive --rm` 才是删除），也不等于 PASS。对用户明确取消的阻塞验收，先核卡无活跃执行、无待放行下游，留取消原因、`NOT_RUN` 和原门禁不豁免的评论，再归档并精确读回卡片、原 runs 与依赖仍在；不要用 `complete` 释放未通过的生产门禁。该做法不自动授权批量归档或归档用户要求保留的独立轨道。
 - `unblock <task-id> --reason "<text>"` 是把 blocked 卡推回 `ready` 的标准形状；`block` 的原因是位置参数并需 `--kind`；**`block` 不接受 `--reason` 标志**（报 `unrecognized arguments: --reason`），原因文本直接作为位置参数。
 - `complete <task-id> --summary "<text>"` 可用于**行政性关闭**已被替代链取代的旧卡（摘要须写明“工作由哪张卡完成、为何不重跑”），但不得用它替代独立门禁的 PASS。`--force` 覆盖 live-claim guard（关闭 worker 的 run），适用于"worker 已死、结论已落在报告/证据/comment 里"的收尾；`--result` 与 `--summary` 分工：前者写结论与证据，后者写给下游的交接摘要。
 - **审批门超时 ≠ 已批准**：命令明确返回等待用户超时、未执行时，停止该动作，保留原始命令并说明当前门禁未恢复；不得自行改写参数、归一化Unicode、换执行器或把概括性的业务同意当成本次工具审批。用户明确要求重发审批后，原样重发同一命令到原审批通道；审批成功后读取精确目标的状态、真实parents和正文，区分ready与已有新run的running。首次提交前可用短命令和持久正文镜像减少引用/扫描噪音，但不能在被拒后用改写命令规避审批。
