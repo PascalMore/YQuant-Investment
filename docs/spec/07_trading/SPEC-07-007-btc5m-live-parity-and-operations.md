@@ -4,13 +4,13 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.25；[§R23 读中断旧窗接管](#r23)规格冻结，锚例接管资格未证；未实现、未独立验收，实盘仍 HOLD |
-| 本次窄修订 | V1.25，2026-11-29：冻结原入口可复用的 `READ_UNAVAILABLE` 旧窗接管准入、原生边界、逐 atom 核对及 D23-01–08。 |
+| 状态 / 版本 | V1.32；[§R23.8 仅 1d6a](#r23-1d6a) DRAFT / NOT EFFECTIVE；[通用 §R23](#r23) 保持 V1.25 冻结合同，实盘 HOLD |
+| 本次窄修订 | V1.32，2026-11-30：仅 §R23.8，闭合同槽计量、原生回执与双制品验证；C、固定预算和原风险门不变。 |
 | 作者 | YQuant Principal / yquantprincipal |
-| 创建 / 更新 | 2026-11-19 / 2026-11-29，Asia/Shanghai（UTC+08:00） |
-| 来源 RFC | [RFC-07-007](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r23) V1.24，§R23.1–R23.3；原 [§R22](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r22) 合同保留 |
-| 工作区 / 来源任务 | /home/pascal/workspace/yquant-investment；初版 t_b946f2c3；R22 T1 t_4bed6b88；D22-01 澄清 t_0753a57f；R23 t_1d6a2421 |
-| 对应 Design | [DESIGN-07-007 V1.30](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r22) 为现存只读基线（§6.3–6.5、§R21 与 §R22）；R23 由下一阶段单独补入同编号 Design，尚无对应设计。 |
+| 创建 / 更新 | 2026-11-19 / 2026-11-30，Asia/Shanghai（UTC+08:00） |
+| 来源 RFC | [RFC-07-007 V1.31 §R23.4](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r23-1d6a) 为一次性草案；[§R23.1–R23.3](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r23) 仍按 V1.24 冻结 |
+| 工作区 / 来源任务 | /home/pascal/workspace/yquant-investment；初版 t_b946f2c3；R22 T1 t_4bed6b88；D22-01 澄清 t_0753a57f；通用 R23 t_1d6a2421；1d6a 续接 t_37bbd008 |
+| 对应 Design | [DESIGN-07-007 V1.40 §R23.11](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r23-1d6a) 是本窗条件接线与停手线，不放行。 |
 | 执行 / 验收 | Principal Design；Developer Implement；Reviewer 独立 Validate；主控 Gate/Closeout |
 
 
@@ -655,6 +655,13 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 | V1.24 | 2026-11-28 | 冻结最终恢复范围：保留原事故与已实测的 C 段单笔独立派彩；其余组合按原规则保护性停机。资金来源、时限、独立验收和实盘 HOLD 不变。 |
 | V1.23 | 2026-11-28 | D22-05：按当前基线验证原路径 429、首次失败时间保全、无新增重试和到期拒绝；R19 第③项继续暂停，其他场景及门禁不变。 |
 | V1.25 | 2026-11-29 | R23：明确全历史、完整声明、结算来源、资金锚、原双读与交接的可计算准入；D23-01–08；锚例 discovery-only，既有合同不变。 |
+| V1.26 | 2026-11-30 | §R23.8 DRAFT / NOT EFFECTIVE：仅 1d6a，定义可证风险上界、已知单截止、原双读、独占交接、首单及持续发送验收；不改通用 R23。 |
+| V1.27 | 2026-11-30 | §R23.8 仅 1d6a：接受操作者未触线裁定，不替代可核非零旧风险或原预算加实付等式；原门及 NO-GO/HOLD 不变。 |
+| V1.28 | 2026-11-30 | §R23.8 仅 1d6a：替换重复启动现金等式，冻结现金与风险两套判据及证据绑定；原预算和 NO-GO/HOLD 不变。 |
+| V1.29 | 2026-11-30 | §R23.8 仅 1d6a：明确启动现金锚的已核固定块与未覆盖区间，原预算、风险、两槽及 NO-GO/HOLD 不变。 |
+| V1.30 | 2026-11-30 | §R23.8 仅 1d6a：纳入启动锚桥接证据，区分封存前缀与逐槽真实尾段；原门禁及 NO-GO/HOLD 不变。 |
+| V1.31 | 2026-11-30 | §R23.8 仅 1d6a：原计时外绑定经独立验证的 C，原两槽各验完整短尾、同哈希余额与场馆读；NO-GO/HOLD 不变。 |
+| V1.32 | 2026-11-30 | §R23.8 仅 1d6a：冻结逐槽链读/计时计量、同次原生回执及双制品身份验收；NO-GO/HOLD 不变。 |
 
 2026-11-23 R14 行为补注：候选在本窗口没有任何未决订单事实时被拒（例如 ROUND_TOO_LATE 在提交前拒绝），不构成致命事实缺失，只记录 blocked 事件并继续该窗口，只有确有一个在飞订单、其事实到既有 `UNREAD_FACTS_BUDGET` 仍不可见才以 `FACT_INCOMPLETE` 停窗。live 读路径（账户读、执行读）的瞬时失败改用 paper 的连续失败计数加预算语义：期间禁止新增风险但继续观察，成功即自动清零并恢复，只有连续失败超过具名 `READ_FAILURE_BUDGET`（120s，沿用 `UNREAD_FACTS_BUDGET` 的既有常量风格）才以既有 `READ_UNAVAILABLE` / `DATA_UNAVAILABLE` 停机；行情/报价读保持既有 drive 的 `failed_ticks` 路径（`MAX_FAILED_TICKS` 达上限只撤挂单、不退出窗口，不使用 `READ_FAILURE_BUDGET`），run 内行情侧唯一既有的 `ReadUnavailable` 是 guard 的空候选簿拒绝，未改动。`refresh_live_risk` 中缺新鲜 mark 的 `UnknownMark` 属可恢复的估值缺口、按上述降级处理，而现金/gas 等事实缺口与 `Conflict` 保持原有停机语义（`DATA_UNAVAILABLE` / `FACT_CONFLICT`），不因缺 mark 而降级事实缺口。
 
@@ -923,3 +930,28 @@ T1 V1.21 阶段只改 RFC/SPEC，Design V1.20 为当时的只读基线；当前�
 ### R23.7 Design 交接与停手线
 
 下一阶段仅补既有 `DESIGN-07-007` 同编号文档。沿 §6.3–6.5（含 G3）以实际 launcher、严格 reader 和 pinned 原生契约逐项映射 §R23.1–R23.5：字段/来源覆盖、完整性校验、整数账、现有锁期与提交点、不可解时的原拒绝和最小文件/身份测试范围。先闭合 §R23.5 的权威前提，后决定是否能在 Python 最小接线；任何必需事实在现有边界不可取得，就记最小缺项并阻断该窗口及超范围设计，不设计新采集器、公共参数、Rust/wire 变更、历史补写、生产查询/操作、风控变更或 R22 混合方案。完成本文的静态核对不表示获得窗口资格、实现通过或独立行为验收；实盘仍 HOLD。
+
+<a id="r23-1d6a"></a>
+### R23.8 仅 1d6a 的一次性等风险接管 — DRAFT / NOT EFFECTIVE
+
+落实 [RFC V1.31 §R23.4](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r23-1d6a)，两个接线缺口见 [Design V1.40 §R23.11](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r23-1d6a)（复审 run 4273）。只绑定 `btc5m-live-1d6a37813fbe4b7e` 的原上下文/guard 与既有账户、signer、链、有效合约/资产路由、资金、策略、预算、限额；本次尝试也须唯一绑定。不改通用 §R23.1–R23.7、D23-01–08 或既有分支。原 `INCOMPLETE`、`DISCOVERY_ONLY / HISTORY_REQUIRES_TAKEOVER / NO-GO`、4264 `EXACT_BLOCKER`、父审查 4263 `REVISE` 及 run 4271 旧路径的容量裁定不改判。以下是条件路径，不是已验证接线、生产读结果或接管授权。
+
+1. **先证旧风险，再定上界。** 旧 `started.json` 指定 `public_config_identity.sha256=ec5ec6b40c6dcd8d1e7b4ff1b8907ef9fb990e901589bbabf5be3191c911fc48`，与旧 `public-config.json` 的 canonical digest 相符；`btc5m_control.py:449–485` 实际映射 `strategies.limits.max_loss_usd`，与固定生效值 20 USDT（`20000000000000000000` atoms）相等，非 legacy 值。冻结增量记载 `events.jsonl` 4,858 条连续同窗事件与 `ended.final_event_seq` 相符、1,137 帧 COMPLETE、最低记录 PnL −4.6646 USDT、未记录 LOSS；seq 606 `CASH_PENDING` 于 seq 627 `CASH_CONFIRMED` 2.2736 USDT（先于后续签单），seq 4856/4857 `READ_UNAVAILABLE`。这些观测不证明无遗漏硬停、已封尾或原件来源。在 `live_accounting.rs:400–445,489–523` 的有效投影 `PnL=max(B−D,0)+C+V−B` 下，原预算 `B`、净扣款 `D`、已到账 `C`、估值 `V` 给出 `max(0,−PnL) ≤ D`（`C,V ≥ 0`）；不以派彩、估值或 −4.6646 净额减小上界。
+   - Pascal 在 `t_a6bbc90e` 本轮正文裁定本窗未触 20 USDT：它是历史阈值输入，不再要求重做历史触线审计，不当作链上/日志证明，不覆盖实际锁存或矛盾证据，也不证明其他硬停、挂单、未结算或 writer 不存在。`U_old` 必须另有严格正值上界证据；不从裁定反推额度。
+   - `6938200000000000000` atoms 是 §12 有界区间的总实扣上界候选。复用 §6 的七成交/费用对拍、§7/§10 的已知终态与本卡主控核实的两条正扣款：`4876308` seq `319` → `136406139/313`、`4876319` seq `643` → `136406795/556`，按原 attempt/signed_hash、交易回执及 `OrderFilled` 唯一连接，现金费均 0，份额费不再扣现金；末次 `null`（4845/4846）仍为 `null`。若从可信启动锚到实际截止已覆盖全部适用扣款，且原风险投影每笔 `D` 均由这些链腿逐笔封顶、无现金费漏扣/重复或尾段追加，才可令 `U_old` 等于该上界；否则有界数值不升级为接管上界。已知订单到期只约束其未来执行，不代替逐槽现金/终态完整性。
+   - 若窄界不能证明，可选 `9980500000000000000` atoms，**仅**当同窗十个 `MAY_HAVE_SUBMITTED` 与 `ACCEPTED` 的唯一签单身份集合覆盖所有可能执行（另一个 `CLOSED/NOT_SUBMITTED` 确证未签未发），且逐单验证实际签单与执行的 `max_cash_atoms` 是全部可能原生扣款上界时成立。核对 `controlled.rs:145–187` 的签单 `makerAmount`、BUY 份额费与实际执行/记账语义，证明无另扣抵押费、未覆盖扣款、重复归属或可重复超额执行；不能只加总日志字段。该档不免除事实、账目、结算或占用的独立核对。两档均不能成立、上界触及/超过旧阈值，或任何持久硬停、loss latch、账务冲突/资金归属仍未知，均拒绝。上界触限不是历史上曾锁存的证明。
+2. **只用已有来源闭合已知旧单。** 用[冻结报告 §7、§10、§12](../../../data/reports/2026-11-29-btc5m-takeover-evidence-sample/report.md)、[冻结 BSC 回执](../../../data/reports/2026-11-29-btc5m-takeover-evidence-sample/evidence/public-bsc-1d6a-window-reconstruction-02.json)及[冻结三单](../../../data/reports/2026-11-29-btc5m-takeover-evidence-sample/evidence/order-detail-authorized-release/orders-once.jsonl)逐单绑定七成交及三笔 `CANCELLED` / 零成交，区分实际成交块 `136406139/136406795` 和事后状态读 `136460000`。回执树只验证 `(136405132,136428933]` 同账户同资产 Transfer 覆盖；三段逐 atom 等式使用归档余额观测，既非余额状态 trie 证明、原生采样块，也非后续流水证明。第三方所付 Gas 不计原账户直接 Gas，归档 nonce 仅为有界推断，不替代原当前 Gas 门。冻结材料不是再次认证或历史扫链的授权。
+   - 对每个已知可能执行身份绑定 original signed hash、maker/signer、market/token/side、实际执行 Exchange 和签单 `expiration>0`，最晚为 `2026-11-29T11:27:07Z`。依据 [Predict.fun 签单说明](https://dev.predict.fun/resources/order-signing)及主控已经核对的 Sourcify v2 chain 56 `exact_match` / runtime `exact_match`（`https://sourcify.dev/server/v2/contract/56/{exchange}?fields=sources`，四原地址见 BOT `src/service/predict_fun.rs:120–123`）；对应 `contracts/Exchange/mixins/Trading.sol` 只在 `order.expiration > 0 && order.expiration < block.timestamp` 时拒绝。须证实际执行身份/运行字节及适用路径受该检查约束。两读各自绑定可信的同链 finalized block 身份与 `block.timestamp > max signed expiry`；不能用本地钟、`==`、还未 finalized 的块或原生外围 `block_before/after` 冒充证据。终态与截止一起排除已知旧单再执行，不能排除档外提交或尚未可见的前序执行、结算和现金；旧单结算、现金归属及占用必须独立核清。无可用截止绑定即拒绝，不假定现有 `v2` 已输出该字段。
+3. **当次双读与独占交接。** 沿唯一 `scripts/start-btc5m-live.sh` → 原 launcher `--auto-prepare` → `prepare_account` → `local_signer.reconcile_account` → `btc5m_reconcile`，在原账户锁内按 §R23.2、§R23.4 保持 pinned 原生身份、真实 exit 0、完整字段/分页/解释、输入回显、原时序与新鲜度。两次应为同账户/链/有效合约/尝试的独立完整只读，各自逐 atom 核对同一有归属资金基准、当前现金、原预留、Gas、挂单/敞口、完整逐市场与逐 token 的终态、结算和实际到账；无可执行旧单、未结算或未知占用。跨两读完整业务事实 exact 一致，原时间/块身份各自验证，不要求相等。不得以余额相等替代逐项来源；差 1 atom、同额抵销、见未知或首读非 0/不完备即拒绝，首读失败不做第二读。
+   - 每槽以同一次内层现金读的可信 finalized `{chain, number, hash, timestamp}` 为截止 `F_i`，精确校验 `cash_i = A_start + Σ_{(anchor,F_i]} Δ_cash`，全部为整数 atoms、扣款为负/真实到账为正。覆盖同链、同账户 owner、同有效 USDT 合约的完整变动；逐腿以块哈希、tx/log 与原订单/结算身份绑定方向、净额、费用及唯一归属，任何缺段、未知/外来流、冲突、重复或 ±1 atom 均拒绝，即使未知正负腿相抵。`A_start` 候选为两份原启动回执 `92.3091129862273238 USDT` 与 §12 启动前相应资金状态；须证明起始切点及其和原读的资金等价边界，外围块不是原采样块。已含于锚的 12 条历史 `claimed_win` 是原投影，不补造到账原件、不再入式；锚后按结算归属核唯一真实到账，`settled_zero` 不是现金腿。不得以当前余额反推锚、以 `U_old` 扣现金或以配置配平。
+   - 本窗采用[已验 start-anchor bridge](../../../data/reports/2026-11-29-btc5m-takeover-evidence-sample/evidence/public-bsc-1d6a-start-anchor-bridge-01.json)（SHA-256 `1e95ec6f9720f7c9f50c7a2e4575564b9da08d4a382fcaa5ac8e86379fdd43ce`），以 `(136404915,136405132]` 同账户同 BSC USDT 的相关 Transfer 为零，加 `136405132` 的固定块归档 `92309112986227323800` atoms，绑定 `[136404915,136405019]`、`[136405031,136405132]` 两个原槽的全部候选余额和逐腿边界等价。校验四边界哈希、桥及 §12 同链/同资产/同账户并在 `136405132` 同块同哈希无缝相接；任一漂移或缺证在首读前拒绝。原内层 exact block、finalized 回执和状态 trie proof 均未取得；历史归档观察不可充当未来槽的证据。
+   - **计时外检查点。** 封存前缀止于 `P=136428933`（含）。以既有只读取证算法完整验证 `(P,C]`，由独立核验验证规范头／回执覆盖、逐腿归属、同哈希余额、atom 守恒及全部适用旧扣款上界。保存 `C={chain,number,hash,timestamp}`、`cash_C`、从 P 接上的覆盖和有序腿、证据字节长度及 SHA、来源/验证身份、`U_old/L_old`；原部署授权核验并固定清单 SHA、不可变旧身份、新 run/window/授权/候选、尝试期限和独占绑定。仅接受来自原授权信任边界的预先固定值；槽和 launcher 同一身份，不读长段原始链数据，不认同目录自报摘要。`cash_C` 从 `A_start` 加至 C 的已归属净流算出并与同哈希观察逐 atom 对平，不能由 `cash_C` 或槽余额反推锚。
+   - **原双槽短尾。** 每槽固定独立的双源共同 finalized `F_i`，核 `cash_i = cash_C + Σ_{(C,F_i]} Δ_cash` 及同哈希余额、原场馆全分页及原账户事实；区间拼接须 `F_i.number >= C.number`、同链同哈希祖先，`F_2.number >= F_1.number` 且相同高度必须同哈希。跨槽事实按原要求对齐，不要求 `F_1=F_2`。能验证空区间（同一 `C/F_i` 哈希）或有头无相关腿，不能用空响应、净额或另一槽证据通过。完整覆盖由已重新哈希的连续块头、双向 bloom 筛查、候选完整回执的 `receiptsRoot` 重算及可信来源的交易／归属绑定提供。`eth_call/eth_getBalance` 必须按 `F_i.hash` 固定；无支持、权威不一致、短批、根不符、缺腿、未知/相抵、错哈希、±1 atom 或推翻已固定 `U_old` 均拒绝。
+   - **同槽的链读和原外层观测。** 仅本分支不发送原外围 `ChainHead` 的 chain ID 与 `latest` before/after，也不为原内层或声明核对另选 `latest`；以同槽双源 chain ID、共同 finalized、C/端点交叉锚替代。保留 UTC `started_at/finished_at`、时序及反向/未来时间拒绝、900s 新鲜度；不写出伪 before/after 或将旧外围范围标为 exact。原 300s 硬期限仍包住两条腿、join 与输出，900s 不重授。
+   - **固定限额与停止顺序。** 链腿与原 REST 并发推进，在首个链请求前只启动一次单调 20s 截止；选块、同哈希余额/Gas/必要合约状态、完整尾段与链根核验都必须在严格 `<20s` 完成，不能排到 REST join 后或重置。REST 晚到可用已经及时完成的同槽事实；若发现未在同槽已证集合中的必要事实，拒绝，不漏读、不跳核或补发到新期限。每槽限 96 块、32 bloom 候选块、2,048 份回执、32,768 条日志、200 个实际 JSON-RPC 方法、200 个实际 HTTP 请求（每批最多 16 项）；在发出前原子预占，真实响应流以内容解码后字节计，每响应 4 MiB、累计 32 MiB，等于上限仅在完整 EOF 时成立，发现超额、超时或截断均拒绝，不以 `Content-Length` 或解码后 `Value` 作替代。槽内复用同源同锚同参数的已核事实，不回收已发/失败额度、不挪分箱、不重试、不改源或开第三槽。首读前查 C 已批准且 UTC 年龄 `0 <= age < 60s`，两槽冻结 `F_i` 各复验年龄及高度差；C 过期不进该槽，冻结才发现超高不读该范围；任何失败不发布、不 CAS、不派发。仅能在启动计时外从已独立核验的 C 追加覆盖更新，另批未用身份后才可人工新开始；已开始槽、预留/消费或结果未知不可重放。
+   - **同一次原生回执。** 仅原 binary→library 窄入口能以受控输入和已绑定上下文取得同次 typed 账户、分页及 `F_i`/逐腿证明；公开 `AccountSnapshot`、`OrderVenue` 契约及默认 v2 不变。目标槽缺绑定、调用失败、证据截断或串槽即拒绝，不降级产出或接受 v2。隔离验收必须用原 pin 校验分别验证真实 reconcile 与 controller 候选路径和各自 SHA，经原入口贯通；生产四 pin 不从 CLI/env 覆盖，原资格、交接、发送风险门不 mock。
+   - 仅此分支替换而非叠加原 `budget + claims` / `cash − claims == budget`；native 解释、launcher 两槽及两处 preflight、controller 原启动消费同一证据绑定，缺绑定拒绝，不退回默认/通用公式。固定 `66872000000000000002` atoms 仍是预算，保留预算确认、实际资金充足、声明、Gas、预留、当前持仓/挂单、终态和持续账户差分。controller 原启动读须核对已消费的第二槽基准及同一历史/现金事实，不能以自身读替代槽、建立第三个现金证据截止或重新锚定预算。保留原首读失败不发次读；不添第三次原生对账。
+   - 由操作者提供当次可核验的独占证据，覆盖同一账户、能够下单/结算或改变资金和敞口的 signer、人工及其他程序/主机，覆盖第一读前至首单，并在接管期间持续有效。本地 `AccountLock` 只互斥合作进程；空读、相同余额、本机无进程或口头承诺不证明无其他 writer。原账户锁与原 guard 的保护须连续传递；现有 launcher 释放再重取锁的路径不满足本窗。按原顺序严格匹配全 guard/activation：先核一致并发布 activation、读回，再全旧 guard CAS 恰一条并读回确认，最后至多一次交接；已消费或结果未知的尝试不得重放。异常只记录真实阶段副作用，不把发布、CAS 和交接称为事务，不回滚、不手清、不补第三读、不自动重试。
+4. **风险必须到达原消费者。** 原 controller 只接受由上述同一上下文及尝试交接的同一 `U_old`（已证旧损失上界）；首单和后续实际 `check_locked` / `with_send_permit` 均须消费它及原生风险状态。以整数原子单位检验 `U_old + max(0,−PnL_new) < L_old`，其中 `PnL_new` 只取原生当前窗口的有效预算基准损益，不重计旧现金腿；不得以新窗口盈利抹去旧风险。触线（含等号）按原硬止损约束拒送、保留锁存；任何原门禁拒绝、风险事实不可用、遗失绑定均不发。旧风险只占用损失余量，不从当前现金再扣，不改预算、不重新注资、不放宽原单笔/逐市场/总额/预留/现金/Gas/终态门。当前静态路径会初始化新风险（`btc5m_control.py:2052–2084`、`live_control.rs:1243–1293,1611–1649`），尚无该承接证据；一次 launcher 比较、CAS 或双读成功均不能代替。Design 须证明原入口到实际发送点能承接，否则记录精确缺项并维持拒绝，不加入口、通用 bypass 或承诺超出当前证据边界的接线。
+
+**可证伪验收（供后续离线验证，本轮全部 NOT_EXECUTED）：** 正例须在原入口的隔离验证中以完整绑定来源满足 1–4，观察恰两次独立原生成功读、原全 guard CAS/读回及至多一次原 controller 交接，并证明首单和后续发送实际计入同一 `U_old`（现金和预算不重复扣）。正例覆盖 `F_1 != F_2`、已证空区间和零长段读取。反例含候选互换、两槽回执串用、200/201 方法、HTTP 与实际解码字节边界、错批 ID／截断、20s 等号、REST 晚但链腿及时完成或缺事实后不重开、C 前置过期／冻块超高。对照例须显示仅改旧风险、在其余原门均满足时，首单或后续到等号即零新增发送；已锁存、签单身份/费用/短尾缺证、时间戳等于 expiry、外部 writer 未排除、错窗或证据漂移、相抵流水、差 1 atom、仍可执行/未结算/unknown、首读失败、CAS/读回未知、重放均在相应阶段拒绝。再验 C 冒用/已用、短尾到界/超界、限流/短批/根不符和第二槽过期；首读失败仅一次读，前置失败不发读，交接前失败不派发，消费者失败不发单。隔离正例、公开小样均不是生产资格。本轮没有 C 实际准备、两次生产原生读、当次 finalized/独占证明或发送门行为验证；1d6a 仍 NO-GO，实盘 HOLD，未授权实现、发布或启动。
