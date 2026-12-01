@@ -934,6 +934,8 @@ T1 V1.21 阶段只改 RFC/SPEC，Design V1.20 为当时的只读基线；当前�
 <a id="r23-1d6a"></a>
 ### R23.8 仅 1d6a 的一次性等风险接管 — DRAFT / NOT EFFECTIVE
 
+实现落点增补（2026-12-01）：[Design V1.44 §R23.11](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r23-1d6a) 只增列私有 `src/service/predict_fun/account/checkpoint_1d6a/handoff.rs` 及本窗候选身份闭包。仍只验原第二槽回执、在原 controller 启动读内核准并消费，双读、原风险门和本节验收矩阵不变，不新增实盘授权。
+
 落实 [RFC V1.31 §R23.4](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r23-1d6a)，两个接线缺口见 [Design V1.40 §R23.11](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r23-1d6a)（复审 run 4273）。只绑定 `btc5m-live-1d6a37813fbe4b7e` 的原上下文/guard 与既有账户、signer、链、有效合约/资产路由、资金、策略、预算、限额；本次尝试也须唯一绑定。不改通用 §R23.1–R23.7、D23-01–08 或既有分支。原 `INCOMPLETE`、`DISCOVERY_ONLY / HISTORY_REQUIRES_TAKEOVER / NO-GO`、4264 `EXACT_BLOCKER`、父审查 4263 `REVISE` 及 run 4271 旧路径的容量裁定不改判。以下是条件路径，不是已验证接线、生产读结果或接管授权。
 
 1. **先证旧风险，再定上界。** 旧 `started.json` 指定 `public_config_identity.sha256=ec5ec6b40c6dcd8d1e7b4ff1b8907ef9fb990e901589bbabf5be3191c911fc48`，与旧 `public-config.json` 的 canonical digest 相符；`btc5m_control.py:449–485` 实际映射 `strategies.limits.max_loss_usd`，与固定生效值 20 USDT（`20000000000000000000` atoms）相等，非 legacy 值。冻结增量记载 `events.jsonl` 4,858 条连续同窗事件与 `ended.final_event_seq` 相符、1,137 帧 COMPLETE、最低记录 PnL −4.6646 USDT、未记录 LOSS；seq 606 `CASH_PENDING` 于 seq 627 `CASH_CONFIRMED` 2.2736 USDT（先于后续签单），seq 4856/4857 `READ_UNAVAILABLE`。这些观测不证明无遗漏硬停、已封尾或原件来源。在 `live_accounting.rs:400–445,489–523` 的有效投影 `PnL=max(B−D,0)+C+V−B` 下，原预算 `B`、净扣款 `D`、已到账 `C`、估值 `V` 给出 `max(0,−PnL) ≤ D`（`C,V ≥ 0`）；不以派彩、估值或 −4.6646 净额减小上界。
