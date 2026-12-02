@@ -1,0 +1,533 @@
+diff --git a/feishu/adapter.py b/feishu/adapter.py
+--- a/feishu/adapter.py
++++ b/feishu/adapter.py
+@@ -94,6 +94,8 @@
+ from gateway.platforms.helpers import caption_is_command, prompt_id_counter, send_chunks
+ from .cards import map_chat_type, pop_validated_prompt_state, resolve_source_chat_type, validate_card_action
+ from .adapter_choice_cards import FeishuChoiceCardsMixin
++from .adapter_table_rendering import build_outbound_payload as _build_outbound_payload
++from .adapter_table_rendering import outbound_preferences as _outbound_preferences
+ from .adapter_synthetic_events import FeishuSyntheticEventsMixin
+ from gateway.status import acquire_scoped_lock
+ from gateway.status_scoped_locks import release_scoped_lock
+@@ -1666,13 +1668,10 @@
+             return SendResult(success=False, error="Not connected")
+ 
+         formatted = self.format_message(content)
++        # Classify the whole message once, before truncation: a chunk of a long table reply may be plain
++        # prose that no longer matches the table pattern, so every chunk inherits the decision. #26841.
++        prefer_post, prefer_interactive = _outbound_preferences(formatted)
+         chunks = self.truncate_message(formatted, self.MAX_MESSAGE_LENGTH)
+-        # Decide markdown-vs-text once for the whole message: a chunk of a long
+-        # markdown reply may be plain prose that fails the per-chunk regex and would
+-        # otherwise render as literal ``**bold`` / fences while other chunks render.
+-        # Lock the markdown decision at the whole-message level so every chunk consistently uses ``post``.
+-        # See #26841.
+-        prefer_post = bool(_MARKDOWN_HINT_RE.search(formatted))
+ 
+         async def _send_plain(chunk: str) -> Any:
+             return await self._feishu_send_with_retry(
+@@ -1684,7 +1683,9 @@
+             )
+ 
+         async def _send_one(chunk: str) -> SendResult:
+-            msg_type, payload = self._build_outbound_payload(chunk, prefer_post=prefer_post)
++            msg_type, payload = self._build_outbound_payload(
++                chunk, prefer_post=prefer_post, prefer_interactive=prefer_interactive,
++            )
+             try:
+                 response = await self._feishu_send_with_retry(
+                     chat_id=chat_id, msg_type=msg_type, payload=payload, reply_to=reply_to, metadata=metadata,
+@@ -3484,18 +3485,11 @@
+         return lock
+ 
+     # --- Outbound payload construction and send pipeline ---
+-    def _build_outbound_payload(self, content: str, *, prefer_post: bool = False) -> tuple[str, str]:
+-        # Feishu clients render markdown tables inside ``post`` ``md`` elements natively, so tables
+-        # take the common markdown path (no text downgrade). ``prefer_post`` lets ``send`` keep every
+-        # chunk of a split markdown reply as ``post`` even when a chunk alone looks like prose.
+-        # The previous table-downgrade branch forced any table-containing message to ``text``, which left
+-        # Feishu readers seeing the raw pipe-and-dash source instead of a rendered table. ``prefer_post``
+-        # lets ``send`` treat the chunk as part of a larger markdown document: when a long markdown reply is
+-        # split at MAX_MESSAGE_LENGTH, the per-chunk regex would otherwise mis-classify a plain-prose chunk
+-        # as ``text``. See #26841.
+-        if prefer_post or _MARKDOWN_HINT_RE.search(content):
+-            return "post", _build_markdown_post_payload(content)
+-        return "text", json.dumps({"text": content}, ensure_ascii=False)
++    def _build_outbound_payload(
++        self, content: str, *, prefer_post: bool = False, prefer_interactive: bool = False,
++    ) -> tuple[str, str]:
++        """``(msg_type, payload)`` for one chunk; the table rules live in the leaf module."""
++        return _build_outbound_payload(content, prefer_post=prefer_post, prefer_interactive=prefer_interactive)
+ 
+     @staticmethod
+     def _get_audio_duration_ms(file_path: str) -> int:
+diff --git a/feishu/adapter_table_rendering.py b/feishu/adapter_table_rendering.py
+new file mode 100644
+--- /dev/null
++++ b/feishu/adapter_table_rendering.py
+@@ -0,0 +1,60 @@
++"""Feishu outbound table rendering: whole-message preferences and the interactive builder.
++
++A markdown pipe table only renders as a table through an interactive card, so the
++whole formatted message is classified once (before truncation) and every chunk
++inherits the decision. The table pattern is intentionally narrow — a header line
++plus a separator line — not a general Markdown parser.
++
++The facade's ``_MARKDOWN_HINT_RE`` and ``_build_markdown_post_payload`` are
++referenced at call time, so this module never imports the facade at import time.
++"""
++
++from __future__ import annotations
++
++import json
++import re
++
++# Pipe table: a header row and a separator row, both starting with '|'.
++_MARKDOWN_TABLE_RE = re.compile(r"^\|.*\|\n\|[-|: ]+\|", re.MULTILINE)
++
++
++def outbound_preferences(formatted: str) -> tuple[bool, bool]:
++    """Return ``(prefer_post, prefer_interactive)`` for one whole formatted message.
++
++    A table wins over ``post``: Feishu clients render pipe tables reliably only
++    through an interactive card. A chunk of a split table reply may be plain
++    prose that no longer matches the table pattern, so the decision is taken
++    once for the whole message and propagated to every chunk.
++    """
++    from .adapter import _MARKDOWN_HINT_RE
++
++    prefer_interactive = bool(_MARKDOWN_TABLE_RE.search(formatted))
++    prefer_post = bool(_MARKDOWN_HINT_RE.search(formatted)) and not prefer_interactive
++    return prefer_post, prefer_interactive
++
++
++def build_interactive_payload(content: str) -> str:
++    """Interactive card (schema 2.0) carrying *content* as a single markdown element."""
++    card = {
++        "schema": "2.0",
++        "config": {"width_mode": "fill"},
++        "body": {"elements": [{"tag": "markdown", "content": content}]},
++    }
++    return json.dumps(card, ensure_ascii=False)
++
++
++def build_outbound_payload(
++    content: str, *, prefer_post: bool = False, prefer_interactive: bool = False,
++) -> tuple[str, str]:
++    """``(msg_type, payload)`` for one outbound chunk.
++
++    Interactive (table) wins over ``post``; non-table Markdown keeps the
++    upstream ``post`` shape verbatim and plain text keeps the ``text`` shape.
++    """
++    from .adapter import _MARKDOWN_HINT_RE, _build_markdown_post_payload
++
++    if prefer_interactive or _MARKDOWN_TABLE_RE.search(content):
++        return "interactive", build_interactive_payload(content)
++    if prefer_post or _MARKDOWN_HINT_RE.search(content):
++        return "post", _build_markdown_post_payload(content)
++    return "text", json.dumps({"text": content}, ensure_ascii=False)
+diff --git a/feishu/tests/test_feishu_table_markdown.py b/feishu/tests/test_feishu_table_markdown.py
+--- a/feishu/tests/test_feishu_table_markdown.py
++++ b/feishu/tests/test_feishu_table_markdown.py
+@@ -1,86 +1,323 @@
+-"""Tests for Feishu adapter outbound markdown payload construction.
+-
+-Reproduces the bug tracked in hermes-agent issue #52786:
+-`_build_outbound_payload` was force-downgrading any message containing a
+-markdown pipe table to ``msg_type=text``, so Feishu clients rendered the raw
+-pipe-and-dash source instead of a table.  Empirically current Feishu clients
+-render ``post``+``md`` tables natively, so the downgrade branch must be removed.
+-
+-These tests guard the fix.  They import the real adapter in its package so
+-relative imports resolve.
++"""Table rendering: a whole message containing a pipe table renders as an interactive card.
++
++Feishu clients render pipe tables reliably only through an interactive card, so
++the decision is taken once for the whole formatted message (before truncation)
++and every chunk inherits it — a chunk that no longer contains the table marker
++still goes out as an interactive card with the same schema and width mode.
+ """
+ 
+ from __future__ import annotations
+ 
++import asyncio
+ import json
++from types import SimpleNamespace
++
++import pytest
+ 
+ from feishu_plugin import adapter as _adapter
+-
+-
+-def _call_build_outbound_payload(content: str) -> tuple[str, str]:
+-    """Invoke ``_build_outbound_payload`` on a bare adapter instance.
+-
+-    ``_build_outbound_payload`` is a method that only uses module-level
+-    helpers (``_MARKDOWN_TABLE_RE``, ``_MARKDOWN_HINT_RE``,
+-    ``_build_markdown_post_payload``) and never touches ``self.*``, so a bare
+-    object is sufficient.
+-    """
+-    inst = object.__new__(_adapter.FeishuAdapter)
+-    return inst._build_outbound_payload(content)
+-
+-
+-def _md_texts_from_post_payload(payload_str: str) -> list[str]:
+-    """Pull every ``{tag:'md', text:'...'}`` element out of a Feishu post payload.
+-
+-    Real payload shape::
+-
+-        {"zh_cn": {"content": [[{"tag": "md", "text": "..."}], ...]}}
+-
+-    Helpers and tests need to introspect the ``md`` blocks regardless of
+-    locale, so we walk the structure generically.
+-    """
+-    payload = json.loads(payload_str)
+-    if not isinstance(payload, dict):
+-        return []
+-    texts: list[str] = []
+-    for lang_val in payload.values():
+-        if not isinstance(lang_val, dict):
+-            continue
+-        content = lang_val.get("content", [])
+-        if not isinstance(content, list):
+-            continue
+-        for block in content:
+-            if isinstance(block, list):
+-                candidates = block
+-            else:
+-                candidates = [block]
+-            for el in candidates:
+-                if isinstance(el, dict) and el.get("tag") == "md":
+-                    texts.append(el.get("text", ""))
+-    return texts
+-
+-
+-def test_markdown_table_uses_post_not_text():
+-    """Regression test for issue #52786 (and its older sibling #23938).
+-
+-    A message whose only markdown is a table must take the ``post`` path,
+-    not be downgraded to plain text.
+-    """
+-    content = (
+-        "| col A | col B |\n"
+-        "| ----- | ----- |\n"
+-        "| 1     | 2     |"
++from feishu_plugin import adapter_table_rendering as _table
++
++_TABLE = (
++    "| col A | col B |\n"
++    "| ----- | ----- |\n"
++    "| 1     | 2     |"
++)
++
++
++def _bare_adapter():
++    """A bare adapter instance: the payload builder only uses module-level helpers."""
++    return object.__new__(_adapter.FeishuAdapter)
++
++
++def _build(content: str, **kwargs) -> tuple[str, str]:
++    return _bare_adapter()._build_outbound_payload(content, **kwargs)
++
++
++def _card(payload_str: str) -> dict:
++    return json.loads(payload_str)
++
++
++def test_table_message_is_interactive_with_schema_and_width():
++    msg_type, payload = _build(_TABLE)
++    assert msg_type == "interactive"
++    card = _card(payload)
++    assert card["schema"] == "2.0"
++    assert card["config"]["width_mode"] == "fill"
++    elements = card["body"]["elements"]
++    assert len(elements) == 1
++    assert elements[0]["tag"] == "markdown"
++    assert elements[0]["content"] == _TABLE
++
++
++def test_prefer_post_does_not_override_the_table_path():
++    msg_type, payload = _build(_TABLE, prefer_post=True)
++    assert msg_type == "interactive"
++    assert _card(payload)["body"]["elements"][0]["content"] == _TABLE
++
++
++def test_non_table_markdown_keeps_the_post_shape():
++    msg_type, payload = _build("**bold** and `code`")
++    assert msg_type == "post"
++    body = json.loads(payload)
++    assert "zh_cn" in body
++
++
++def test_plain_text_keeps_the_text_shape():
++    msg_type, payload = _build("just prose")
++    assert msg_type == "text"
++    assert json.loads(payload) == {"text": "just prose"}
++
++
++def test_whole_message_preferences_are_computed_once():
++    prefer_post, prefer_interactive = _table.outbound_preferences(_TABLE)
++    assert prefer_interactive is True
++    assert prefer_post is False
++
++
++def test_non_table_message_prefers_post_without_interactive():
++    prefer_post, prefer_interactive = _table.outbound_preferences("**bold**")
++    assert prefer_interactive is False
++    assert prefer_post is True
++
++
++def test_plain_message_prefers_neither():
++    prefer_post, prefer_interactive = _table.outbound_preferences("just prose")
++    assert prefer_interactive is False
++    assert prefer_post is False
++
++
++def test_every_chunk_of_a_split_table_reply_stays_interactive():
++    """A later chunk without the table marker still renders as an interactive card."""
++    body = _TABLE + "\n" + ("tail prose " * 200)
++    prefer_post, prefer_interactive = _table.outbound_preferences(body)
++    assert prefer_interactive is True
++    for chunk in ("plain tail prose", "| col A | col B |\n| ----- | ----- |"):
++        msg_type, payload = _build(chunk, prefer_post=prefer_post, prefer_interactive=prefer_interactive)
++        assert msg_type == "interactive", chunk
++        card = _card(payload)
++        assert card["schema"] == "2.0"
++        assert card["config"]["width_mode"] == "fill"
++        assert card["body"]["elements"][0]["content"] == chunk
++
++
++def test_table_pattern_is_narrow():
++    """The table pattern needs a header row *and* a separator row."""
++    assert _table._MARKDOWN_TABLE_RE.search(_TABLE)
++    assert not _table._MARKDOWN_TABLE_RE.search("| only a header |")
++    assert not _table._MARKDOWN_TABLE_RE.search("no table at all")
++
++
++# --- Real send through a fake transport (MAJOR-1a) --------------------------
++#
++# The transport is the only fake here: ``adapter.send`` runs for real, so the
++# whole-message classification, the per-chunk payload, the chunk order and the
++# failure propagation are the production ones.
++
++
++class _FakeTransport:
++    """Records the requests a real ``send`` produced and answers them."""
++
++    def __init__(self, *, fail_at=None, fail_code=230001):
++        self.calls = []
++        self.fail_at = fail_at
++        self.fail_code = fail_code
++
++    def _respond(self, request):
++        if self.fail_at is not None and len(self.calls) - 1 == self.fail_at:
++            return SimpleNamespace(
++                success=lambda: False, code=self.fail_code, msg="rejected", data=None,
++            )
++        return SimpleNamespace(
++            success=lambda: True, code=0, msg="ok",
++            data=SimpleNamespace(message_id=f"om_{len(self.calls)}"),
++        )
++
++    def create(self, request):
++        self.calls.append(request)
++        return self._respond(request)
++
++    def reply(self, request):
++        self.calls.append(request)
++        return self._respond(request)
++
++
++def _send_adapter(transport):
++    """A real adapter whose SDK client is the fake transport."""
++    from gateway.config import PlatformConfig
++    from feishu_plugin.adapter import FeishuAdapter
++
++    adapter = FeishuAdapter(PlatformConfig())
++    adapter._client = SimpleNamespace(
++        im=SimpleNamespace(v1=SimpleNamespace(message=transport)),
+     )
+-    msg_type, payload_str = _call_build_outbound_payload(content)
+-    assert msg_type == "post", (
+-        f"expected 'post' for a markdown table (issue #52786), got {msg_type!r}; "
+-        "the table-downgrade branch in _build_outbound_payload has been re-introduced"
++    return adapter
++
++
++async def _direct(func, *args, **kwargs):
++    return func(*args, **kwargs)
++
++
++def _send(adapter, content, **kwargs):
++    """Run the real ``send`` with the SDK call executed inline."""
++    original = adapter._run_blocking
++
++    async def _inline(func, *args, **kwargs):
++        return func(*args, **kwargs)
++
++    adapter._run_blocking = _inline
++    try:
++        return asyncio.run(adapter.send(chat_id="oc_chat", content=content, **kwargs))
++    finally:
++        adapter._run_blocking = original
++
++
++def _sent_chunks(transport):
++    """The chunk bodies in the order the transport received them."""
++    return [json.loads(call.request_body.content) for call in transport.calls]
++
++
++def _card_content(payload):
++    return payload["body"]["elements"][0]["content"]
++
++
++def _assert_interactive_card(payload, expected_text):
++    assert payload["schema"] == "2.0"
++    assert payload["config"]["width_mode"] == "fill"
++    elements = payload["body"]["elements"]
++    assert len(elements) == 1
++    assert elements[0]["tag"] == "markdown"
++    assert elements[0]["content"] == expected_text
++
++
++# Long enough to split into at least three chunks at the adapter's 8000-char limit.
++_LONG_TABLE_BODY = _TABLE + "\n" + ("row text " * 3000)
++
++
++def test_a_single_chunk_table_really_goes_out_as_an_interactive_card():
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _TABLE)
++    assert result.success is True
++    assert len(transport.calls) == 1
++    body = transport.calls[0].request_body
++    assert body.msg_type == "interactive"
++    _assert_interactive_card(json.loads(body.content), _TABLE)
++
++
++def test_a_split_table_reply_sends_every_chunk_as_an_interactive_card_in_order():
++    """The first, a middle and the last chunk all stay interactive cards."""
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _LONG_TABLE_BODY)
++    assert result.success is True
++    assert len(transport.calls) >= 3, "the fixture must actually split into several chunks"
++    payloads = _sent_chunks(transport)
++    for payload in payloads:
++        _assert_interactive_card(payload, _card_content(payload))
++    # The chunks go out in order and the table itself is in the first one.
++    assert _TABLE in _card_content(payloads[0])
++    assert "row text" in _card_content(payloads[-1])
++    assert "".join(_card_content(p) for p in payloads).count("row text") == 3000
++
++
++def test_a_split_table_reply_forwards_reply_to_and_metadata_to_every_chunk():
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(
++        adapter, _LONG_TABLE_BODY,
++        reply_to="om_parent", metadata={"thread_id": "omt_1"},
+     )
+-    md_texts = _md_texts_from_post_payload(payload_str)
+-    assert md_texts, f"post payload must include at least one md element; got {payload_str!r}"
+-    joined = "".join(md_texts)
+-    assert "col A" in joined and "|" in joined, (
+-        "table text was lost or reformatted when switching from text to post"
+-    )
+-
+-
++    assert result.success is True
++    assert len(transport.calls) >= 3
++    for call in transport.calls:
++        assert call.message_id == "om_parent"
++        assert call.request_body.reply_in_thread is True
++        assert call.request_body.msg_type == "interactive"
++
++
++def test_a_table_reply_prefers_post_is_not_overridden_by_the_table_path():
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _TABLE)
++    assert result.success is True
++    assert transport.calls[0].request_body.msg_type == "interactive"
++
++
++def test_a_non_table_post_still_uses_the_post_shape():
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(adapter, "**bold** and `code`")
++    assert result.success is True
++    body = transport.calls[0].request_body
++    assert body.msg_type == "post"
++    assert "zh_cn" in json.loads(body.content)
++
++
++def test_a_non_table_plain_text_still_uses_the_text_shape():
++    transport = _FakeTransport()
++    adapter = _send_adapter(transport)
++    result = _send(adapter, "just prose")
++    assert result.success is True
++    body = transport.calls[0].request_body
++    assert body.msg_type == "text"
++    assert json.loads(body.content) == {"text": "just prose"}
++
++
++def test_a_first_chunk_failure_stops_the_remaining_chunks():
++    transport = _FakeTransport(fail_at=0)
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _LONG_TABLE_BODY)
++    assert result.success is False
++    assert len(transport.calls) == 1, "a failed first chunk must stop the split"
++
++
++def test_a_middle_chunk_failure_stops_the_remaining_chunks():
++    transport = _FakeTransport(fail_at=1)
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _LONG_TABLE_BODY)
++    assert result.success is False
++    assert len(transport.calls) == 2, "the split must stop at the first refused chunk"
++
++
++def test_a_last_chunk_failure_is_reported_and_not_masked():
++    transport = _FakeTransport(fail_at=2)
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _LONG_TABLE_BODY)
++    assert result.success is False
++    assert len(transport.calls) == 3
++
++
++def test_a_later_success_never_masks_an_earlier_failure():
++    """The first chunk fails, the second would succeed — the result stays failed."""
++    transport = _FakeTransport(fail_at=0)
++    adapter = _send_adapter(transport)
++    result = _send(adapter, _LONG_TABLE_BODY)
++    assert result.success is False
++    assert result.error
++
++
++@pytest.mark.parametrize('table_index', [0, 1, 2], ids=['first', 'middle', 'last'])
++@pytest.mark.parametrize('fail_at', [None, 0, 1], ids=['success', 'first-failure', 'partial-failure'])
++def test_whole_message_table_preference_precedes_chunking(monkeypatch, table_index, fail_at):
++    """Only splitting/transport are faked; real send and builder handle every chunk."""
++    chunks = ['first prose', 'middle prose', 'last prose']
++    chunks[table_index] = _TABLE
++    body = '\n'.join(chunks)
++    transport = _FakeTransport(fail_at=fail_at)
++    adapter = _send_adapter(transport)
++
++    def split_whole_message(formatted, max_length):
++        assert formatted == body
++        assert max_length == adapter.MAX_MESSAGE_LENGTH
++        return chunks
++
++    monkeypatch.setattr(adapter, 'truncate_message', split_whole_message)
++    result = _send(adapter, body, reply_to='om_parent', metadata={'thread_id': 'omt_1'})
++    sent_count = len(chunks) if fail_at is None else fail_at + 1
++    assert result.success is (fail_at is None)
++    assert len(transport.calls) == sent_count
++    for index, request in enumerate(transport.calls):
++        assert request.message_id == 'om_parent'
++        assert request.request_body.reply_in_thread is True
++        assert request.request_body.msg_type == 'interactive'
++        _assert_interactive_card(json.loads(request.request_body.content), chunks[index])

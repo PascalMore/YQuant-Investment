@@ -20,6 +20,7 @@ push 到 Pascal fork 的 origin/main。
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -71,6 +72,11 @@ class UpgradeConfig:
     branch: str = "main"
     preserve_features: bool = False
     patches_manifest: Optional[Path] = None
+    candidate_manifest: Optional[Path] = None
+    candidate_manifest_sha256: Optional[str] = None
+    candidate_bundle: Optional[Path] = None
+    candidate_plugin_dist: Optional[Path] = None
+    candidate_plugin_home: Optional[Path] = None
 
 
 @dataclass
@@ -1017,7 +1023,7 @@ def _should_exclude_zip(rel: str) -> bool:
 
 
 def create_zip_backup(repo: Path, zip_path: Path, manifest: dict,
-                      verbose: bool = False) -> Path:
+                      verbose: bool = False, *, exclude_dirs: tuple[str, ...] = ()) -> Path:
     """按 include/exclude 规则创建 zip。zip 路径成员使用相对路径。"""
     repo = repo.resolve()
     zip_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1027,7 +1033,7 @@ def create_zip_backup(repo: Path, zip_path: Path, manifest: dict,
         for root, dirs, files in os.walk(repo):
             # prune excluded dirs in-place
             dirs[:] = [d for d in dirs if d not in ZIP_EXCLUDE_DIRS
-                       and d != ".git"]
+                       and d != ".git" and not (Path(root) == repo and d in exclude_dirs)]
             # keep .install_method and top-level config even though .git pruned
             for fname in files:
                 fpath = Path(root) / fname
@@ -1664,6 +1670,605 @@ def apply_merge(config: UpgradeConfig, plan: GitPlan, manifest: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# PM runtime preparation and verification (PM compatibility)
+#
+# Hermes' dependency environment belongs to PM (the package manager), not to
+# pip inside a checkout-local venv. The gateway and the dashboard both boot
+# from PM's committed generation (pm/environments.py), so an upgrade that only
+# re-installs a checkout-local venv leaves the RUNNING runtime on the previous
+# dependency graph: a successful local pip install proves nothing about the
+# runtime Hermes actually executes.
+#
+# This section drives PM through its own public API (pm.client) inside a
+# subprocess running on PM's managed interpreter, and then verifies the runtime
+# the published launcher actually selects. A PM preparation failure is fatal —
+# it never falls back to the legacy pip path, because a legacy install would
+# report success for a runtime Hermes does not use.
+#
+# Legacy (non-PM) trees keep the original uv/pip editable branch: a checkout
+# that PM has never touched stays on the branch it was installed with.
+# ---------------------------------------------------------------------------
+
+PM_PREPARE_TIMEOUT = 3600
+PM_PROBE_TIMEOUT = 120
+PM_VERIFY_TIMEOUT = 300
+
+# Discovery only: where the runtime lives. Reads PM's recorded state; it
+# never installs and never mutates anything.
+PM_PROBE_CODE = r'''
+import importlib, json, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+info = {"store_python": None, "environment": None, "generation": None,
+        "pm_runtime_generation": None, "managed": False, "extras": [],
+        "probe_state": "ok"}
+
+
+def _read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _describe(exc):
+    return "%s: %s" % (type(exc).__name__, exc)
+
+
+def _fail(exc):
+    # The state could not be determined. This is NOT the same as "no PM":
+    # treating it as legacy would authorise a legacy checkout-local install on
+    # a tree whose runtime was never inspected.
+    info["probe_state"] = "error"
+    info["probe_error"] = _describe(exc)
+
+
+# 1) Is PM installed for this tree at all? A tree without the `pm` package
+#    provably predates PM: that is a confirmed legacy tree, not a probe
+#    failure.
+pm_package_state = "ok"
+try:
+    importlib.import_module("pm")
+except ModuleNotFoundError as exc:
+    if exc.name == "pm":
+        pm_package_state = "absent"
+        info["probe_absent_reason"] = _describe(exc)
+    else:
+        pm_package_state = "error"
+        _fail(exc)
+except Exception as exc:
+    pm_package_state = "error"
+    _fail(exc)
+
+# 2) PM's own interpreter. Missing launcher API in a tree that HAS PM is a
+#    broken tree, not a legacy one.
+launchers_state = "ok"
+if pm_package_state != "error":
+    try:
+        launchers = importlib.import_module("hermes_cli._launchers")
+    except ModuleNotFoundError as exc:
+        if exc.name in ("hermes_cli", "hermes_cli._launchers"):
+            launchers_state = "absent"
+            info["probe_absent_reason"] = _describe(exc)
+        else:
+            launchers_state = "error"
+            _fail(exc)
+    except Exception as exc:
+        launchers_state = "error"
+        _fail(exc)
+    else:
+        resolve = getattr(launchers, "resolve_store_python", None)
+        if resolve is None:
+            launchers_state = "absent"
+            info["probe_absent_reason"] = "hermes_cli._launchers.resolve_store_python 不存在"
+        else:
+            try:
+                python = resolve(root)
+                info["store_python"] = str(python) if python else None
+            except Exception as exc:
+                launchers_state = "error"
+                _fail(exc)
+
+# 3) PM's recorded runtime state. A module that exists but cannot answer
+#    means the state is undeterminable and must not be reported as "no PM".
+pm_state = "ok"
+if pm_package_state == "ok" and launchers_state != "error":
+    try:
+        pm_env = importlib.import_module("pm.environments")
+    except ModuleNotFoundError as exc:
+        if exc.name in ("pm", "pm.environments"):
+            pm_state = "absent"
+            info["probe_absent_reason"] = _describe(exc)
+        else:
+            pm_state = "error"
+            _fail(exc)
+    except Exception as exc:
+        pm_state = "error"
+        _fail(exc)
+    else:
+        missing = [name for name in ("runtime_facts_path", "install_state_dir")
+                   if not hasattr(pm_env, name)]
+        if missing:
+            pm_state = "error"
+            _fail(RuntimeError("pm.environments 缺少 API: %s" % ", ".join(missing)))
+        else:
+            try:
+                facts = pm_env.runtime_facts_path(root)
+                info["managed"] = facts.is_file()
+                if facts.is_file():
+                    record = (_read_json(facts).get("packages") or {}).get("venv") or {}
+                    extras = record.get("extras")
+                    info["extras"] = list(extras) if isinstance(extras, list) else []
+                    try:
+                        environment = pm_env.committed_venv(root)
+                    except Exception:
+                        environment = None
+                    if environment is not None:
+                        info["environment"] = str(environment)
+                        info["generation"] = environment.parent.name
+                selected = _read_json(pm_env.install_state_dir(root) / "pm-runtime" / "selected.json")
+                info["pm_runtime_generation"] = selected.get("generation")
+            except Exception as exc:
+                pm_state = "error"
+                _fail(exc)
+
+if pm_package_state == "absent":
+    # No PM package at all: a confirmed legacy tree.
+    info["probe_state"] = "absent"
+elif pm_package_state == "error" or launchers_state == "error" or pm_state == "error":
+    # PM is present but its state cannot be determined. This must not be
+    # mistaken for a legacy tree.
+    info["probe_state"] = "error"
+elif launchers_state == "absent" or pm_state == "absent":
+    # PM is installed but incomplete: a broken tree, not a legacy one.
+    info["probe_state"] = "error"
+    info["probe_error"] = info.get("probe_absent_reason") or "PM 模块不完整"
+
+print(json.dumps(info))
+'''
+
+# The real preparation: PM publishes the tool closure, syncs the dependency
+# environment for this checkout, and republishes the launcher. Same API the
+# official updater uses (hermes_cli/_update_takeover.py, update_completion.py).
+PM_PREPARE_CODE = r'''
+import json, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+
+from hermes_cli.venv_sync import publish_launchers
+from pm.client import ensure_tools_for_sync, sync_venv
+from pm.environments import committed_venv, runtime_facts_path
+from pm.extras import legacy_selection
+
+facts = runtime_facts_path(root)
+extras = legacy_selection(root) if not facts.is_file() else None
+ensure_tools_for_sync()
+# evict_incompatible_plugins=False: a plugin that keeps the environment from
+# building must fail this sync natively. Disabling it would silently rewrite
+# the profile's plugin configuration, which this script must never do.
+sync_venv(extras, explicit=True, project_root=root, evict_incompatible_plugins=False)
+publish_launchers(root, create=False)
+environment = committed_venv(root)
+print(json.dumps({"ok": True, "environment": str(environment) if environment else None,
+                  "extras": extras}))
+'''
+
+# Is the committed environment the one this lockfile describes?
+PM_CURRENT_CODE = r'''
+import json, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+from pm.client import venv_is_current
+print(json.dumps({"current": bool(venv_is_current(project_root=root))}))
+'''
+
+# The application imports under the SELECTED dependency environment.
+PM_IMPORT_CODE = r'''
+import json, sys
+
+sys.path.insert(0, sys.argv[1])
+import hermes_cli
+import httpx
+import openai
+import pydantic
+print(json.dumps({"ok": True, "python": list(sys.version_info[:3]),
+                  "hermes_cli": hermes_cli.__file__}))
+'''
+
+# Interpreter identity of a given Python.
+PM_VERSION_CODE = r'''
+import json, sys
+print(json.dumps({"python": list(sys.version_info[:3])}))
+'''
+
+
+def _pm_json(result: CommandResult) -> dict:
+    """The last JSON object a PM helper printed on stdout."""
+    for line in reversed((result.stdout or "").splitlines()):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            data = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            return data
+    return {}
+
+
+def _record_pm_command(manifest: dict, label: str, cmd: list,
+                       result: CommandResult) -> None:
+    """Record a PM helper invocation without the (long) inline helper code.
+
+    The helper source is the script's own constant, not a secret and not a
+    useful audit record; only the interpreter it ran on and its exit status
+    matter.
+    """
+    manifest.setdefault("commands", []).append({
+        "cmd": [label, str(cmd[0]), str(cmd[-1])],
+        "cwd": result.cwd,
+        "exit_code": result.exit_code,
+        "stdout_tail": redact(result.stdout)[-600:] if result.stdout else "",
+        "stderr_tail": redact(result.stderr)[-600:] if result.stderr else "",
+    })
+
+
+def _run_pm_code(config: UpgradeConfig, manifest: dict, interpreter: Path,
+                 code: str, *, label: str, timeout: int) -> CommandResult:
+    """Run one PM helper on *interpreter*, isolated from the caller's env."""
+    cmd = [str(interpreter), "-I", "-B", "-c", code, str(config.repo)]
+    env = os.environ.copy()
+    # The caller's environment may carry a foreign venv or an inherited
+    # PYTHONPATH; PM resolves its own interpreter and must not inherit either.
+    for name in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
+        env.pop(name, None)
+    result = run_cmd(cmd, cwd=str(config.repo), env=env, manifest=None,
+                     verbose=config.verbose, timeout=timeout)
+    _record_pm_command(manifest, label, cmd, result)
+    return result
+
+
+def probe_pm_runtime(config: UpgradeConfig, manifest: dict) -> dict:
+    """Read PM's recorded runtime state. Read-only: never installs."""
+    result = _run_pm_code(config, manifest, Path(sys.executable), PM_PROBE_CODE,
+                          label="pm-probe", timeout=PM_PROBE_TIMEOUT)
+    if result.exit_code != 0:
+        add_manifest_error(manifest, "inspect", "pm_probe_failed",
+                           f"PM 运行时探测失败 (exit={result.exit_code})")
+        raise UpgradeError("inspect", "PM 运行时探测失败",
+                           next_steps=[f"查看 manifest commands 中的 pm-probe: {redact(result.stderr)[:300]}"])
+    data = _pm_json(result)
+    if not data:
+        add_manifest_error(manifest, "inspect", "pm_probe_unparsable",
+                           "PM 运行时探测没有返回可解析结果")
+        raise UpgradeError("inspect", "PM 运行时探测没有返回可解析结果")
+    if _probe_install_mode(data) == "error":
+        manifest["pm_runtime_probe"] = data
+        manifest["install_status"] = "failed"
+        add_manifest_error(manifest, "inspect", "pm_probe_undetermined",
+                           redact(str(data.get("probe_error") or "PM 探测状态无效")))
+        raise UpgradeError("inspect", "PM 运行时状态无法确定（不回落旧 pip 安装）。")
+    return data
+
+
+def _probe_install_mode(probe: dict) -> str:
+    """'pm', 'legacy', or 'error' — the branch a probe result authorises.
+
+    Only two outcomes authorise an install branch:
+
+    * 'legacy' — the tree provably has no PM (the PM modules are absent) or
+      PM is installed but has committed no environment for it.
+    * 'pm' — PM owns this checkout's dependency environment.
+
+    A probe that could not determine the state authorises neither: the
+    runtime was never inspected, so no install may proceed. Treating that as
+    'legacy' would let a checkout-local pip install report success for a
+    runtime Hermes does not execute.
+    """
+    if probe.get("probe_error"):
+        return "error"
+    if "managed" in probe and type(probe["managed"]) is not bool:
+        return "error"
+    state = probe.get("probe_state")
+    if state == "error":
+        return "error"
+    if state == "absent":
+        # PM is provably not installed for this tree.
+        return "legacy"
+    if state not in (None, "ok") or "managed" not in probe:
+        return "error"
+    # 'ok', or a payload from a helper that predates probe_state.
+    return "pm" if probe.get("managed") else "legacy"
+
+
+def detect_install_mode(config: UpgradeConfig, manifest: dict) -> str:
+    """'pm' when PM owns this checkout's dependency environment, else 'legacy'.
+
+    A tree PM has never committed an environment for keeps the legacy branch:
+    upgrading it must not drag it into the PM flow. A tree whose PM state
+    could not be determined stops the upgrade — it is not a legacy tree.
+    """
+    probe = probe_pm_runtime(config, manifest)
+    manifest["pm_runtime_probe"] = {
+        key: probe.get(key) for key in
+        ("managed", "store_python", "environment", "generation",
+         "pm_runtime_generation", "extras", "probe_error", "probe_state",
+         "probe_absent_reason")
+    }
+    mode = _probe_install_mode(probe)
+    if mode == "error":
+        add_manifest_error(manifest, "inspect", "pm_probe_undetermined",
+                           f"PM 运行时状态无法确定: {probe.get('probe_error')}")
+        manifest["install_status"] = "failed"
+        raise UpgradeError(
+            "inspect",
+            "PM 运行时状态无法确定，升级停止（不回落旧 pip 安装）。",
+            next_steps=[
+                f"查看 manifest commands 中的 pm-probe: {redact(str(probe.get('probe_error')))[:300]}",
+                "修复 PM 状态可读性后重跑；确认该环境为旧版本（无 PM）再单独评估。",
+            ],
+        )
+    return mode
+
+
+def _probe_undetermined_reason(probe: dict) -> Optional[str]:
+    """Why the PM state could not be determined, or None if it could."""
+    if probe.get("probe_error"):
+        return str(probe["probe_error"])
+    if probe.get("probe_state") == "error":
+        return "probe_state=error"
+    return None
+
+
+def prepare_pm_environment(config: UpgradeConfig, manifest: dict) -> None:
+    """S7 (PM): prepare the dependency environment through PM itself."""
+    # Stale bytecode from the previous source tree breaks imports after the
+    # swap; the caches live in the checkout, PM's environments live outside it.
+    removed = _clear_bytecode_cache(config.repo)
+    if removed:
+        manifest["cleared_pycache_dirs"] = removed
+
+    probe = probe_pm_runtime(config, manifest)
+    reason = _probe_undetermined_reason(probe)
+    if reason:
+        add_manifest_error(manifest, "install", "pm_probe_undetermined",
+                           f"PM 运行时状态无法确定: {reason}")
+        manifest["install_status"] = "failed"
+        raise UpgradeError(
+            "install",
+            "PM 运行时状态无法确定，无法准备 PM 运行环境。",
+            next_steps=[f"查看 manifest commands 中的 pm-probe: {reason[:300]}"],
+        )
+    store_python = probe.get("store_python")
+    if not store_python or not Path(store_python).is_file():
+        add_manifest_error(manifest, "install", "pm_store_python_missing",
+                           "PM 管理的 Python 不可用")
+        manifest["install_status"] = "failed"
+        raise UpgradeError(
+            "install",
+            "PM 管理的 Python 不可用，无法准备 PM 运行环境。",
+            next_steps=["运行 `hermes pm install` 完成 PM 工具与解释器准备后重跑。"],
+        )
+
+    result = _run_pm_code(config, manifest, Path(store_python), PM_PREPARE_CODE,
+                          label="pm-prepare", timeout=PM_PREPARE_TIMEOUT)
+    if result.exit_code != 0:
+        add_manifest_error(manifest, "install", "pm_prepare_failed",
+                           f"PM 依赖准备失败: {redact(result.stderr)[:300]}")
+        manifest["install_status"] = "failed"
+        raise UpgradeError(
+            "install",
+            "PM 依赖准备失败（不回落旧 pip 安装）。",
+            next_steps=["查看 manifest commands 中的 pm-prepare 输出。",
+                        "或手动运行 `hermes pm install` 后重跑升级。"],
+        )
+
+    payload = _pm_json(result)
+    post = probe_pm_runtime(config, manifest)
+    manifest["pm_store_python"] = store_python
+    manifest["pm_environment"] = post.get("environment") or payload.get("environment")
+    manifest["pm_generation"] = post.get("generation")
+    manifest["pm_runtime_generation"] = post.get("pm_runtime_generation")
+    manifest["pm_extras"] = post.get("extras")
+    manifest["pm_launcher"] = str(config.repo / ".hermes" / "bin" / "hermes")
+    manifest["install_status"] = "ok"
+
+
+_LAUNCHER_EXEC_RE = re.compile(
+    r"^exec\s+(?:\"(?P<dq>[^\"]+)\"|'(?P<sq>[^']+)'|(?P<bare>\S+))")
+
+
+def _launcher_python(launcher: Path) -> Optional[str]:
+    """The interpreter a published shell launcher execs, if it names one.
+
+    PM publishes a POSIX shell launcher whose first command is ``exec
+    <interpreter> ...``. The interpreter may be shell-quoted, and the rest of
+    the line carries an embedded bootstrap program, so only the first word
+    after ``exec`` is read.
+    """
+    try:
+        text = launcher.read_text(encoding="utf-8-sig")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        # Only the first command line names the interpreter.
+        match = _LAUNCHER_EXEC_RE.match(stripped)
+        if not match:
+            return None
+        return (match.group("dq") or match.group("sq") or match.group("bare"))
+    return None
+
+
+def _same_interpreter(left: str, right: str) -> bool:
+    """Whether two interpreter paths name the same program."""
+    if left == right:
+        return True
+    try:
+        return Path(left).resolve() == Path(right).resolve()
+    except OSError:
+        return False
+
+
+def _pm_python_version(result: CommandResult, label: str, manifest: dict) -> list:
+    """The interpreter version a PM helper reported, or a verification failure.
+
+    A helper that failed, printed nothing, or printed a malformed version
+    is NOT evidence of a matching ABI: the check must fail here instead of
+    letting a later import/current probe stand in for it.
+    """
+    if result.exit_code != 0:
+        add_manifest_error(manifest, "verify", "pm_python_version_failed",
+                           f"{label} 探测失败 (exit={result.exit_code})")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"{label} 探测失败 (exit={result.exit_code})，无法核验解释器版本。",
+            next_steps=[f"stderr: {redact(result.stderr)[:300]}"],
+        )
+    version = _pm_json(result).get("python")
+    if not isinstance(version, (list, tuple)) or len(version) < 2:
+        add_manifest_error(manifest, "verify", "pm_python_version_invalid",
+                           f"{label} 未返回合法的解释器版本: {version!r}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"{label} 未返回合法的解释器版本: {version!r}",
+            next_steps=[f"stdout: {redact(result.stdout)[:300]}"],
+        )
+    if not all(isinstance(part, int) for part in version):
+        add_manifest_error(manifest, "verify", "pm_python_version_invalid",
+                           f"{label} 返回的解释器版本类型非法: {version!r}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"{label} 返回的解释器版本类型非法: {version!r}",
+        )
+    return list(version)
+
+
+def verify_pm_environment(config: UpgradeConfig, manifest: dict) -> None:
+    """Verify the runtime the launcher actually selects, not a local venv."""
+    probe = probe_pm_runtime(config, manifest)
+    reason = _probe_undetermined_reason(probe)
+    if reason:
+        add_manifest_error(manifest, "verify", "pm_probe_undetermined",
+                           f"PM 运行时状态无法确定: {reason}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", "PM 运行时状态无法确定，无法核验运行时。",
+                           next_steps=[f"查看 manifest commands 中的 pm-probe: {reason[:300]}"])
+    environment = probe.get("environment")
+    store_python = probe.get("store_python")
+    if not environment or not Path(environment).is_dir():
+        add_manifest_error(manifest, "verify", "pm_environment_missing",
+                           "PM 未记录已提交的依赖环境")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", "PM 未记录任何已提交的依赖环境",
+                           next_steps=["运行 `hermes pm install` 后重跑升级。"])
+    if not store_python or not Path(store_python).is_file():
+        add_manifest_error(manifest, "verify", "pm_store_python_missing",
+                           "PM 管理的 Python 不可用")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", "PM 管理的 Python 不可用，无法核验运行时。")
+
+    venv_python = Path(environment) / "bin" / "python"
+    if not venv_python.is_file():
+        venv_python = Path(environment) / "Scripts" / "python.exe"
+    if not venv_python.is_file():
+        add_manifest_error(manifest, "verify", "pm_environment_python_missing",
+                           f"PM 依赖环境缺少解释器: {environment}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", f"PM 依赖环境缺少解释器: {environment}")
+
+    # The committed environment must be the one PM's own interpreter built.
+    env_version = _pm_python_version(
+        _run_pm_code(config, manifest, venv_python, PM_VERSION_CODE,
+                     label="pm-env-version", timeout=60), "pm-env-version", manifest)
+    store_version = _pm_python_version(
+        _run_pm_code(config, manifest, Path(store_python), PM_VERSION_CODE,
+                     label="pm-store-version", timeout=60), "pm-store-version", manifest)
+    if list(env_version[:2]) != list(store_version[:2]):
+        add_manifest_error(manifest, "verify", "pm_environment_abi_mismatch",
+                           f"依赖环境解释器 {env_version} 与 PM 管理解释器 {store_version} 不一致")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"PM 依赖环境的解释器与 PM 管理解释器不一致: env={env_version} store={store_version}",
+        )
+
+    imported = _run_pm_code(config, manifest, venv_python, PM_IMPORT_CODE,
+                            label="pm-import", timeout=PM_VERIFY_TIMEOUT)
+    if imported.exit_code != 0:
+        add_manifest_error(manifest, "verify", "pm_import_failed",
+                           f"PM 依赖环境下导入失败: {redact(imported.stderr)[:300]}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", "PM 依赖环境下应用导入失败",
+                           next_steps=[f"stderr: {redact(imported.stderr)[:300]}"])
+
+    current_result = _run_pm_code(config, manifest, Path(store_python),
+                                   PM_CURRENT_CODE, label="pm-current",
+                                   timeout=PM_VERIFY_TIMEOUT)
+    if current_result.exit_code != 0:
+        add_manifest_error(manifest, "verify", "pm_current_failed",
+                           f"PM 依赖环境状态检查失败: {redact(current_result.stderr)[:300]}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", "PM 依赖环境状态检查失败")
+    if not _pm_json(current_result).get("current"):
+        add_manifest_error(manifest, "verify", "pm_environment_stale",
+                           "PM 依赖环境与当前锁文件不一致")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            "PM 依赖环境与当前锁文件不一致（准备未生效）。",
+            next_steps=["重跑升级；或手动运行 `hermes pm install`。"],
+        )
+
+    launcher = config.repo / ".hermes" / "bin" / "hermes"
+    if not launcher.is_file():
+        add_manifest_error(manifest, "verify", "pm_launcher_missing",
+                           f"PM launcher 不存在: {launcher}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError("verify", f"PM launcher 不存在: {launcher}")
+    selected = _launcher_python(launcher)
+    if not selected:
+        # A launcher that does not name its interpreter proves nothing about
+        # the runtime Hermes executes; PM mode must not report success.
+        add_manifest_error(manifest, "verify", "pm_launcher_unresolved",
+                           f"无法从 launcher 解析出解释器: {launcher}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"无法从 launcher 解析出解释器，无法核验运行时: {launcher}",
+        )
+    if not _same_interpreter(selected, str(store_python)):
+        add_manifest_error(manifest, "verify", "pm_launcher_runtime_mismatch",
+                           f"launcher 选择 {selected}，PM 管理解释器为 {store_python}")
+        manifest["verify_status"] = "failed"
+        raise UpgradeError(
+            "verify",
+            f"launcher 选择的解释器与 PM 管理解释器不一致: launcher={selected} store={store_python}",
+        )
+
+    manifest["pm_environment"] = environment
+    manifest["pm_generation"] = probe.get("generation")
+    manifest["pm_runtime_generation"] = probe.get("pm_runtime_generation")
+    manifest["pm_store_python"] = store_python
+    manifest["pm_extras"] = probe.get("extras")
+    manifest["pm_environment_python"] = str(venv_python)
+    manifest["pm_environment_version"] = env_version
+    manifest["pm_verified"] = True
+
+
+# ---------------------------------------------------------------------------
 # Install & verify
 # ---------------------------------------------------------------------------
 
@@ -1672,21 +2277,41 @@ def _find_uv() -> Optional[str]:
     return shutil.which("uv")
 
 
+def _clear_bytecode_cache(repo: Path) -> int:
+    """Drop stale bytecode caches; never touch a virtualenv or a node tree.
+
+    A checkout-local venv may still be the interpreter of a running service,
+    and PM's dependency environments live outside the checkout — neither is
+    this script's to purge.
+    """
+    removed = 0
+    skip = {"venv", ".venv", "node_modules", ".git", ".worktrees"}
+    for dirpath, dirnames, _files in os.walk(repo):
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        if os.path.basename(dirpath) == "__pycache__":
+            shutil.rmtree(dirpath, ignore_errors=True)
+            removed += 1
+            dirnames.clear()
+    return removed
+
+
 def install_editable(config: UpgradeConfig, manifest: dict) -> None:
-    """S7 install: 清 pycache -> uv editable -> pip editable。"""
+    """S7 install: PM-managed trees prepare through PM, legacy trees via pip."""
+    mode = detect_install_mode(config, manifest)
+    manifest["install_mode"] = mode
+    if mode == "pm":
+        prepare_pm_environment(config, manifest)
+        return
+    _install_editable_legacy(config, manifest)
+
+
+def _install_editable_legacy(config: UpgradeConfig, manifest: dict) -> None:
+    """S7 install (legacy): 清 pycache -> uv editable -> pip editable。"""
     cmd_log = manifest.setdefault("commands", [])
     repo = config.repo
 
     # clean pycache
-    for root, dirs, _files in os.walk(repo):
-        for d in list(dirs):
-            if d == "__pycache__":
-                p = Path(root) / d
-                shutil.rmtree(p, ignore_errors=True)
-    # clean .pyc top-level best-effort
-    run_cmd(["find", str(repo), "-name", "__pycache__", "-type", "d", "-prune",
-             "-exec", "rm", "-rf", "{}", "+"],
-            cwd=str(repo), manifest=cmd_log, verbose=config.verbose)
+    _clear_bytecode_cache(repo)
 
     venv_python = repo / "venv" / "bin" / "python"
     target_python = str(venv_python) if venv_python.exists() else sys.executable
@@ -1745,6 +2370,15 @@ def verify_cli(config: UpgradeConfig, manifest: dict) -> str:
 
 
 def verify_import(config: UpgradeConfig, manifest: dict) -> None:
+    """Import the application under the runtime Hermes actually executes.
+
+    A PM-managed tree is verified inside its committed dependency
+    environment; a legacy tree keeps the checkout-local venv check.
+    """
+    if manifest.get("install_mode") == "pm":
+        verify_pm_environment(config, manifest)
+        return
+
     venv_python = config.repo / "venv" / "bin" / "python"
     target_python = str(venv_python) if venv_python.exists() else sys.executable
     r = run_cmd([target_python, "-c", "import hermes_cli; import hermes_cli.main"],
@@ -2026,8 +2660,10 @@ def print_dry_run(config: UpgradeConfig, state: RepoState, *,
         print(f"     => merge_mode: unknown-before-fetch")
     if config.patches_manifest is not None:
         print(f"  6.5 (若 --patches-manifest) patch manifest check -> best-effort upstream containment report")
-    print(f"  6. install          -> uv pip install -e '.[all]' (fallback pip)")
+    print(f"  6. install          -> PM 管理的依赖环境：pm.client.sync_venv（PM 已管理该 checkout 时）")
+    print(f"                       否则回落 legacy：uv pip install -e '.[all]' (fallback pip)")
     print(f"  7. verify           -> hermes --version / import / gateway status")
+    print(f"                       import 在 PM 已提交的解释器（PM 环境）内执行；legacy 则用 checkout venv")
     if config.restart:
         rlog = restart_log_path(config.backup_dir)
         print(f"  8. detached restart -> {config.hermes_bin} gateway restart (log={rlog})")
@@ -2051,6 +2687,16 @@ def print_dry_run(config: UpgradeConfig, state: RepoState, *,
 
 
 def upgrade(config: UpgradeConfig) -> int:
+    if config.candidate_manifest is not None:
+        # Lazy sibling import also works for importlib-based existing consumers.
+        import importlib.util
+        helper_path = Path(__file__).with_name("hermes_candidate.py")
+        spec = importlib.util.spec_from_file_location("hermes_candidate", helper_path)
+        assert spec is not None and spec.loader is not None
+        helper = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = helper
+        spec.loader.exec_module(helper)
+        return helper.upgrade_candidate(sys.modules[__name__], config)
     mpath = manifest_path(config.backup_dir)
     manifest = init_manifest(config)
     manifest["_manifest_path"] = str(mpath)
@@ -2216,6 +2862,9 @@ def rollback_from_manifest(config: UpgradeConfig) -> int:
         return 1
 
     manifest = load_manifest(mpath)
+    if manifest.get("mode") == "fixed-candidate":
+        log_err("固定候选须 core/plugin/PM 配套人工恢复；不支持旧源码单独自动回滚。")
+        return 1
     repo = Path(manifest["repo"])
     pre_head = manifest.get("pre_head")
     backup_zip = manifest.get("backup_zip")
@@ -2386,6 +3035,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="进入回滚模式，从 manifest 恢复 repo")
     p.add_argument("--yes", action="store_true",
                    help="非交互确认；不得绕过 conflict/verify/push 顺序保护")
+    p.add_argument("--candidate-manifest", type=Path, default=None,
+                   help="显式离线固定候选模式；不 fetch/push/restart")
+    p.add_argument("--candidate-manifest-sha256", default=None,
+                   help="候选 manifest 的外部可信 SHA256（必填）")
+    p.add_argument("--candidate-bundle", type=Path, default=None)
+    p.add_argument("--candidate-plugin-dist", type=Path, default=None)
+    p.add_argument("--candidate-plugin-home", type=Path, default=None,
+                   help="只部署此 home/plugins/feishu；不遍历其它 profile")
     p.add_argument("--verbose", action="store_true",
                    help="输出更详细的命令日志")
     return p
@@ -2409,11 +3066,28 @@ def config_from_args(args: argparse.Namespace) -> UpgradeConfig:
         branch=getattr(args, "branch", "main"),
         preserve_features=getattr(args, "preserve_features", False),
         patches_manifest=getattr(args, "patches_manifest", None),
+        candidate_manifest=getattr(args, "candidate_manifest", None),
+        candidate_manifest_sha256=getattr(args, "candidate_manifest_sha256", None),
+        candidate_bundle=getattr(args, "candidate_bundle", None),
+        candidate_plugin_dist=getattr(args, "candidate_plugin_dist", None),
+        candidate_plugin_home=getattr(args, "candidate_plugin_home", None),
     )
 
 
 def validate_args(args: argparse.Namespace) -> Optional[int]:
     """参数冲突校验。返回非 None 表示应立即退出该 exit code。"""
+    candidate_values = [getattr(args, name, None) for name in (
+        "candidate_manifest", "candidate_manifest_sha256", "candidate_bundle",
+        "candidate_plugin_dist", "candidate_plugin_home")]
+    if any(value is not None for value in candidate_values):
+        if (not all(value is not None for value in candidate_values)
+                or args.rollback is not None or not args.no_restart or not args.no_push
+                or args.preserve_features or args.patches_manifest is not None
+                or not re.fullmatch(r"[0-9a-f]{40}", args.version)
+                or not re.fullmatch(r"[0-9a-f]{64}", args.candidate_manifest_sha256 or "")):
+            log_err("候选模式需全部五个 --candidate-*、精确 --version SHA、"
+                    "--no-restart --no-push；不接受 rollback/preserve/patches。")
+            return 2
     if args.rollback is not None:
         conflicts = []
         if args.version is not None and args.version != DEFAULT_VERSION_REF:
