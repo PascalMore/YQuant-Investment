@@ -91,7 +91,8 @@ sanity-check 关注的是「数据流入业务逻辑之前的最后一道闸门�
 - 阶段执行必须通过 `kanban_create` 创建真实任务，并设置 `assignee` 为对应 Hermes profile。
 - `kanban_create(skills=[...])` 只能引用目标 assignee profile 可见的 **canonical/project skill**。orchestrator 的 profile-local 改动不会自动注入 worker；必要短规则须实际写入 Kanban body，并指向 worker 可见的 canonical 源，不复制长文或强制注入私有 skill。不可见 skill 可能使 worker 初始化时报 `Unknown skill(s)` 并立即 crash，连 `agent.turn_context` 都不会进入。
 - 不要用 `delegate_task` 承担正式流水线阶段；`delegate_task` 只适合短推理子任务，且默认继承父 profile 的模型，不能按单次调用切到 `yquantprincipal` / `yquantdeveloper` 等 profile。
-- **历史教训（2026-06-25 RFC-03-006 案例）**：`delegate_task` **不在 Kanban DB 创建 task 记录**，会导致后续阶段 `parents=[前阶段 task_id]` 无法设置，pipeline 自动串联中断。所有流水线阶段必须用 `kanban_create` 派任务，每个阶段设置 `parents`，dispatcher 才能自动 promote。
+**历史教训（2026-06-28 应龙 RFC-16-001 案例）**：`delegate_task` **不在 Kanban DB 创建 task 记录**，会导致后续阶段 `parents=[前阶段 task_id]` 无法设置，pipeline 自动串联中断。所有流水线阶段必须用 `kanban_create` 派任务，每个阶段设置 `parents`，dispatcher 才能自动 promote。
+- **卡上 pin 的模型不等于产出模型已被锁定。** 任务级 `model_override` 只决定 worker 启动时选哪条**主**链；worker profile 的 `fallback_providers` 在进程内透明生效，主链传输故障时仍会逐级降级而不报错。要让某阶段的产出确实来自指定模型，必须收敛该 assignee profile 的 fallback 链（备份 → 读回 → `config check`），并按 run 的 `worker_session_id` 核对 `logs/agent.log` 的逐次 `API call` 分布与切换点。降级轮次的产出不得当作指定模型的签收依据；完整操作规则见 `yquant-agent-operations` 的「锁定一次任务的实际产出模型」。
 - **SPEC §3 文件清单必须精确到目录层级**（2026-06-25 教训）：不能写“新建 `providers/` 子包”这种模糊描述，要写“在 `scripts/extractors/providers/` 下新建 10 个文件”。否则 Implement worker 可能写到错的目录层级。
 - 不要只在文本中声明“委派给某 Agent”；没有 `kanban_create` 任务就不算真实委派。
 - 任务工作目录必须使用下面“项目上下文解析”得到的共享项目目录；禁止 worker 根据自身 profile 名推断项目。
@@ -421,6 +422,7 @@ python3 skills/common/utils/print_agent_models.py
 - 当前 orchestrator（`yquant` 或 `yinglong`）已启用 `kanban` toolset。
 - Hermes gateway 正在运行；否则 Kanban ready task 不会自动派发。
 - 目标 assignee profile 存在：`yquantprincipal`、`yquantdeveloper`、`yquantreviewer`；退役 `yquanttester` 不作为启动前提。
+- **目标 assignee profile 的 primary provider 实际可达**（不是只看 config 存在）。高价值卡（RFC/SPEC/Design、独立 Validate、交易放行、安全裁定）派发前探测一次；primary 不通而由 fallback 承接时，必须在卡 body 与验收记录里写明实际服务模型。分诊方法见 [Provider 可用性分诊](references/provider-availability-triage.md)。
 - `~/.hermes/kanban.db` 能记录任务；若任务没有进入 `tasks` 表，说明没有真实委派。
 - **只保留项目源目录的 skill，3 个现役 worker profile 不放同名副本**（避免 Skill name collision 导致 worker 启动崩溃）。
 
@@ -573,6 +575,10 @@ grep -E "Fallback activated|API call.*model=" \
 ```
 
 **预防**：高价值任务（RFC/SPEC/Design/Review）派发后监控 worker 日志，确认 primary 模型跑通而非 fallback。如果 gpt-5.5 不可达，先排查 chatgpt.com 网络 / OAuth 凭证，再考虑降级策略（要么换模型，要么先改 `fallback_providers` 把 zai 移到第一位作为暂时妥协）。
+
+**派发前探测（优于事后看日志）**：`hermes -p <profile> chat -q '只回复 OK'` 会把 fallback 过程打印到 stderr，秒级就能知道 primary 是否真的响应，不必等卡片跑完才发现全程降级。锁定单个 provider 用 `--provider <p> -m <model>`。分类 403-HTML（出口 IP 被 WAF 拦）/ 403-JSON（凭据）/ 429（配额）与各自的处置，见 [Provider 可用性分诊](references/provider-availability-triage.md)。
+
+**降级不等于验收**：资金、风控、实盘放行前的独立 Validate 若由弱模型承接，结论强度下降，必须在验收结论里显式标注实际服务模型，并请用户决定是否接受降档放行；不得以"卡片 done"等同于"强模型独立验收通过"。修 provider 优先于改 fallback 顺序——把弱模型提前只是临时妥协，不能替代恢复 primary。
 
 ### P-3: Kanban DB 任务 ID 不存在时不能 "parents=[]" 强行串联
 
@@ -741,5 +747,6 @@ Intake 内依次调用创建：取得上游返回的真实 id → 创建下游�
 - `references/agent-handoff.md`：角色交接内容、交付物和退回条件。
 - `references/hermes-kanban-orchestration.md`：Hermes Kanban profile worker 编排规则。
 - **P-1c 复盘（2026-07-01 yinglong 5 阶段 4 task 实跑）**：worker profile `external_dirs` 不覆盖目标项目 skills 目录时，进程静默 SIGKILL、P-1b 风格的 `Unknown skill` 异常被 hermes_cli 静默吞掉。详见 [P-1c](#p-1c)。
+- `references/provider-availability-triage.md`：派卡前的 provider 可用性分诊（403-HTML 出口 IP 被 WAF 拦 / 403-JSON 凭据 / 429 配额的区分与处置），以及"实际服务模型"的记录与降级验收口径。
 - `references/spec-from-rfc.md`：**SPEC 阶段专用编写手册**——从 RFC 派生 SPEC 时的决策→契约映射模式、12 节章节清单、7 类陷阱（含「不改动清单 P-2」「硬编码版本号 P-3」「向后兼容 P-4」「混淆 SPEC/Design 边界 P-7」）、验证清单与完成回报模板。
 - `skills/common/utils/print_agent_models.py`：查看所有 Agent 当前模型/fallback/compression 配置。

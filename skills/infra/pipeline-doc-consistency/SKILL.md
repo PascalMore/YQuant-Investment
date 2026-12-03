@@ -68,6 +68,16 @@ Common examples:
    - Include hard constraints and forbidden writes.
    - Keep Phase 0 small; do not let developer implement multiple phases at once.
 
+## 流程升级不等于范围升级
+
+用户将 Light 改选 Full，或在已有实现/验收后改变业务语义时，按以下顺序处理：
+
+1. **先读现有任务图与实际交付。** 核卡的真实 assignee、阶段、状态、parents 与证据；不能从简称或旧摘要推断它是 Implement 还是 Validate，更不能把一张已完成的轻量卡改称完整流程验收。
+2. **按最新明确选择切换流程，不重问已答问题。** 保留原卡和失败/通过边界，只给未完成的新目标建立必要阶段与真实依赖；不要重建已存在的下游，或让新路线依赖已永久阻塞的旧分支。
+3. **复用同一功能的现行文档与实现基线。** RFC、SPEC、Design 继续分别独立，在适当阶段更新受影响正文、版本、来源指针及替代关系；不要为 Full 新建平行文档编号、管理镜像或把既有能力列作待重建。RFC/SPEC 阶段尚未改 Design 时，明确其未同步，不声称三层已齐。
+4. **把流程完整与工程范围分开。** Full 只恢复所需的契约冻结、Design、最小实现和独立 Validate；不借此恢复已否定的历史重扫、宽测试矩阵、重复 Activation 或新基础设施。旧证据按候选/输入/条件适用性复用，只重验受影响消费者。
+5. **让门禁实际控制派发。** 若现行契约要求主控先独立审核上游文件，先核完再放行相应阶段；不能让自动 promote 越过审核，也不能把缺少真实依赖的聊天承诺当门禁。生产授权边界保持不变。
+
 ## Metadata / Provenance Pointer Gate
 
 A three-layer set is **not implementation-ready** merely because newly added sections agree semantically. Every material RFC/SPEC/Design amendment must also update its document-control metadata and provenance pointers.

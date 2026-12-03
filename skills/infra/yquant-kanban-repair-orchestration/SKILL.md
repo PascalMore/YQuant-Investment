@@ -87,9 +87,20 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 **重复阻塞计数不会因原地升级轮次而自动清零。** 同一 Verify 卡先后产出 R1、R2 真实 FAIL 时，即使分文件留证并更新 body，第二次 block 仍可能触发 `block_loop_detected` 而进入 `triage`。原地复验前先读现有 block 事件的 recurrences/limit；不要把换标题或新 run 当作新的阻塞预算。已进入 triage 且仍有真实缺陷时，保留失败卡，不用 complete 或数据库修改制造通过，也不无修复重派；用户授权剩余最小 delta 后建立窄 Fix → fresh Verify，并复用从未执行的 Review（先加新 Verify 父边、更新正文，再删旧 triage 父边，最后读回）。fresh Verify 完成不会自动释放仍挂在旧 triage 卡下的 Review，必须核对真实 parents；尚未成功改挂时如实报告审查未启动。
 
-### 退出 `triage` 列的唯一受支持路径
+### 退出 `triage` 列：specify 优先，specify 不可用时的窄续接路径
 
-`block_loop_detected` 之后，卡不再接受 unblock / promote / schedule / reassign，直接 `complete` 也可能报 unknown id 或 terminal state——这不是卡损坏或 ID 丢失，不要连续盲试状态动词。唯一受支持的退出是 `hermes kanban specify <task-id> --author <orchestrator> --json`，它把卡降级回 todo 交由 dispatcher 重新 promote。
+`block_loop_detected` 之后，卡不再接受 unblock / promote / schedule / reassign，直接 `complete` 也可能报 unknown id 或 terminal state——这不是卡损坏或 ID 丢失，不要连续盲试状态动词（`promote` 只接受 todo/blocked，`block` 对 triage 卡直接报 cannot block）。首选退出是 `hermes kanban specify <task-id> --author <orchestrator> --json`，它把卡降级回 todo 交由 dispatcher 重新 promote。
+
+**specify 的辅助 LLM 可能持续不可用。** 它靠辅助模型重写标题与正文，模型不可用时连续返回 `ok:false`（典型 reason 为 “LLM returned an empty response”），卡状态完全不变。连续失败两次即停止重发（这不是卡坏了），改走窄续接路径：
+
+1. **保留 triage 卡作失败审计**：发 durable comment 写明每次 block 的根因、已落盘的 RED 与失败日志位置、恢复点绝对路径；标 `SUPERSEDED / DO NOT DISPATCH`；不重派、不改判、不清零其 RED、失败日志与恢复点。
+2. **新建窄续接 Implement 卡**消费已保存候选与恢复点，正文写明「不重新恢复输入、不重跑探索、不清零」，内联续接点绝对路径、已落盘部分与仅剩缺口；父卡挂在已完成并通过主控Gate的当前设计卡上。若授权内实现仍在隔离候选而新契约在共享树，明确列出允许逐字同步到候选的契约路径和源SHA，避免源码按新合同实现、身份却继续绑定旧合同。将旧partial manifest标为历史恢复点而非允许修改路径的永久后像：保留旧证据，对获准变更及新增输入生成新的最终清单，不固定旧文件总数；未授权路径仍沿原保护SHA核验。
+3. **改挂从未执行的独立验收卡**：先 `link <new_parent> <pending_child>` 加边 → 替换正文中旧父卡、旧契约版本/SHA、旧恢复点与失效限制，保留仍适用的验收并补齐新差分 → `show --json` 确认正文与提交值一致、仍为todo且已含新父边 → `unlink <old_triage_parent> <pending_child>` 删旧边 → 再读回最终parents/status。不要只追加新说明而让旧“父边不变”或旧候选身份继续生效；顺序反了会在中间态提前放行。最终核对语义上必需的边集，移除被取代的失败父边，保留其它仍必要的门禁。
+4. 新旧候选的证据按轮次分文件保留，不覆盖、不改判。
+5. **续接卡正文内联“已落盘实物”而不是只给恢复点路径。** 只给绝对路径，worker 要重新发现已有什么、已跑过什么、还差什么，会把预算花在重述现场。续接正文应直接列出：候选绝对路径、已改文件与净增行数、已取得的原生测试结果（命令/exit/计数）、**已定位的真实缺陷**、以及“不要再重跑”的清单。已取得的失败日志与 RED 必须点名保留路径，让 worker 知道哪些是历史证据而不是要重做的步骤。
+6. **已跑的原生测试结果要区分“基线对照”与“本轮结果”。** 隔离环境下大量失败可能同样存在于未修改的基线（缺受控身份/凭据导致）。续接正文应给出基线对照计数（如基线 18 failed/47 passed，本轮 18 failed/51 passed → 净增通过、无新增失败），并要求 worker **逐条说明**这些失败为何是基线既有，而不能只凭计数差下结论。
+
+这条路径用于「实现卡因契约欠定反复 needs_input、但候选与恢复点有效」的情形；不得用它掩盖未修的真实缺陷，也不得用它把同一未修复缺口无限续接。
 
 **specify 会用辅助 LLM 重写标题与正文**，所以冻结正文的卡必须按序做：① 先把现行 body 存成任务目录镜像；② specify；③ 立即 `hermes kanban edit <id> --title "<原标题>" --body "$(<镜像>)"` 把契约正文恢复；④ `hermes kanban show <id> --json` 读回，确认正文逐字一致（比对只对双方 `rstrip("\n")`）、parents 未变、status 已从 triage 变为 ready；⑤ 读回新 run 的 id/PID 与心跳后才称“已重新派发”。
 
@@ -132,6 +143,8 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 - “不得修改 X” ↔ 同一 body 的验收要求修改 X。
 
 命中时**在派卡前**就改口径，别让 worker 用一次运行去发现你自己写出来的矛盾。
+
+**被取代的旧限制必须从续接卡正文里显式撤销，否则 worker 会拿它当拒绝理由。** 契约经窄修订后（例如把“某文件零 delta / 只许一行签名适配”放宽为“可委派判定”），续接卡若只追加新限制而不点明旧限制已失效，worker 读到两条互相矛盾的边界会再次 `needs_input`，白白烧掉一整轮。续接卡必须写明三件事：① 新边界是什么；② **哪些旧限制已被取代、不再作为阻断条件**（逐条点名）；③ 哪些旧限制仍然有效。每轮修订后同步清掉卡正文里已失效的禁令，并读回确认新正文只有一套生效边界。
 
 ### 停手条件写得过宽，同样会让 worker 停在一半
 
