@@ -41,7 +41,7 @@ DEFAULT_HERMES_BIN = "/home/pascal/.local/bin/hermes"
 DEFAULT_BACKUP_DIR = "/tmp"
 DEFAULT_VERSION_REF = "upstream/main"
 MANIFEST_SCHEMA_VERSION = "1"
-GATEWAY_HEALTH_TIMEOUT = 90  # seconds
+
 
 # V2.1 — Git transport resilience (RFC-10-006 / SPEC-10-006 / DESIGN-10-006)
 # 仅影响 fetch 阶段；非 fetch 阶段（merge/install/restart/push）保持 V1.0/V2.0 行为。
@@ -1023,8 +1023,9 @@ def _should_exclude_zip(rel: str) -> bool:
 
 
 def create_zip_backup(repo: Path, zip_path: Path, manifest: dict,
-                      verbose: bool = False, *, exclude_dirs: tuple[str, ...] = ()) -> Path:
-    """按 include/exclude 规则创建 zip。zip 路径成员使用相对路径。"""
+                      verbose: bool = False, *, exclude_dirs: tuple[str, ...] = (),
+                      exclude_files: tuple[str, ...] = ()) -> Path:
+    """按 include/exclude 规则创建 zip；显式排除项为仓库相对路径。"""
     repo = repo.resolve()
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     count = 0
@@ -1033,10 +1034,13 @@ def create_zip_backup(repo: Path, zip_path: Path, manifest: dict,
         for root, dirs, files in os.walk(repo):
             # prune excluded dirs in-place
             dirs[:] = [d for d in dirs if d not in ZIP_EXCLUDE_DIRS
-                       and d != ".git" and not (Path(root) == repo and d in exclude_dirs)]
+                       and d != ".git"
+                       and (Path(root) / d).relative_to(repo).as_posix() not in exclude_dirs]
             # keep .install_method and top-level config even though .git pruned
             for fname in files:
                 fpath = Path(root) / fname
+                if fpath.relative_to(repo).as_posix() in exclude_files:
+                    continue
                 try:
                     rel = fpath.resolve().relative_to(repo).as_posix()
                 except ValueError:
@@ -2393,33 +2397,36 @@ def verify_import(config: UpgradeConfig, manifest: dict) -> None:
     log_ok("hermes_cli import 验证通过。")
 
 
+def _restart_helper():
+    """Load the fixed sibling for both direct CLI and importlib consumers."""
+    name = "hermes_restart"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, Path(__file__).with_name("hermes_restart.py"))
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
 def verify_gateway_pre(config: UpgradeConfig, manifest: dict) -> str:
-    """Pre-restart gateway status check. Returns status string."""
-    r = run_cmd([str(config.hermes_bin), "gateway", "status"],
-                manifest=manifest.setdefault("commands", []),
-                verbose=config.verbose, timeout=60)
-    status = "unknown"
-    if r.exit_code == 0:
-        out = (r.stdout + r.stderr).lower()
-        if "running" in out or "healthy" in out or "ok" in out or "up" in out:
-            status = "healthy"
-        elif "stopped" in out or "down" in out or "not running" in out:
-            status = "stopped"
+    """Read identity-bound runtime health; human CLI prose is not a health API."""
+    home = Path(os.environ.get("HERMES_HOME", str(Path.home() / ".hermes")))
+    status, snapshot = _restart_helper().probe(home)
     manifest["pre_gateway_status"] = status
+    manifest["pre_gateway_snapshot"] = snapshot
     return status
 
 
 def verify_gateway_post(config: UpgradeConfig, manifest: dict) -> str:
-    """Post-restart gateway health check."""
-    r = run_cmd([str(config.hermes_bin), "gateway", "status"],
-                manifest=manifest.setdefault("commands", []),
-                verbose=config.verbose, timeout=60)
-    status = "unknown"
-    if r.exit_code == 0:
-        out = (r.stdout + r.stderr).lower()
-        if "running" in out or "healthy" in out or "ok" in out or "up" in out:
-            status = "healthy"
-    return status
+    """Only an exact, current successor receipt can prove post-restart health."""
+    helper = _restart_helper()
+    try:
+        request = helper.read_json(Path(manifest["restart_request"]))
+        return "healthy" if helper.receipt_result(request)["status"] == "ok" else "unknown"
+    except (helper.RestartError, OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return "unknown"
 
 
 def set_verify_ok(manifest: dict) -> None:
@@ -2432,80 +2439,48 @@ def set_verify_ok(manifest: dict) -> None:
 
 
 def schedule_detached_restart(config: UpgradeConfig, manifest: dict) -> None:
-    """S8 detached restart: setsid/nohup + hermes gateway restart，poll health 90s。
-
-    安全要点（SPEC §4.7 / DESIGN §5）：禁止 `bash -lc "<拼字符串>"` 把 hermes_bin
-    或 restart_log 直接拼进 shell 命令 — `--backup-dir` 含空格/分号/`$()` 等元字符
-    时会被 shell 解释。我们改用一个临时 helper 脚本以 argv 形式调用 hermes，
-    然后用 setsid+nohup 启动 helper，argv 本身不接受 shell 解释。
-    """
-    cmd_log = manifest.setdefault("commands", [])
-    rlog = restart_log_path(config.backup_dir)
-    manifest["restart_log"] = str(rlog)
-
-    # 写入临时 helper 脚本。脚本本身不接受参数 — 我们以 argv 形式把 hermes_bin
-    # 和 rlog 传给 helper（$1/$2），再由 helper 用 `"$@"` 透传给 hermes：
-    # 这样 hermes_bin / rlog 中的 shell 元字符（空格、分号、`$()` 等）
-    # 不会被 bash 解释，shell 注入面被消除。
-    helper_script = config.backup_dir / f"hermes-restart-helper-{_timestamp()}.sh"
-    helper_body = (
-        "#!/usr/bin/env bash\n"
-        "set -u\n"
-        'exec "$1" gateway restart >> "$2" 2>&1\n'
-    )
+    """S8: finite independent systemd helper; self-restart returns scheduled."""
+    helper = _restart_helper()
+    home = Path(os.environ.get("HERMES_HOME", str(Path.home() / ".hermes")))
+    expected = manifest.get("post_head") or git_out(
+        ["rev-parse", "HEAD"], repo=config.repo,
+        manifest=manifest.setdefault("commands", []), verbose=config.verbose)
+    def prepared(dispatch):
+        manifest.update(restart_status="pending", restart_request=dispatch["request"],
+                        restart_log=dispatch["receipt"], restart_dispatch=dispatch)
+        if manifest.get("_manifest_path"):
+            write_manifest(manifest, Path(manifest["_manifest_path"]))
     try:
-        helper_script.parent.mkdir(parents=True, exist_ok=True)
-        helper_script.write_text(helper_body, encoding="utf-8")
-        helper_script.chmod(0o755)
-    except OSError as exc:
-        add_manifest_error(manifest, "restart", "helper_write_failed",
-                           f"无法写入 restart helper: {exc}",
-                           next_steps=[f"检查 --backup-dir 权限: {config.backup_dir}"])
-        raise UpgradeError("restart", f"无法写入 restart helper: {exc}",
-                           next_steps=[f"手动重启: {config.hermes_bin} gateway restart"])
-    manifest["restart_helper"] = str(helper_script)
-
-    log_info(f"调度 detached gateway restart (helper={helper_script}, log={rlog})...",
-             config)
-    try:
-        subprocess.Popen(
-            # argv 形式：helper 不再被 bash -lc 解释；hermes_bin/rlog 也以 argv
-            # 传入，绕过 shell 元字符注入。
-            ["setsid", "nohup", str(helper_script),
-             str(config.hermes_bin), str(rlog)],
-            start_new_session=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except OSError as exc:
-        add_manifest_error(manifest, "restart", "spawn_failed",
-                           f"无法启动 detached restart helper: {exc}")
-        manifest["restart_status"] = "failed"
-        raise UpgradeError("restart", f"无法启动 detached restart: {exc}",
-                           next_steps=[f"手动重启: {config.hermes_bin} gateway restart"])
-
-    # poll health
-    deadline = time.time() + GATEWAY_HEALTH_TIMEOUT
-    healthy = False
-    while time.time() < deadline:
-        time.sleep(5)
-        status = verify_gateway_post(config, manifest)
-        if status == "healthy":
-            healthy = True
-            break
-
-    if healthy:
-        manifest["restart_status"] = "ok"
-        log_ok("gateway restart 后健康检查通过。")
-    else:
-        manifest["restart_status"] = "failed"
-        add_manifest_error(manifest, "restart", "health_timeout",
-                           f"gateway restart 后 {GATEWAY_HEALTH_TIMEOUT}s 未恢复健康。",
-                           next_steps=[f"查看日志: cat {rlog}",
-                                       f"手动重启: {config.hermes_bin} gateway restart"])
-        raise UpgradeError("restart",
-                           f"gateway restart 后健康检查超时 ({GATEWAY_HEALTH_TIMEOUT}s)",
-                           next_steps=[f"查看日志: cat {rlog}"])
+        dispatch = helper.schedule(home, expected, config.backup_dir, prepared=prepared)
+        manifest.update(restart_status="scheduled", restart_request=dispatch["request"],
+                        restart_log=dispatch["receipt"], restart_dispatch=dispatch)
+        # Persist before any caller-side wait. The helper writes only its own receipt.
+        if manifest.get("_manifest_path"):
+            write_manifest(manifest, Path(manifest["_manifest_path"]))
+        if dispatch["self_restart"]:
+            return
+        deadline = time.monotonic() + dispatch["budgets"]["total"]
+        request = helper.read_json(Path(dispatch["request"]))
+        while time.monotonic() < deadline:
+            if Path(dispatch["receipt"]).exists():
+                receipt = helper.receipt_result(request)
+                if receipt["status"] == "ok":
+                    manifest["restart_status"] = "ok"
+                    return
+                if receipt["status"] == "failed":
+                    manifest["restart_status"] = "failed"
+                    raise helper.RestartError("restart helper failed; inspect receipt")
+                if receipt.get("observed_at"):
+                    manifest["restart_status"] = "pending"
+                    return
+            time.sleep(2)
+        manifest["restart_status"] = "pending"
+    except (helper.RestartError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+        if isinstance(exc, helper.DispatchFailed):
+            manifest["restart_status"] = "failed"
+        elif manifest.get("restart_status") != "failed":
+            manifest["restart_status"] = "pending" if manifest.get("restart_request") else "failed"
+        raise UpgradeError("restart", f"重启未验证，禁止自动重试: {exc}") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -2665,8 +2640,10 @@ def print_dry_run(config: UpgradeConfig, state: RepoState, *,
     print(f"  7. verify           -> hermes --version / import / gateway status")
     print(f"                       import 在 PM 已提交的解释器（PM 环境）内执行；legacy 则用 checkout venv")
     if config.restart:
-        rlog = restart_log_path(config.backup_dir)
-        print(f"  8. detached restart -> {config.hermes_bin} gateway restart (log={rlog})")
+        print(f"  8. 独立 systemd transient helper：读取 owner unit stop/start 限额；"
+              f"身份绑定回执 -> {config.backup_dir}/hermes-restart-<id>.result.json")
+        print("     自重启只返回 scheduled/pending (exit 3)，不等待自身 drain、不 push；"
+              "非 systemd/缺 owner 状态明确拒绝。")
     else:
         print(f"  8. restart          -> SKIPPED (--no-restart)")
     if config.push:
@@ -2805,6 +2782,14 @@ def upgrade(config: UpgradeConfig) -> int:
             log_info(f"手动重启: {config.hermes_bin} gateway restart", config)
         write_manifest(manifest, mpath)
 
+        if manifest["restart_status"] in {"scheduled", "pending"}:
+            manifest.update(outcome="pending", push_status="deferred",
+                            effective_version=version)
+            write_manifest(manifest, mpath)
+            log_warn(f"升级未全部完成：重启待核验；只观察回执 {manifest['restart_log']}，"
+                     "禁止重复 restart；push 尚未执行。")
+            return 3
+
         # S9 push
         log_info("S9 push origin (如启用)...", config)
         push_origin_if_enabled(config, manifest)
@@ -2835,6 +2820,8 @@ def upgrade(config: UpgradeConfig) -> int:
             if restore_hints:
                 exc.next_steps = list(exc.next_steps or []) + restore_hints
         add_manifest_error(manifest, exc.stage, exc.stage, str(exc), exc.next_steps)
+        if exc.stage == "restart" and manifest.get("restart_status") == "failed":
+            manifest.update(outcome="failed", completed_at=_utc_now_iso())
         manifest["_manifest_path"] = str(mpath)
         write_manifest(manifest, mpath)
         log_err(f"[{exc.stage}] {exc}")

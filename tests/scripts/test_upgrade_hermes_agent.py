@@ -507,7 +507,16 @@ def test_integration_conflict_abort(ua, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_integration_rollback(ua, tmp_path):
+def test_integration_rollback(ua, tmp_path, monkeypatch):
+    real_run_cmd = ua.run_cmd
+    version_calls = []
+
+    def run_cmd(argv, **kwargs):
+        if argv == [str(cfg2.hermes_bin), "--version"]:
+            version_calls.append(argv)
+            return ua.CommandResult(argv, None, 0, "hermes fixture-version\n", "")
+        return real_run_cmd(argv, **kwargs)
+
     upstream_bare = tmp_path / "upstream.git"
     origin_bare = tmp_path / "origin.git"
     work = tmp_path / "work"
@@ -551,8 +560,10 @@ def test_integration_rollback(ua, tmp_path):
     cfg2 = ua.UpgradeConfig(repo=work, version_ref="upstream/main",
                             backup_dir=tmp_path, dry_run=False, restart=False,
                             push=False, rollback_manifest=mpath, yes=True, verbose=False)
+    monkeypatch.setattr(ua, "run_cmd", run_cmd)
     code = ua.rollback_from_manifest(cfg2)
     assert code == 0
+    assert version_calls == [[str(cfg2.hermes_bin), "--version"]]
     restored = _git(work, "rev-parse", "HEAD").stdout.strip()
     assert restored == pre_head
 
@@ -703,6 +714,50 @@ def test_upgrade_already_up_to_date_writes_success_manifest(ua, tmp_path, monkey
     assert manifest["effective_version"] == "v0.21.4+test"
 
 
+@pytest.mark.parametrize("restart_status,exit_code", [("scheduled", 3), ("pending", 3),
+                                                      ("failed", 1), ("ok", 0)])
+def test_public_cli_restart_outcome_and_push_order(ua, tmp_path, monkeypatch, capsys,
+                                                  restart_status, exit_code):
+    """Real local git orchestration and argument parser; no PM/Hermes/systemd."""
+    upstream = tmp_path / "upstream.git"
+    origin = tmp_path / "origin.git"
+    work = tmp_path / "work"
+    _make_bare(upstream)
+    _make_bare(origin)
+    _make_repo(work, origin=origin, upstream=upstream)
+    _commit(work, "init")
+    _git(work, "push", "origin", "main")
+    _git(work, "push", "upstream", "main")
+    (work / ".install_method").write_text("git")
+    monkeypatch.setattr(ua, "install_editable", lambda *a: None)
+    monkeypatch.setattr(ua, "verify_cli", lambda *a: "fixture-version")
+    monkeypatch.setattr(ua, "verify_import", lambda *a: None)
+    monkeypatch.setattr(ua, "verify_gateway_pre", lambda *a: "unknown")
+    events = []
+    def restart(config, manifest):
+        events.append("restart")
+        manifest.update(restart_status=restart_status, restart_log=str(tmp_path / "receipt.json"))
+        if restart_status == "failed":
+            raise ua.UpgradeError("restart", "fixture failed; no retry")
+    def push(config, manifest):
+        events.append("push")
+        assert manifest["restart_status"] == "ok"
+        manifest["push_status"] = "skipped"
+    monkeypatch.setattr(ua, "schedule_detached_restart", restart)
+    monkeypatch.setattr(ua, "push_origin_if_enabled", push)
+    argv = ["--repo", str(work), "--backup-dir", str(tmp_path), "--no-push", "--yes"]
+    assert ua.main(argv) == exit_code
+    manifest = json.loads(next(tmp_path.glob("hermes-upgrade-*.json")).read_text())
+    assert events == (["restart", "push"] if restart_status == "ok" else ["restart"])
+    assert manifest["outcome"] == {"ok": "succeeded", "failed": "failed"}.get(
+        restart_status, "pending")
+    if restart_status != "ok":
+        assert "升级完成。" not in capsys.readouterr().out
+    if exit_code == 3:
+        assert manifest["completed_at"] is None
+        assert manifest["push_status"] == "deferred"
+
+
 # ---------------------------------------------------------------------------
 # Regression: T5 Review Finding 1 — rollback --dry-run --yes must NOT stash
 # ---------------------------------------------------------------------------
@@ -797,6 +852,22 @@ def test_zip_backup_fail_on_unreadable_file(ua, tmp_path):
         os.chmod(bad, 0o644)
 
 
+@pytest.mark.parametrize("output", [
+    "Gateway not running", "stopped", '{"healthy":false}',
+    "unknown backup status", "running but startup failed",
+])
+def test_gateway_status_never_accepts_negative_text(ua, tmp_path, monkeypatch, output):
+    cfg = ua.UpgradeConfig(
+        repo=tmp_path, version_ref="upstream/main", backup_dir=tmp_path,
+        dry_run=False, restart=False, push=False, rollback_manifest=None,
+        yes=True, verbose=False,
+    )
+    monkeypatch.setattr(ua, "run_cmd", lambda *a, **kw: ua.CommandResult(
+        [], None, 0, output, ""))
+    assert ua.verify_gateway_pre(cfg, {}) != "healthy"
+    assert ua.verify_gateway_post(cfg, {}) != "healthy"
+
+
 # ---------------------------------------------------------------------------
 # Regression: T5 Review Finding 3 — restart helper must not be shell-injectable
 # ---------------------------------------------------------------------------
@@ -819,24 +890,29 @@ def test_schedule_detached_restart_uses_argv(ua, tmp_path, monkeypatch):
         push=False, rollback_manifest=None, yes=True, verbose=False,
         hermes_bin=hermes_bin,
     )
-    manifest = {"commands": []}
+    manifest = {"commands": [], "post_head": "a" * 40}
 
-    # 拦截 subprocess.Popen，验证 argv 形式调用 helper
+    # Service-manager dispatch replaces setsid/nohup; keep the original injection
+    # regression and add no-self-wait assertions at the public orchestration seam.
+    helper = ua._restart_helper()
+    old = {"pid": 41, "start_time": 123, "cgroup": "/gateway.service"}
+    monkeypatch.setattr(helper, "discover", lambda home: {
+        "scope": "user", "unit": "gateway.service", "home": str(home), "old": old,
+        "properties": {"ControlGroup": "/gateway.service", "TimeoutStopUSec": "210s",
+                       "TimeoutStartUSec": "90s"}})
+    monkeypatch.setattr(helper, "healthy_snapshot", lambda *a, **kw: {"channels": ["feishu"]})
+    monkeypatch.setattr(helper, "live_record", lambda home: ({"platforms": {"feishu": {}}}, old))
+    monkeypatch.setattr(helper, "process_identity", lambda pid: old)
+    monkeypatch.setattr(helper, "unit_show", lambda *a: {"ControlGroup": "/helper.service"})
     captured = {}
-
-    class _FakePopen:
-        def __init__(self, args, **kwargs):
-            captured["args"] = args
-            captured["kwargs"] = kwargs
-
-    import subprocess as _sp
-    monkeypatch.setattr(_sp, "Popen", _FakePopen)
-
-    # 拦截 sleep 让 health poll 立刻退出
-    monkeypatch.setattr(ua.time, "sleep", lambda _s: None)
-    # 拦截 health check 让它报告 healthy，避开 90s 超时
+    def fake_command(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return subprocess.CompletedProcess(args, 0)
+    monkeypatch.setattr(helper, "command", fake_command)
+    monkeypatch.setattr(ua.time, "sleep", lambda _s: pytest.fail("self restart must not wait"))
     monkeypatch.setattr(ua, "verify_gateway_post",
-                        lambda *a, **kw: "healthy")
+                        lambda *a, **kw: pytest.fail("old health must not be polled"))
 
     ua.schedule_detached_restart(cfg, manifest)
 
@@ -844,14 +920,15 @@ def test_schedule_detached_restart_uses_argv(ua, tmp_path, monkeypatch):
     # 不再使用 `bash -lc <拼字符串>`
     assert "bash" not in argv
     assert "-lc" not in argv
-    # argv 形式必须包含 helper、hermes_bin、rlog
-    assert len(argv) >= 3
-    helper_path = Path(argv[2])
+    assert argv[0] == "systemd-run"
+    helper_path = Path(argv[argv.index("--") + 3])
     assert helper_path.exists()
-    # helper 内容中不能有 hermes_bin / rlog 的字面量（防注入）
     helper_body = helper_path.read_text(encoding="utf-8")
     assert "INJECTED" not in helper_body
     assert str(hermes_bin) not in helper_body
-    # argv 中 hermes_bin 必须以原值（含元字符）传入，而不是 quoted 后的安全串
-    assert str(hermes_bin) in argv
-    assert str(manifest["restart_log"]) in argv
+    # The binary is no longer executed at all: only the exact service owner is restarted.
+    assert str(hermes_bin) not in argv
+    assert argv[-1] == manifest["restart_request"]
+    assert Path(argv[-1]).parent == backup_dir
+    assert manifest["restart_status"] == "scheduled"
+    assert not Path(manifest["restart_log"]).exists()

@@ -154,38 +154,86 @@ def _out(args: list[str], repo: Path, manifest: dict) -> str:
     return _git(args, cwd=repo, manifest=manifest).stdout.decode().strip()
 
 
-RUNTIME_DIRECTORIES = ("venv", ".hermes", "node_modules")
+# Closed observed inventory: do not generalize to arbitrary ignored build output.
+RUNTIME_DIRECTORIES = (
+    "venv", ".hermes", "node_modules", ".venv", ".pytest-cache", ".pytest_cache",
+    "apps/desktop/node_modules", "hermes_agent.egg-info", "hermes_cli/web_dist",
+    "ui-tui/dist", "ui-tui/node_modules", "web/node_modules",
+)
+RUNTIME_FILES = (".bytecode-fingerprint", "install-stamp.json", "test_durations.json")
 
 
-def _check_worktree(repo: Path, manifest: dict, object_dir: Path | None = None) -> None:
-    """Allow only explicitly ignored runtime directories; never inspect their bytes."""
-    for name in RUNTIME_DIRECTORIES:
-        path = repo / name
-        if path.is_symlink() or (path.exists() and not path.is_dir()):
-            raise CandidateError("runtime root must be a plain directory")
+def _runtime_root(name: str) -> str | None:
+    """Classify only known roots or the first __pycache__ path component."""
+    name = name.rstrip("/")
+    for root in (*RUNTIME_DIRECTORIES, *RUNTIME_FILES):
+        if name == root or (root in RUNTIME_DIRECTORIES and name.startswith(root + "/")):
+            return root
+    parts = PurePosixPath(name).parts
+    if "__pycache__" in parts:
+        return PurePosixPath(*parts[:parts.index("__pycache__") + 1]).as_posix()
+    return None
+
+
+def _plain_runtime_root(repo: Path, name: str) -> bool:
+    # Inspect ancestors from the checkout downward, never through a link.
+    path = repo
+    parts = PurePosixPath(name).parts
+    for index, part in enumerate(parts):
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        is_file = index == len(parts) - 1 and name in RUNTIME_FILES
+        if not (stat.S_ISREG(mode) if is_file else stat.S_ISDIR(mode)):
+            raise CandidateError("runtime root/ancestor must have its declared plain file/directory type")
+    return True
+
+
+def _check_worktree(repo: Path, manifest: dict,
+                    object_dir: Path | None = None) -> tuple[str, ...]:
+    """Allow only ignored, untracked observed payloads; never inspect their bytes."""
+    preserved = {name for name in (*RUNTIME_DIRECTORIES, *RUNTIME_FILES)
+                 if _plain_runtime_root(repo, name)}
+    tracked = _git(["ls-files", "-z"], cwd=repo, manifest=manifest,
+                   object_dir=object_dir).stdout.split(b"\0")
+    if any(_runtime_root(os.fsdecode(path)) is not None for path in tracked if path):
+        raise CandidateError("tracked runtime/cache paths cannot be preserved")
     status = _git(["status", "--porcelain=v1", "-z", "--untracked-files=all",
                    "--ignored=matching"], cwd=repo, manifest=manifest,
                   object_dir=object_dir).stdout
     for entry in status.split(b"\0"):
         if not entry:
             continue
-        path = os.fsdecode(entry[3:])
-        if entry[:3] != b"!! " or not any(
-                path.startswith(name + "/") for name in RUNTIME_DIRECTORIES):
+        root = _runtime_root(os.fsdecode(entry[3:]))
+        if entry[:3] != b"!! " or root is None:
             raise CandidateError("dirty/unknown ignored target files rejected; no automatic stash")
+        if not _plain_runtime_root(repo, root):
+            raise CandidateError("missing preserved runtime root")
+        preserved.add(root)
+    if preserved:
+        ignored = _git(["check-ignore", "--stdin", "-z"], cwd=repo, manifest=manifest,
+                       object_dir=object_dir,
+                       input_bytes=b"\0".join(os.fsencode(name) for name in sorted(preserved)) + b"\0")
+        if set(ignored.stdout.split(b"\0")) - {b""} != {os.fsencode(name) for name in preserved}:
+            raise CandidateError("preserved runtime roots must themselves be Git ignored")
+    return tuple(sorted(preserved))
 
 
 def _check_runtime_paths(spec: CandidateSpec, repo: Path, staging: Path,
-                         manifest: dict) -> None:
-    # Reject root/descendant/type overlaps before backup/unbundle/ff. Checking the
-    # complete candidate tree also catches an unchanged tracked runtime ancestor.
+                         manifest: dict) -> tuple[str, ...]:
+    # Check the complete M tree, not just its diff: unchanged tracked ancestors
+    # (including links/files) can also collide with an existing preserved root.
+    preserved = _check_worktree(repo, manifest, staging / "objects")
     paths = _git(["ls-tree", "-r", "--name-only", "-z", spec.core_head],
                  cwd=staging, manifest=manifest).stdout.split(b"\0")
-    for name in RUNTIME_DIRECTORIES:
-        if (repo / name).exists() or (repo / name).is_symlink():
-            if any(path == os.fsencode(name) or path.startswith(os.fsencode(name + "/"))
-                   for path in paths if path):
-                raise CandidateError("candidate tracked path conflicts with preserved runtime")
+    for name in preserved:
+        root = os.fsencode(name)
+        if any(path == root or path.startswith(root + b"/") or root.startswith(path + b"/")
+               for path in paths if path):
+            raise CandidateError("candidate tracked path conflicts with preserved runtime")
+    return preserved
 
 
 def _check_target(config, spec: CandidateSpec, manifest: dict, *,
@@ -253,6 +301,41 @@ def _check_graph(spec: CandidateSpec, repo: Path, manifest: dict) -> None:
         raise CandidateError("candidate gitlinks not supported")
 
 
+PLUGIN_PROBE_CODE = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import hermes_bootstrap
+from hermes_cli.plugins import discover_plugins, get_plugin_manager
+from gateway.platform_registry import platform_registry
+discover_plugins()
+plugin = next((p for p in get_plugin_manager().list_plugins() if p['key'] == 'feishu'), None)
+if plugin is None or not plugin['enabled'] or plugin['error']:
+    raise SystemExit('Feishu plugin unavailable: ' + str(plugin and plugin['error']))
+entry = platform_registry.get('feishu')
+if entry is None or not entry.check_fn():
+    raise SystemExit('Feishu platform registration or dependencies unavailable')
+print(json.dumps({'plugin': 'feishu', 'registered': True, 'dependencies': True}))
+"""
+
+
+def verify_candidate_plugin(api, config, manifest: dict) -> None:
+    """Reject a copied plugin that the selected owner cannot actually load."""
+    interpreter = api._launcher_python(config.hermes_bin)
+    if not interpreter:
+        manifest['verify_status'] = 'failed'
+        raise CandidateError('cannot resolve the plugin runtime interpreter')
+    result = api._run_pm_code(config, manifest, Path(interpreter), PLUGIN_PROBE_CODE,
+                              label='candidate-feishu', timeout=120)
+    if result.exit_code != 0:
+        manifest['verify_status'] = 'failed'
+        raise CandidateError('Feishu plugin verification failed: ' + api.redact(result.stderr)[-600:])
+    payload = api._pm_json(result)
+    if payload != {'plugin': 'feishu', 'registered': True, 'dependencies': True}:
+        manifest['verify_status'] = 'failed'
+        raise CandidateError('Feishu plugin verification returned no readiness evidence')
+    manifest['plugin_readiness'] = payload
+
+
 def upgrade_candidate(api, config) -> int:
     """Run the explicit candidate path, reusing backup/install/verify/manifest."""
     manifest = api.init_manifest(config)
@@ -313,11 +396,13 @@ def upgrade_candidate(api, config) -> int:
             if sha256_file(spec.bundle_path) != spec.bundle_sha256:
                 raise CandidateError("bundle changed during validation")
             verify_plugin_tree(spec, spec.plugin_dist)
-            _check_runtime_paths(spec, config.repo, staging, manifest)
+            preserved = _check_runtime_paths(spec, config.repo, staging, manifest)
             _check_target(config, spec, manifest, object_dir=staging / "objects")
             api.create_zip_backup(config.repo, api.backup_zip_path(config.backup_dir),
                                   manifest, verbose=config.verbose,
-                                  exclude_dirs=RUNTIME_DIRECTORIES)
+                                  exclude_dirs=tuple(name for name in preserved
+                                                     if name not in RUNTIME_FILES),
+                                  exclude_files=RUNTIME_FILES)
             manifest["plugin_backup"] = "absent" if not target.exists() else "empty"
             if target.exists() and any(target.iterdir()):
                 plugin_backup = config.backup_dir / (mpath.stem + "-feishu")
@@ -353,6 +438,7 @@ def upgrade_candidate(api, config) -> int:
             api.install_editable(config, manifest)
             version = api.verify_cli(config, manifest)
             api.verify_import(config, manifest)
+            verify_candidate_plugin(api, config, manifest)
             api.verify_gateway_pre(config, manifest)
             api.set_verify_ok(manifest)
         finally:

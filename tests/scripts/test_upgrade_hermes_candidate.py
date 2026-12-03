@@ -106,6 +106,15 @@ def candidate(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "verify_cli", boundary("cli", "fixture-version"))
     monkeypatch.setattr(api, "verify_import", boundary("import"))
     monkeypatch.setattr(api, "verify_gateway_pre", boundary("gateway", "fixture"))
+    monkeypatch.setattr(api, "_launcher_python", lambda launcher: sys.executable)
+
+    def plugin_probe(config, record, interpreter, code, *, label, timeout):
+        assert label == "candidate-feishu"
+        boundary("plugin")(config, record)
+        return SimpleNamespace(exit_code=0, stderr="", stdout=json.dumps(
+            {"plugin": "feishu", "registered": True, "dependencies": True}))
+
+    monkeypatch.setattr(api, "_run_pm_code", plugin_probe)
     for name in ("fetch_remotes", "push_origin_if_enabled", "schedule_detached_restart"):
         monkeypatch.setattr(api, name, lambda *a: pytest.fail("remote/service forbidden"))
     # No accidental ordinary Hermes import, command, pip or PM process.
@@ -137,7 +146,7 @@ def test_public_orchestration_ff_and_order(candidate):
     assert c.git(c.repo, "rev-parse", "HEAD") == c.head
     assert c.git(c.repo, "show", "-s", "--format=%P", "HEAD").split() == [
         c.local, c.data["official_core"]]
-    assert c.calls == ["install", "cli", "import", "gateway"]
+    assert c.calls == ["install", "cli", "import", "plugin", "gateway"]
     assert os.environ == old_env
     result = record(c)
     assert result["outcome"] == "succeeded"
@@ -353,7 +362,7 @@ def test_promisor_with_bundle_complete_graph(candidate, value, missing_blob):
     assert c.api.main(argv(c)) == 0
     assert (c.repo / ".git/config").read_bytes() == config_before
     assert c.git(c.repo, "rev-parse", "HEAD") == c.head
-    assert c.calls == ["install", "cli", "import", "gateway"]
+    assert c.calls == ["install", "cli", "import", "plugin", "gateway"]
     assert not any("fetch" in row["cmd"] for row in record(c)["commands"])
 
 
@@ -512,7 +521,7 @@ def test_combined_runtime_and_promisor_bundle_repair(candidate):
     assert c.api.main(argv(c)) == 0
     assert {name: snapshot(c.repo / name) for name in directories} == before
     assert (c.repo / ".git/config").read_bytes() == config_before
-    assert c.calls == ["install", "cli", "import", "gateway"]
+    assert c.calls == ["install", "cli", "import", "plugin", "gateway"]
 
 
 def test_merge_does_not_overwrite_late_ignored_file(candidate, monkeypatch):
@@ -548,3 +557,194 @@ def test_execution_risk_config_still_rejected(candidate, key):
     assert c.calls == []
     assert record(c)["backup_zip"] is None
 
+
+# Closed observed inventory, not a generic build-output allowlist. The 142 cache
+# paths reproduce the observed count/shapes, not private production path names.
+OBSERVED_DIRECTORIES = (
+    ".hermes", ".pytest-cache", ".pytest_cache", ".venv",
+    "apps/desktop/node_modules", "hermes_agent.egg-info", "hermes_cli/web_dist",
+    "node_modules", "ui-tui/dist", "ui-tui/node_modules", "venv", "web/node_modules",
+)
+OBSERVED_FILES = (".bytecode-fingerprint", "install-stamp.json", "test_durations.json")
+CACHE_DIRECTORIES = ("__pycache__",) + tuple(
+    "/".join(["packages", f"module-{index}", *(["nested"] * (index % 7)), "__pycache__"])
+    for index in range(141)
+)
+OBSERVED_PATHS = OBSERVED_DIRECTORIES + OBSERVED_FILES + CACHE_DIRECTORIES
+
+
+def seed_ignored(c, directories, files=()):
+    for name in directories:
+        root = c.repo / name
+        (root / "nested").mkdir(parents=True)
+        (root / "nested/payload").write_bytes(b"must not be read or archived")
+        (root / "link").symlink_to(c.root / "absent-outside")
+    for name in files:
+        (c.repo / name).write_bytes(b"generated file marker")
+    (c.repo / ".git/info/exclude").write_text(
+        "\n".join('/' + name + '/' for name in directories) + "\n" +
+        "\n".join('/' + name for name in files) + "\n")
+
+
+def payload_snapshot(c, directories, files):
+    result = {}
+    for name in directories:
+        root = c.repo / name
+        for path in (root, *root.rglob("*")):
+            info = path.lstat()
+            value = (os.readlink(path) if path.is_symlink() else
+                     path.read_bytes() if path.is_file() else None)
+            result[path.relative_to(c.repo).as_posix()] = (info.st_mtime_ns, value)
+    for name in files:
+        path = c.repo / name
+        result[name] = (path.stat().st_mtime_ns, path.read_bytes())
+    return result
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_observed_157_ignored_preserved(candidate, monkeypatch, dry_run):
+    c = candidate
+    directories = OBSERVED_DIRECTORIES + CACHE_DIRECTORIES
+    assert len(CACHE_DIRECTORIES) == 142 and len(OBSERVED_PATHS) == 157
+    seed_ignored(c, directories, OBSERVED_FILES)
+    status = c.git(c.repo, "status", "--porcelain", "--ignored=matching").splitlines()
+    assert len(status) == 157 and all(row.startswith("!! ") for row in status)
+    before = payload_snapshot(c, directories, OBSERVED_FILES)
+    protected = tuple(c.repo / name for name in OBSERVED_PATHS)
+
+    def forbidden(path):
+        path = Path(path).absolute()
+        return any(root == path or root in path.parents for root in protected)
+
+    original_open = Path.open
+    original_zip = zipfile.ZipFile.write
+    original_walk = os.walk
+
+    def guarded_open(path, *args, **kwargs):
+        assert not forbidden(path), "approved payload must not be opened"
+        return original_open(path, *args, **kwargs)
+
+    def guarded_zip(archive, filename, *args, **kwargs):
+        assert not forbidden(filename), "approved payload must not enter ZIP"
+        return original_zip(archive, filename, *args, **kwargs)
+
+    def guarded_walk(root, *args, **kwargs):
+        for entry in original_walk(root, *args, **kwargs):
+            assert not forbidden(entry[0]), "approved directories must be pruned"
+            yield entry
+
+    with monkeypatch.context() as guarded:
+        guarded.setattr(Path, "open", guarded_open)
+        guarded.setattr(zipfile.ZipFile, "write", guarded_zip)
+        guarded.setattr(os, "walk", guarded_walk)
+        assert c.api.main(argv(c, *(["--dry-run"] if dry_run else []))) == 0
+    assert payload_snapshot(c, directories, OBSERVED_FILES) == before
+    assert c.git(c.repo, "rev-parse", "HEAD") == (c.local if dry_run else c.head)
+    if dry_run:
+        assert not (c.root / "backups").exists() and c.calls == []
+    else:
+        with zipfile.ZipFile(record(c)["backup_zip"]) as archive:
+            assert {"base", "local"} <= set(archive.namelist())
+            assert not any(name == root or name.startswith(root + "/")
+                           for name in archive.namelist() for root in OBSERVED_PATHS)
+        merge = next(row for row in record(c)["commands"] if "merge" in row["cmd"])
+        assert "--no-overwrite-ignore" in merge["cmd"]
+
+
+def test_observed_157_real_cli_dry_run(candidate):
+    c = candidate
+    seed_ignored(c, OBSERVED_DIRECTORIES + CACHE_DIRECTORIES, OBSERVED_FILES)
+    before = snapshot(c.root)
+    result = subprocess.run([sys.executable, "-B", str(SCRIPT), *argv(c, "--dry-run")],
+                            cwd=c.root, env=os.environ.copy(), capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "NOT_EXECUTED" in result.stdout
+    assert snapshot(c.root) == before
+    assert not (c.root / "backups").exists()
+
+
+@pytest.mark.parametrize("name", OBSERVED_DIRECTORIES + OBSERVED_FILES +
+                         ("pkg/deep/__pycache__",))
+@pytest.mark.parametrize("case", ["wrong_type", "root_link", "not_ignored",
+                                  "candidate_same", "candidate_child", "candidate_link"])
+def test_observed_payload_rejections(candidate, name, case):
+    c = candidate
+    is_file = name in OBSERVED_FILES
+    path = c.repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if case == "root_link":
+        path.symlink_to(c.root / "missing-outside", target_is_directory=not is_file)
+    elif is_file != (case == "wrong_type"):
+        path.write_text("keep generated file")
+    else:
+        path.mkdir()
+        (path / "keep").write_text("keep generated directory")
+    if case != "not_ignored":
+        (c.repo / ".git/info/exclude").write_text('/' + name + "\n")
+    if case.startswith("candidate_"):
+        add_candidate_path(c, name + "/new" if case == "candidate_child" else name,
+                           symlink=case == "candidate_link")
+    before = snapshot(c.repo)
+    assert c.api.main(argv(c)) != 0
+    assert snapshot(c.repo) == before
+    assert path.is_symlink() if case == "root_link" else path.exists()
+    assert c.git(c.repo, "rev-parse", "HEAD") == c.local
+    assert c.calls == [] and record(c)["backup_zip"] is None
+
+
+@pytest.mark.parametrize("name", ["apps/desktop/node_modules", "hermes_cli/web_dist",
+                                  "ui-tui/dist", "web/node_modules", "pkg/deep/__pycache__"])
+@pytest.mark.parametrize("case", ["candidate_ancestor", "local_ancestor_link", "local_ancestor_file"])
+def test_observed_ancestor_conflicts(candidate, name, case):
+    c = candidate
+    ancestor = name.split('/')[0]
+    if case == "candidate_ancestor":
+        seed_ignored(c, (name,))
+        add_candidate_path(c, ancestor, symlink=True)
+    else:
+        path = c.repo / ancestor
+        if case == "local_ancestor_link":
+            outside = c.root / "outside"
+            outside.mkdir()
+            (outside / "marker").write_text("untouched")
+            path.symlink_to(outside, target_is_directory=True)
+        else:
+            path.write_text("not a directory")
+        (c.repo / ".git/info/exclude").write_text('/' + ancestor + "\n")
+    before = snapshot(c.repo)
+    assert c.api.main(argv(c)) != 0
+    assert snapshot(c.repo) == before
+    assert c.calls == [] and record(c)["backup_zip"] is None
+
+
+@pytest.mark.parametrize("name", [".bytecode-fingerprint", "hermes_agent.egg-info/keep",
+                                  "pkg/__pycache__/keep"])
+def test_clean_tracked_payload_is_not_preserved(candidate, name):
+    c = candidate
+    path = c.repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("tracked source is not runtime")
+    c.git(c.repo, "config", "user.name", "Fixture")
+    c.git(c.repo, "config", "user.email", "fixture@example.invalid")
+    c.git(c.repo, "add", "--", name)
+    c.git(c.repo, "commit", "-m", "tracked payload")
+    (c.repo / ".git/info/exclude").write_text(name.split('/')[0] + "/\n" + name + "\n")
+    # Exercise the source gate directly: normal public entry also rejects this
+    # changed L, but that alone would not prove the clean-tracked safety rule.
+    c.api.main(argv(c, "--dry-run"))
+    helper = sys.modules["hermes_candidate"]
+    with pytest.raises(helper.CandidateError):
+        helper._check_worktree(c.repo, {"commands": []})
+
+
+
+@pytest.mark.parametrize("exit_code,output", [(1, ""), (0, "{}")])
+def test_candidate_rejects_unusable_plugin(candidate, monkeypatch, exit_code, output):
+    c = candidate
+    monkeypatch.setattr(c.api, "_run_pm_code", lambda *args, **kwargs: SimpleNamespace(
+        exit_code=exit_code, stderr="requires hermes >=0.23.4, running 0.22.2", stdout=output))
+    assert c.api.main(argv(c)) != 0
+    result = record(c)
+    assert result["outcome"] != "succeeded"
+    assert result["verify_status"] == "failed"
+    assert c.calls == ["install", "cli", "import"]
