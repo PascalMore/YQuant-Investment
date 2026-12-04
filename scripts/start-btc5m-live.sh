@@ -25,9 +25,10 @@ TMPDIR_BASE="/home/pascal/.hermes/profiles/yquant/cache/scratch"
 usage() {
   cat <<'EOF'
 用法: scripts/start-btc5m-live.sh [--authorization-ref ID] [--config FILE]
+       [--operations-mode supervised|unattended] [--run-id ID] [--risk-window-id ID]
 
-以 nohup 后台派发一次 BTC5m 受控实盘窗口，参数固定为
-  --auto-prepare --operations-mode unattended
+以 nohup 后台派发一次 BTC5m 受控实盘窗口，使用 --auto-prepare，
+默认 --operations-mode unattended；显式模式和窗口编号原值传给 launcher，
 并由现有 launcher 自行完成账户事实、对账、旧屏障轮换与风控检查。
 
 选项:
@@ -36,6 +37,9 @@ usage() {
                           不替代人工授权，也绝不构成交易许可。
   --config FILE           使用指定的受控配置；默认使用随仓库提供的
                           btc5m-controlled-paper.json。路径含空格时需引号。
+  --operations-mode MODE  supervised 或 unattended（默认）；期限由受控配置决定。
+  --run-id ID             显式新运行编号；省略时沿用 launcher 自动准备行为。
+  --risk-window-id ID     显式风险窗口编号；格式与授权编号相同。
   --help                  显示本说明并退出，无任何副作用。
 
 风险提示:
@@ -54,6 +58,9 @@ fail() {
 
 AUTH_REF=""
 CONFIG=""
+OPERATIONS_MODE="unattended"
+RUN_ID=""
+RISK_WINDOW_ID=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --help|-h)
@@ -63,19 +70,42 @@ while [[ $# -gt 0 ]]; do
     --authorization-ref)
       [[ $# -ge 2 ]] || fail "--authorization-ref 缺少取值"
       AUTH_REF="$2"
+      [[ -n "$AUTH_REF" ]] || fail "--authorization-ref 不能为空"
       shift 2
       ;;
     --authorization-ref=*)
       AUTH_REF="${1#*=}"
+      [[ -n "$AUTH_REF" ]] || fail "--authorization-ref 不能为空"
       shift
       ;;
     --config)
       [[ $# -ge 2 ]] || fail "--config 缺少取值"
       CONFIG="$2"
+      [[ -n "$CONFIG" ]] || fail "--config 不能为空"
       shift 2
       ;;
     --config=*)
       CONFIG="${1#*=}"
+      [[ -n "$CONFIG" ]] || fail "--config 不能为空"
+      shift
+      ;;
+    --operations-mode|--run-id|--risk-window-id)
+      [[ $# -ge 2 && -n "$2" ]] || fail "$1 缺少非空取值"
+      case "$1" in
+        --operations-mode) OPERATIONS_MODE="$2" ;;
+        --run-id) RUN_ID="$2" ;;
+        --risk-window-id) RISK_WINDOW_ID="$2" ;;
+      esac
+      shift 2
+      ;;
+    --operations-mode=*|--run-id=*|--risk-window-id=*)
+      VALUE="${1#*=}"
+      [[ -n "$VALUE" ]] || fail "${1%%=*} 缺少非空取值"
+      case "${1%%=*}" in
+        --operations-mode) OPERATIONS_MODE="$VALUE" ;;
+        --run-id) RUN_ID="$VALUE" ;;
+        --risk-window-id) RISK_WINDOW_ID="$VALUE" ;;
+      esac
       shift
       ;;
     *)
@@ -85,6 +115,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 # 参数与环境检查必须早于任何副作用（不建目录、不起子进程）。
+[[ "$OPERATIONS_MODE" == "supervised" || "$OPERATIONS_MODE" == "unattended" ]] \
+  || fail "非法 --operations-mode: $OPERATIONS_MODE"
+[[ -z "$RUN_ID" || "$RUN_ID" =~ $RUN_ID_PATTERN ]] || fail "非法 --run-id: $RUN_ID"
+[[ -z "$RISK_WINDOW_ID" || "$RISK_WINDOW_ID" =~ $RUN_ID_PATTERN ]] \
+  || fail "非法 --risk-window-id: $RISK_WINDOW_ID"
 if [[ -z "$AUTH_REF" ]]; then
   RANDOM_HEX="$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   AUTH_REF="btc5m-auth-$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)-$(date +%s%N)-${RANDOM_HEX}"
@@ -127,11 +162,12 @@ cd "$ROOT"
 unset PYTHONPATH
 unset PYTHONHOME
 
-nohup env TMPDIR="$TMP_PATH" "$PYTHON" "$LAUNCHER" \
-  --auto-prepare \
-  --operations-mode unattended \
-  --authorization-ref "$AUTH_REF" \
-  --config "$CONFIG" \
+LAUNCH_ARGV=("$PYTHON" "$LAUNCHER" --auto-prepare
+  --operations-mode "$OPERATIONS_MODE" --authorization-ref "$AUTH_REF" --config "$CONFIG")
+if [[ -n "$RUN_ID" ]]; then LAUNCH_ARGV+=(--run-id "$RUN_ID"); fi
+if [[ -n "$RISK_WINDOW_ID" ]]; then LAUNCH_ARGV+=(--risk-window-id "$RISK_WINDOW_ID"); fi
+
+nohup env TMPDIR="$TMP_PATH" "${LAUNCH_ARGV[@]}" \
   >>"$LOG_FILE" 2>&1 </dev/null &
 CHILD_PID=$!
 
@@ -139,14 +175,23 @@ json_escape() {
   local value="$1"
   value="${value//\\/\\\\}"
   value="${value//\"/\\\"}"
+  value="${value//$'\n'/\\n}"
+  value="${value//$'\r'/\\r}"
+  value="${value//$'\t'/\\t}"
   printf '%s' "$value"
 }
 
-printf '{\n  "dispatched_at": "%s",\n  "authorization_ref": "%s",\n  "pid": %s,\n  "cwd": "%s",\n  "argv": ["%s", "%s", "--auto-prepare", "--operations-mode", "unattended", "--authorization-ref", "%s", "--config", "%s"],\n  "log_file": "%s"\n}\n' \
-  "$(TZ=Asia/Shanghai date --iso-8601=seconds)" "$(json_escape "$AUTH_REF")" "$CHILD_PID" \
-  "$(json_escape "$ROOT")" "$(json_escape "$PYTHON")" "$(json_escape "$LAUNCHER")" \
-  "$(json_escape "$AUTH_REF")" "$(json_escape "$CONFIG")" "$(json_escape "$LOG_FILE")" \
-  >"$LOG_DIR/dispatch.json"
+{
+  printf '{\n  "dispatched_at": "%s",\n  "authorization_ref": "%s",\n  "pid": %s,\n  "cwd": "%s",\n  "argv": [' \
+    "$(TZ=Asia/Shanghai date --iso-8601=seconds)" "$(json_escape "$AUTH_REF")" "$CHILD_PID" \
+    "$(json_escape "$ROOT")"
+  SEPARATOR=""
+  for ARGUMENT in "${LAUNCH_ARGV[@]}"; do
+    printf '%s"%s"' "$SEPARATOR" "$(json_escape "$ARGUMENT")"
+    SEPARATOR=", "
+  done
+  printf '],\n  "log_file": "%s"\n}\n' "$(json_escape "$LOG_FILE")"
+} >"$LOG_DIR/dispatch.json"
 
 printf '已派发（仅代表子进程已启动，不代表实盘启动成功）\n'
 printf '  授权编号(审计用): %s\n' "$AUTH_REF"

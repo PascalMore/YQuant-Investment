@@ -73,6 +73,12 @@ def _make_fake_project(root: Path) -> Path:
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     wrapper = root / "scripts" / "start-btc5m-live.sh"
     shutil.copy2(SCRIPT_PATH, wrapper)
+    # Keep even the wrapper's TMPDIR mkdir inside this test's scratch tree.
+    original_tmpdir = 'TMPDIR_BASE="/home/pascal/.hermes/profiles/yquant/cache/scratch"'
+    source = wrapper.read_text(encoding="utf-8")
+    assert original_tmpdir in source
+    wrapper.write_text(source.replace(original_tmpdir, f'TMPDIR_BASE="{root / "tmp"}"'),
+                       encoding="utf-8")
     wrapper.chmod(0o755)
     return wrapper
 
@@ -273,7 +279,7 @@ def test_dispatch_from_another_cwd_with_correct_argv_and_env(tmp_path: Path) -> 
     assert recorded["env"]["cwd"] == str(wrapper.parents[1])
     assert recorded["env"].get("PYTHONPATH", "") == ""
     assert recorded["env"].get("PYTHONHOME", "") == ""
-    assert recorded["env"]["TMPDIR"].startswith("/home/pascal/.hermes/profiles/")
+    assert recorded["env"]["TMPDIR"] == str(wrapper.parents[1] / "tmp")
 
 
 def test_explicit_arguments_are_passed_verbatim(tmp_path: Path) -> None:
@@ -359,3 +365,88 @@ def test_dispatch_record_reports_pid_reference_and_log_path(tmp_path: Path) -> N
     assert record["cwd"] == str(wrapper.parents[1])
     assert record["log_file"].startswith(str(wrapper.parents[1] / "data" / "reports"))
     assert "Asia/Shanghai" in record["dispatched_at"] or record["dispatched_at"].endswith("+08:00")
+
+
+@pytest.mark.parametrize("mode", ["supervised", "unattended"])
+@pytest.mark.parametrize("equals", [False, True])
+def test_explicit_window_arguments_match_dispatch(tmp_path: Path, mode: str, equals: bool) -> None:
+    """The fake child and dispatch record consume the same shell argument array."""
+    wrapper = _make_fake_project(tmp_path / "project")
+    config = tmp_path / 'with space and "quote"' / "cfg.json"
+    config.parent.mkdir()
+    config_bytes = json.dumps({"controlled_run": {"operations_mode": mode,
+        "loss_policy": "startup_equity_percent_v1", "max_loss_bps": 2000,
+        "duration_seconds": 21600, "budget_usdt": "66.872000000000000002"}}).encode() + b"\n"
+    config.write_bytes(config_bytes)
+    pairs = [("--operations-mode", mode), ("--run-id", "a" * 64),
+             ("--risk-window-id", "window_01-a"), ("--authorization-ref", "auth-01"),
+             ("--config", str(config))]
+    args = [f"{key}={value}" for key, value in pairs] if equals else [
+        part for pair in pairs for part in pair]
+    result = _run(wrapper, *args)
+    assert result.returncode == 0, result.stderr
+    recorded = _record(wrapper)
+    dispatch = json.loads(_dispatch_files(wrapper.parents[1])[0].read_text())
+    assert dispatch["argv"] == [str(wrapper.parents[1] / ".venv/bin/python"),
+                                *recorded["argv"]]
+    for key, value in pairs:
+        assert recorded["argv"].count(key) == 1
+        assert recorded["argv"][recorded["argv"].index(key) + 1] == value
+    assert config.read_bytes() == config_bytes  # R25 intent is forwarded, never materialized by shell.
+    assert "21600" not in recorded["argv"]  # duration belongs to config, not this shell
+
+
+def test_default_dispatch_preserves_optional_id_omission(tmp_path: Path) -> None:
+    """Omission retains the old unattended launcher-generated run/window path."""
+    wrapper = _make_fake_project(tmp_path / "project")
+    assert _run(wrapper).returncode == 0
+    recorded = _record(wrapper)
+    assert "--run-id" not in recorded["argv"]
+    assert "--risk-window-id" not in recorded["argv"]
+    assert recorded["argv"][recorded["argv"].index("--operations-mode") + 1] == "unattended"
+    dispatch = json.loads(_dispatch_files(wrapper.parents[1])[0].read_text())
+    assert dispatch["argv"][1:] == recorded["argv"]
+
+
+@pytest.mark.parametrize("flag", ["--operations-mode", "--run-id", "--risk-window-id",
+                                  "--authorization-ref", "--config"])
+@pytest.mark.parametrize("form", ["missing", "empty", "equals-empty", "next-flag"])
+def test_missing_or_empty_value_refuses_before_side_effect(
+    tmp_path: Path, flag: str, form: str,
+) -> None:
+    """An explicit but absent value must not fall back to an automatic approval ID."""
+    wrapper = _make_fake_project(tmp_path / "project")
+    args = {"missing": [flag], "empty": [flag, ""], "equals-empty": [flag + "="],
+            "next-flag": [flag, "--run-id", "valid-run"]}[form]
+    result = _run(wrapper, *args)
+    assert result.returncode == 2
+    assert not (wrapper.parents[1] / "record").exists()
+    assert not (wrapper.parents[1] / "data").exists()
+    assert not (wrapper.parents[1] / "tmp").exists()
+
+
+@pytest.mark.parametrize("flag,value", [
+    ("--operations-mode", "SUPERVISED"), ("--operations-mode", "invalid"),
+    ("--operations-mode", " supervised"),
+    *[(flag, value) for flag in ("--run-id", "--risk-window-id")
+      for value in ("A", "bad id", "../escape", "-leading", "a" * 65, "a;touch injected")],
+])
+def test_invalid_mode_or_id_refuses_before_side_effect(tmp_path: Path, flag: str, value: str) -> None:
+    """Invalid identities and injection-shaped input never reach a child."""
+    wrapper = _make_fake_project(tmp_path / "project")
+    result = _run(wrapper, flag, value)
+    assert result.returncode == 2
+    assert not (wrapper.parents[1] / "record").exists()
+    assert not (wrapper.parents[1] / "data").exists()
+    assert not (wrapper.parents[1] / "tmp").exists()
+
+
+@pytest.mark.parametrize("flag", ["--run-id", "--risk-window-id"])
+def test_each_optional_id_can_be_forwarded_independently(tmp_path: Path, flag: str) -> None:
+    """The wrapper does not invent a stricter pairing rule than the launcher."""
+    wrapper = _make_fake_project(tmp_path / "project")
+    assert _run(wrapper, flag, "0").returncode == 0
+    recorded = _record(wrapper)
+    assert recorded["argv"][recorded["argv"].index(flag) + 1] == "0"
+    dispatch = json.loads(_dispatch_files(wrapper.parents[1])[0].read_text())
+    assert dispatch["argv"][1:] == recorded["argv"]
