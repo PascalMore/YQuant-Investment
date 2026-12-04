@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.36；[R25 批量代理兑付归属](#r25-batch-redemption) 补经部署绑定的helper owner事件/delta语义，配套SPEC V1.37、Design V1.49；B-01设计闭合，范围内open=0。候选Rust修复/独立Validate未运行，Implement仍待主控Gate，生产NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.37；[R25 direct CTF窄补](#r25-direct-ctf)，配套SPEC V1.38 / Design V1.50；当前helper及四pin落地基线保留，direct原函数级native RED已得、设计open=0。direct实现/独立Validate待后继，Implement行政HOLD仅主控Gate可解除，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | Pascal 2026-12-03要求以启动实测资金为新轮起点、20%止损，并配置亏损率/是否值守/运行期限；明确 Full Flow。R25 是新风险政策，不是补旧 U 或清除旧硬停。当前恢复对象仍仅旧窗 `btc5m-live-1d6a37813fbe4b7e` 接至一次另批新窗，不自动扩到其他窗。 |
-| 作者 / 更新 | YQuant Principal；2026-12-04，Asia/Shanghai（UTC+08:00）；本次t_11c5250f/run4396，实际成功模型按exact worker session API记录交接，旧混合来源不改写 |
-| 对应 SPEC | [SPEC V1.37 R25.2b/2c](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-batch-redemption) |
-| 对应 Design | [Design V1.49 R25.C](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-batch-redemption)冻结helper归属、精确allowlist/G3与回归；R1 BLOCK、原RED及历史已落地能力保留，非业务PASS或放行 |
+| 作者 / 更新 | YQuant Principal；2026-12-04，Asia/Shanghai（UTC+08:00）；本次t_72c25545/run4406；实际模型按本run exact session API记录交接，旧混合来源不改写 |
+| 对应 SPEC | [SPEC V1.38 R25.2d](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-direct-ctf)；原helper合同R25.2b/2c保留 |
+| 对应 Design | [Design V1.50 R25.D](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-direct-ctf)冻结direct三腿、code核验及exact allowlist/G3/回归；原历史裁定不改判 |
 | 历史 | R25 对显式新政策优先；R24/R23 的被取代与复用边界见 R25.1。历史失败、版本、来源及非目标行为原样保留 |
 
 <a id="startup-equity-percent-r25"></a>
@@ -54,6 +54,8 @@
 <a id="r25-batch-redemption"></a>
 ### R25.3a 批量代理兑付：唯一归属而非整笔单例（2026-12-04）
 
+**run4406基线注。** 本节T1/R2取证、RED和当时“剩余6/待实现/待Gate”保留为历史记录；helper冻结语义继续生效，其实现与原7/四pin已独立落地，不重复开工。当前唯一direct差量、13定位齐与未完成真实cash proof的边界见R25.3b/R25.4/5。
+
 **来源与有限取代。** Pascal确认先修已找到的真实收据，再补其余定位；本T1仅离线复现/规格。冻结ROOT main `df72cdc0af2f1b852d4410353b382dc8747546bb`、BOT main `99bc3f18f59cb269f90ff383a4a38ab560f170bc`。`t_e3ea5a7f/run4393`是当时本地落地PASS，不是生产GO；新增反例不改写该历史结论。已落地K0/bps/B、原两槽+seed、有限历史集合/schema、累计请求/块/收据/日志/字节/时间预算全部复用，不重做系统。
 
 [真实收据审查索引](../../../data/reports/2026-12-04-btc5m-r25-payment-locators/evidence/receipt-local-review.json) SHA-256 `49640eae7b8b444effb5beb3ea4651f75804173e59e291fda37211df6ebca018`；[locator-index](../../../data/reports/2026-12-04-btc5m-r25-payment-locators/evidence/locator-index.json) SHA-256 `7633c89f5e097573d51faef801cdc8e4b0b0af31f049602ce5d77bcae3dd734a`。13条claims中仅7条已有定位，非13条到账证明。完整raw、pointer与SHA见SPEC R25.2b，缺的6条本卡不搜索/补造。
@@ -70,9 +72,24 @@ helper的`CTFAutoRedemptionHelper__PayoutRedemption`显式绑定原owner、flags
 
 最小生产读取差量仅未来获准执行时，在原未commit冷proof内对指定付款历史块读helper/CTF的`eth_getCode`并核固定runtime；最多每目标交易2次、每冷消费者32次，**包含而非追加于**原2400请求/32MiB/60s硬预算。无trace、无运行期交易输入读取、无新schema/端点/第三reconcile；不支持语义或代码漂移拒绝。精确闭包与负例见SPEC R25.2c、Design R25.C。该窄条款只取代先前“无新增RPC方法”的这一个cold code核验限制，普通runtime/R16/R22不获新能力。
 
+<a id="r25-direct-ctf"></a>
+### R25.3b 标准direct CTF兑付窄补（2026-12-04）
+
+**来源与唯一缺口。** Pascal批准“先原生复现、必要时窄补既有合同、最小离线修复并独立验收，连同新6真实raw回归”。父`t_42906144/run4405`已定位全13（原7+新6、剩余0），不是13笔真实完整cash proof。新增4694431收据为标准CTF直接付给owner，无helper：tx `0x534e0123169ef4cb6636d688443d93686debcca1985991c54b7a4f8b6b95a4e4`，块135097932、txIndex85，完整5 logs。原7 helper、批量归属、main及四pin本地独立落地保持PASS，不重开B-01/U或整体架构；其余新5 helper本卡未跑native，不预判失败。
+
+**真实RED，不是源码推测。** [run4406命令/范围](../../../data/reports/2026-12-04-btc5m-direct-ctf/evidence/design-4406/native-command.json)、[原生输出](../../../data/reports/2026-12-04-btc5m-direct-ctf/evidence/design-4406/native-output.log)、[逐字抽取manifest](../../../data/reports/2026-12-04-btc5m-direct-ctf/evidence/design-4406/input-manifest.json)：当前正式原`redemption_leg`/ABI/parser/type逐字抽取，完整http-029 `/result`及真实http-030块头；禁网clearenv/private HOME/TMP/独立target，cargo `--locked --offline`，native exit101、0 passed/1 failed，实际`Ok(None)`而非预期`Some((349,1))`。parser active查询仅作明确scaffold，异步cold wrapper未执行；静态已核无helper分支确实调用此函数。不是原全crate/full prove_cash、真实余额/derive或账户准入，D2仍须最终crate同一反例红→绿。
+
+**唯一新增支持形状。** 仅R25 active未commit冷核验，固定chain56/原USDT/标准CTF，真实owner的B=`TransferSingle(operator=owner,from=owner,to=ZERO,token,Q)`、C/F=`USDT Transfer(CTF→owner,P)`、R=`CTF PayoutRedemption(redeemer=owner,USDT,parent=0,condition,[indexSet],P)`，顺序B<C/F<R且每项exact唯一；Q/P来自原历史Final净量/官方Confirmed，indexSet=1或2、token仍独立derive。C/F是一个付款资源同时承担direct收款含义，不复制成两跳，不伪造S/H。真实index为348/349/350，Q=P=1723596491228070176 atoms USDT，期望cashIndex349/indexSet1。
+
+完整receipt仍保留EntryPoint前后日志347/351及所有竞争用户，不以外层tx.to认定CTF redeemer、付款来源或新信任根；不审计/保证账户抽象平台安全。按已核CTF源码276–322的“烧msg.sender当前余额→正额付msg.sender→emit R”有限语法封闭三腿因果及资源容量，不按邻接/金额择腿。重复/错owner、token、condition、indexSet、数量、支付、资产、parent、emitter、缺腿、竞争不封闭或同资源给多个target均拒绝。原完整付款块census/双路收据、owner逐腿现金、other空、allSome/locator exact、真实左右余额、原token派生及canonical后验全部合取，不以三腿代全证明。
+
+**code与范围闭合。** direct必须在付款历史块只读一次固定CTF code并核原CTF runtime SHA `2616346bc0ddba69ac455ba7b2e404b659e1022b3309ea471bcf777efea09ba1`；不读helper/EntryPoint/钱包code，不新增HTTP/trace/calldata/端点或schema。仍在原每tx≤2、scope≤16个code核验tx/≤32 code请求以及2400请求/32MiB/60s内计费，direct每tx1次，helper原2次；失败不退款、inactive禁该方法。普通runtime/R16/R22的原`redemption_leg`和旧cold singleton不变，新direct失败不能降级旧函数，unknown代理不因此获能力；mixed helper/direct目标不扩支持，相关冲突安全拒绝。精确调用闭包/allowlist/G3及DCT25矩阵以SPEC R25.2d、Design R25.D为准。
+
+设计open=0只说明本窄补可实现/可证伪；新6候选原生GREEN、13真实完整cash proof均为NOT_RUN，不声明当次账户核清、四pin更新或启动资格。本卡只改三文档及指定离线证据，D2/D3沿既有HOLD/独立验收，生产保持HOLD。
+
 ### R25.4 已有能力、真实缺口与风险
 
-**当前基线优先级（run4394）。** 上节给出当前两main；K0百分比、双读/物化/seed、有限历史读取与原入口已按`t_e3ea5a7f`本地落地，不能重列为从零待实现。当前必需差量仅完整receipt的批量代理归属及其受影响冷启动/原现金核对回归。下面原T1源码/缺口表及run4366–4370记录保留为历史时点，不作本次实施清单；后继Design须按现树精确收缩范围。
+**当前基线优先级（run4406）。** ROOT main `89e0fd93ce2039a1a0c6072fda4df09787b17fc4` / BOT main `18c8bcaaa8ae208f7e811e7344a62e36ed529171`；K0百分比、双读/物化/seed、有限历史读取、helper批量归属及四pin本地独立落地均保留，不重复实现或重开B-01/U。唯一新增实施缺口为R25.3b direct CTF；新5 helper只列真实raw回归，不预设失败。下面原T1表及run4366–4396阶段语句均为各自历史时点，不作当前实施清单。
 
 源码基线：ROOT `810d27a264456a55826769e609575609d5b3677e`，BOT `e27dd72d116bfc1d7bc3c424025773ebbcdf2d42`；路径相对BOT。以下是本阶段定向源码事实，不是新功能测试：
 
@@ -90,7 +107,7 @@ run4366业务PASS、run4368落地PASS及run4370入口55 passed/四pin候选仅�
 
 ### R25.5 阶段与验收交接
 
-本次`t_11c5250f/run4396`交RFC V1.36 / SPEC V1.37 / Design V1.49：B-01在设计层闭合、范围内open=0，保留T1原函数级native RED及R1 BLOCK；并未实现或运行候选Rust GREEN/完整cash proof。主控亲核三文档后才可解除既有T3行政HOLD，T4独立验收依赖不变；不派新卡/不自行unblock。精确候选、K0、安全事实及剩余6条locator仍须未来真实授权路径取得，未知即拒绝，生产保持HOLD。
+本次`t_72c25545/run4406`交RFC V1.37 / SPEC V1.38 / Design V1.50：direct原函数级native RED实跑，范围内设计open=0；direct实现与新6原生GREEN/真实13完整cash proof未运行。13条locator已齐，不再列“剩余6未定位”为当前阻塞；真实完整资金证明及当次账户资格仍未完成。主控亲核版本/SHA/RED/范围后才可解除既有D2 `t_0b44301c`行政HOLD，独立Validate依赖保留；本卡不建卡/unblock，不改正式源码/四pin/guard/activation或启动。
 
 **历史阶段记录（不作为run4394当前待办）：** T1原RFC V1.33 / SPEC V1.34及run4372 Gate、run4373 Design V1.46签收保留；run4377已有局部五文件候选/开发自测，完整R25与独立Validate尚未完成。run4378因缺有限历史读取授权BLOCK，不追认为PASS。新授权后本次只更新RFC V1.34 / SPEC V1.35 / Design V1.47的冷证据闭包，待主控Gate，不凭本卡done派发实现或启动。旧公式、B/K分离、mode时钟、实际latch及旧失败不变；不重做已保全部分。精确候选、实测K0、付款locator、安全事实、值守人和起止时刻仍是未来生产输入，不伪填；缺失时拒绝真实启动，非本次开放需求项。
 
@@ -427,6 +444,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.37 | 2026-12-04 | t_72c25545/run4406：仅补R25.3b标准direct CTF三腿及原证明合取；真实4694431原函数级native RED为Ok(None)，非REDEMPTION_LEGS。SPEC V1.38 / Design V1.50同步；继承helper/四pin已落地，13定位齐但真实完整cash proof未做；仅active cold、code原预算内，不放生产。 |
 | V1.36 | 2026-12-04 | t_11c5250f/run4396：纳入真实helper owner终结事件、串行请求及delta付款语义；经济归属不追物理atom标签，完整竞争/唯一/守恒不变。SPEC V1.37 / Design V1.49同步，B-01设计闭合；仅cold历史code核验方法窄增量且不增总预算，无候选Rust PASS/生产许可，R1及旧RED保留。 |
 | V1.35 | 2026-12-04 | t_422ea9b6/run4394：真实7份完整receipt原private函数级native RED；R25.3a冻结批量归属唯一性/完整竞争/不可重复核销与不可证明边界，SPEC V1.36同步。原本地落地PASS保留，Design V1.47只读待T2；仅交Design，不放Implement/生产，不搜索其余6条。 |
 | V1.34 | 2026-12-03 | t_025181c7/run4379：按Pascal新授权补指定付款块的有限历史核验、完整输入/三读绑定原则；SPEC V1.35 / Design V1.47同步。取代原冷证据取得缺口而非付款标准，不恢复U/全历史路线；run4378 BLOCK、run4377局部候选与旧模型来源保留，非业务PASS/生产许可。 |
