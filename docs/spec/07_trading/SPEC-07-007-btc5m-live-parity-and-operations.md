@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.38；[R25 direct CTF窄补](#r25-direct-ctf)，来源RFC V1.37 / Design V1.50；helper及四pin落地不回退，direct原函数级native RED已得、设计open=0。新分支实现/独立Validate未运行，D2待主控Gate，生产NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.41；[R25有限人工接管](#r25-current-terminal-takeover)，配RFC V1.40 / Design V1.52；已按批准撤销旧款自动归属继续义务，严格schema及最小Design冻结待主控Gate。direct/helper及四pin本地PASS保留；新接管NOT_IMPLEMENTED，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | Pascal 2026-12-03要求以启动实测资金为新轮起点、20%止损，并配置亏损率/是否值守/运行期限；明确 Full Flow。R25 是新风险政策，不是补旧 U 或清除旧硬停。当前恢复对象仍仅旧窗 `btc5m-live-1d6a37813fbe4b7e` 接至一次另批新窗，不自动扩到其他窗。 |
-| 作者 / 更新 | YQuant Principal；2026-12-04，Asia/Shanghai（UTC+08:00）；t_72c25545/run4406，实际模型见exact worker session API交接，不改写历史混合来源 |
-| 来源 RFC | [RFC V1.37 R25.3b](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-direct-ctf) |
-| 对应 Design | [Design V1.50 R25.D](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-direct-ctf)冻结direct标准三腿、cold隔离/allowlist/G3/测试；R25.C helper保留为已落地基线 |
+| 作者 / 更新 | YQuant Principal；2026-12-04，Asia/Shanghai（UTC+08:00）；t_0661b7ef/run4414续接，Pascal批准comment4662并由主控19:26确认；T1/run4413及实际模型历史保留，本次exact session成功API/fallback checkpoint见Kanban |
+| 来源 RFC | [RFC V1.40 R25.3c](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)；仅本次获批政策收敛，K0/20%/独立B与实际硬停不变 |
+| 对应 Design | [Design V1.52 R25.N](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)冻结三槽/严格版本/最小allowlist/G3/N25；B-N25-01保留旧契约历史，不证明旧producer具备；三文件存在不等于Gate通过 |
 | 历史 | R25 对显式新政策优先；R24/R23 的被取代与复用边界见 R25.1。历史失败、版本、来源及非目标行为原样保留 |
 
 <a id="startup-equity-percent-r25"></a>
@@ -18,15 +18,17 @@
 
 ### R25.1 来源、scope与优先级
 
-唯一需求来源为 [RFC V1.37 R25](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md)（锚 `startup-equity-percent-r25`）及 Pascal 最新明确指示。本节是新风险窗口的独立批准政策，非旧20 USDT总阈值继承；旧U不再是新R的计算输入，不填0、不净额抵销、不改写旧账/原FAIL或run4370的EVIDENCE_INSUFFICIENT/NO-GO。当前仅规定旧 `btc5m-live-1d6a37813fbe4b7e` 经原入口人工接管到一次另批新run/window/authorization；不自动授权未来窗口或其他旧窗。
+唯一需求来源为 [RFC V1.40 R25.3c](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)及Pascal在t_dbf0157b确认的新梳理与本卡已批准收敛：正式首读实测K0、2000bps、值守/期限可配，取消已结束旧13完整付款证明启动前置。不再要求重选政策。本节是一次新风险窗口的独立批准，不继承旧20 USDT总阈值，不填U=0、不净额抵销、不改旧账/原FAIL或run4370的EVIDENCE_INSUFFICIENT/NO-GO。仅旧 `btc5m-live-1d6a37813fbe4b7e` 经原入口到一次另批新run/window/authorization，不自动扩窗。
 
-R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`及首读前已知K/R要求；旧R23本窗全链/检查点/权限全集路线仍被R24取代、不恢复。保留R24的人工核对信任边界、正确现金baseline、旧claim不重计、B/K分离、原双读与seed、声明/终态/结算/到账/身份/路由、原锁/guard/activation读回/CAS/单次交接及未知STOP。无新政策的其他路径保留既有合同，不得为本次新政策缺参/拒绝改走legacy。
+R25对显式新政策取代R24固定B准入、旧U剩余额度和首读前已知K/R；本轮R25.2e进一步取代R25.2a/2d中旧完整付款三读及相应批准/facts/seed硬绑定。旧R23全链/检查点/权限全集不恢复。保留正确现金baseline、旧claim不重计、B/K分离、原双读与seed、必要声明/归属/终态、当前待结算/可兑付风险/身份/路由、原锁/guard/activation读回/CAS/单次交接及未知STOP。其它路径/严格证明器不放宽；本次拒绝不得改走legacy。
 
-当前源码基线为ROOT main `89e0fd93ce2039a1a0c6072fda4df09787b17fc4`、BOT main `18c8bcaaa8ae208f7e811e7344a62e36ed529171`；原7 helper native、批量归属及四pin本地独立落地PASS保留，非生产GO。原schema/公式/两槽+seed不重复实现。当前唯一源码差量为R25.2d direct标准CTF，新5 helper待原生回归而非已知失败；13定位已齐、真实完整cash proof未做。Design V1.50 R25.D为本轮唯一实施范围，旧B-01及U路线不重开；主控Gate前D2仍HOLD。历史阶段/失败/混合来源不改判。
+当前ROOT main `cd95fc943ee5d6a4633ed10683757e7cab7903e3`、BOT main `56b44f883a9796f151f305b5e4fbbeff9a2cdcad`、gitlink一致。[t_790f0866/run4410](../../../data/reports/2026-12-04-btc5m-direct-local-landing/validation.md)已独立PASS_LOCAL_DIRECT_CTF_LANDING_ONLY/0open；direct/helper/四pin与离线receipt成果保留，不再列direct待实现。[t_ad1b2b65/run4411](../../../data/reports/2026-12-04-btc5m-real-cash-readonly/report.md)只是有界调查终结：完整proof0、PARTIAL1、CAPABILITY_BLOCKED12；当前native挂单/持仓/分页NOT_OBSERVED、余额不是正式K0。新差量是本轮有限接管及延迟旧款原消费链，非重做13调查；HTTP200空batch不作完整能力。历史FAIL与SUPERSEDED/DO NOT DISPATCH卡不改判/重派。
 
 ### R25.2 输入schema、派生字段及单一权威
 
 配置仍为原单一公开JSON，不新增配置平台/外部服务。沿原strict JSON拒重复键及未知字段；新字段仅在下表路径允许，不准同义别名、静默忽略或环境变量覆盖。新策略意图、最终物化配置与旧配置通过字段组合判别，不用可自由切换的skip-check布尔值。
+
+**本轮版本边界：** 下列政策/金额/模式/时间及身份绑定继续有效；凡标作旧v2的形状只描述既有严格付款分支，不是R25.2e新接管可直接提交的schema。新接管必须以原对象内同源、严格可区分的版本/形状承载R25.2e语义；具体精确键/版本已由T2按现树核定于R25.2e.2，旧T1未冻结状态只保留历史。不准把旧v2两proof键改optional、默认空集合、未知版本回退或复用旧成功摘要来开新分支。
 
 | 精确路径/值 | 类型、单位、合法范围 | 权威/缺省/边界 |
 |---|---|---|
@@ -37,11 +39,11 @@ R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`
 | `controlled_run.duration_seconds` | JSON整数秒，supervised 1..21600；unattended 1..86400 | 已有字段，拒bool/小数/字符串/负值/0/越界；端点可用，21601在supervised拒绝。DRAFT为21600秒/6h，无72h/自动续期 |
 | `strategies.limits.max_loss_usd` | 最终派生JSON数值，正、≤6位USDT小数、≤1,000,000,000 USDT；atoms须精确等于R | 新意图中**必须缺键**，不是null、0或占位金额；首读后由整数R格式化生成，只读校验镜像，不是第二可调输入。最终缺失/不等/改写拒绝。旧绝对路径仍按原规则输入此键 |
 | `strategies.btc_arb.order_usd`及`strategies.limits.{max_order_usd,max_market_usd,max_total_usd}` | 复用原类型/精度和`target≤order≤market≤total≤B` | 本次值及准入不变，不随K0或R调大；原dust floor、allowance/签名/fees/策略值保持 |
-| `manual_restart_1d6a` | 原配置中唯一一次性批准对象；R25最终为下述v2 | 新意图中不得伪造/放占位批准；最终必有。只读首槽的缺批准不是通用live准入，controller/main/第二槽一律不得缺省 |
+| `manual_restart_1d6a` | 原配置中唯一一次性批准对象；旧严格分支为下述v2，本轮按R25.2e.2已冻结v3严格形状 | 新意图不得伪造/放占位批准；最终必有。首槽缺数值批准不是通用live准入，controller/main/第二槽不得缺省 |
 
-**阶段形状：** 旧`controlled_run`保持原3键；新意图/新最终均为上述5键（原3键+loss_policy+max_loss_bps），budget不得漏。新意图无max_loss_usd、无manual_restart_1d6a，仅由原launcher的准备段及原native reconcile首槽消费；只可读，无activation/CAS/交易准入。新最终同时有派生max_loss_usd及v2批准，才可进入第二槽、preflight/controller/main/seed。任一混合形状拒绝；不得把不完整final当意图重新采样，或将意图喂给通用live。首槽入口限定同次原锁内/固定目标的准备调用，不新增公共“跳过批准”CLI或可交易模式；内部typed接缝由Design落实。
+**阶段形状：** 旧controlled_run保持原3键，新政策仍5键，budget不得漏。意图无max_loss_usd/最终批准，仅原launcher准备段及原native首槽可读；无activation/CAS/交易准入。最终有派生loss及同源严格批准后才进入第二槽/preflight/controller/main/seed。旧v2按旧schema严格解析；本轮按R25.2e，不混形、不将不完整final退成意图重采样、不将意图喂通用live。首槽限同次原锁/固定目标，不加“跳过批准”CLI；T2落实内部typed接缝。
 
-**v2最终批准的精确增量（复用一个对象，不新增manifest）：** 以当前 `manual_restart_1d6a` R24完整键集为基础，删除 `old_risk_atoms`（出现即拒绝，不允许null或0）；其余旧键仍必填、原类型和绑定规则保持。新增且仅新增：
+**既有严格付款v2批准的精确增量（本轮旧proof绑定已被R25.2e取代，其余语义复用）：** 复用一个对象、不新增manifest。以R24完整键集为基础删除old_risk_atoms（不准null/0）；下表描述旧分支，T2须按R25.2e同步新接管形状，不能原样携带旧proof必填条件阻断合法新例。
 
 | 批准内键 | 类型/精确值或约束 | 绑定意义 |
 |---|---|---|
@@ -52,8 +54,8 @@ R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`
 | `operations_mode` | string，等于controlled_run.operations_mode | 同argv/activation/options读回 |
 | `duration_seconds` | 合法JSON整数，等于controlled_run.duration_seconds | 固定一次窗口，不延长 |
 | `started_at` / `deadline_at` | RFC3339 UTC（`Z`），精确到毫秒且checked表示 | `deadline_at=started_at+duration_seconds`；同controller/activation，不按第二读后now重算 |
-| `startup_settlement_evidence` | 下节R25.2a的完整严格对象，所有v2均必填，包括合法空entries | 与首槽安全事实内同对象逐canonical字节相同；第二槽/main/seed从唯一公配批准取得，不从path/SHA反推或另读任意文件 |
-| `startup_settlement_facts_sha256` | 64小写hex，首槽真实核验结果的精确事实摘要 | 物化后只读；第二槽和seed各自重算比较，不把首槽complete当证明 |
+| `startup_settlement_evidence` | 旧严格付款v2必填R25.2a对象；本轮不再是启动必需输入 | 本轮由R25.2e当前事实/人工确认绑定取代，不以伪空entries兼容；旧严格分支仍逐canonical同源解析 |
+| `startup_settlement_facts_sha256` | 旧v2的真实付款facts摘要；本轮不再以此证明启动资格 | 旧严格分支保持重算；本轮仍绑定首读及当前核清事实，不沿用/伪造旧paid摘要，T2同步所有消费者 |
 
 旧必填键集在v2中为：`old_run_id,old_risk_window_id,old_authorization_ref,old_candidate_digest,old_activation_sha256,account_identity,deployment_id,asset,candidate_identity,public_config_sha256,declared_orders,run_id,risk_window_id,authorization_ref,attempt_id,not_before,expires_at,known_entrances_not_concurrent,old_loss_latched,other_hard_stop,occupancy_known_clear,verified_evidence_sha256,cash_atoms,remaining_loss_atoms`。含其原严格嵌套schema：asset=`{collateral_symbol:"USDT",collateral_decimals:18,chain_id:56}`；candidate_identity仅binary_sha256；account_identity沿原PREDICT_FUN/56/predict-account及地址绑定。原短ID/64位小写hex摘要/有序不重复声明格式保持；新ID不得等于旧ID，attempt_id=run_id，绑定同一尝试。
 
@@ -61,7 +63,7 @@ R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`
 
 批准中的 `not_before/expires_at`仍为本次准入有效期，所有准入检查均须`not_before≤now<expires_at`；到expires_at等号拒绝。`started_at`在首读核清后、物化最终配置时冻结，并须在该有效期内；deadline按本次duration精确加出。第二读、启动、实际发送仍受原双时钟deadline；准备消耗计入已冻结期限，不因晚派发补满6h/24h。有效期不是可续的运行期限，真实上线单必须给定这两类时限，不能由配置模板自行放大。已开始运行不靠反复读取批准续期，原deadline及stop优先。
 
-`known_entrances_not_concurrent=true、occupancy_known_clear=true、old_loss_latched=false、other_hard_stop=false`只是**经当前事实和明确操作者核对后**的输入断言，不是程序可自填的安全事实；有矛盾或未知拒绝。v2不需要旧U上界，但原已知可执行身份/声明覆盖、终态/结算/到账与当前资金归属仍必须核清；不能以删除U字段豁免它们。
+`known_entrances_not_concurrent=true、occupancy_known_clear=true、old_loss_latched=false、other_hard_stop=false`只是经当前事实及明确操作者核对后的输入断言，不是程序可自填安全事实；未知/矛盾拒绝。本轮不需旧U或已结束13笔完整付款proof，但R25.2e必要归属/终态、当前待结算/可兑付/占用与资金归属必须核清；不是删除U或proof字段就豁免。
 
 **唯一权威与兼容矩阵：**
 
@@ -71,16 +73,16 @@ R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`
 | 仅一个新字段、非法/未知policy或rate；legacy对象夹v2字段 | 早拒绝，不fallback、不从金额反推率 |
 | 新意图夹带可调max_loss_usd、K0或占位/旧批准 | 早拒绝；不先读后挑更有利值 |
 | 新最终的max_loss_usd、remaining_loss_atoms、native params.loss任一不等派生R | 拒绝；不是取min/max或接受更小人为数 |
-| v2用于legacy、缺最终批准却走controller/main/seed或正式第二槽 | 拒绝；仅限定首槽的只读采集可缺数值批准 |
+| 旧v2用于legacy，或本轮/旧严格分支缺各自最终批准却走controller/main/seed或第二槽 | 拒绝；仅限定首槽可缺数值批准，本轮严格形状须同R25.2e |
 | CLI mode/deadline显式传入 | 必须与公配及最终批准相同；未传mode由公配生成，不让argparse默认unattended视作显式覆盖。缺mode/duration的公配仍拒绝 |
 | 最终配置/二进制/来源版本/声明/身份/时间变化，或批准过期/重放 | 原严格拒绝；不得重新计算K0/R掩盖漂移或换ID自动重试 |
 
 新政策分支不再把launcher旧`MAX_LOSS_ATOMS=20USDT`当绝对上限；其有效loss唯一为本节R及原公开金额可表达边界。旧路径保留该限制。允许配置比例并不授权任意B/比例/期限，实际批准与最终配置必须一致。
 
 <a id="r25-cold-payment-evidence"></a>
-### R25.2a 冷历史付款证据：有限输入、读取和三读合同
+### R25.2a 历史冷付款准入及保留证明功能：有限输入、读取和三读合同
 
-**效力。** Pascal已批准仅启动期的指定历史付款有限核验及后续离线实现；本Design卡不运行它。此节把原“逐token已到账”落实为可取得的证据，不降低付款标准；取代Design V1.46仅path/hash、只读runtime_claims及首槽专有载体不足的条款。其余R25.2/3/4与R24沿用安全规则不变。原两reconcile槽及原seed三个冷消费者各自执行，成功后沿原commit/历史基线免重复政策；运行期不反复扫描该集合，不续U或全历史路线。
+**历史准入与保留证明功能的效力。** 本轮R25.2e已取代本节旧完整付款输入、三个冷消费者重验及批准/seed成功绑定，以下不再是本轮启动硬前置或待补证任务。原严格证明功能若被调用，其完整性/付款标准、精确schema/预算/拒绝均不放宽；本轮不以空集合伪满足，不把人工确认改名为VerifiedStartupSettlements。以下三读/付款facts是历史路径，不得与R25.2e同时强制生效；原当前账户核对、必要历史、commit/去重/未知拒绝仍保留。
 
 **producer和信任。** 未来操作者从原兑付操作记录/场馆领取交易详情取得确切付款tx，保存该tx的公开链交易/收据导出于原受控evidence目录；producer固定为`OPERATOR_REDEMPTION_RECORD`，表示人工汇编定位而非native已证。不得从买入成交tx、`claimed_win`、余额差或零余额猜付款tx。来源缺失/不明即拒绝；本阶段不生成真实tx/block。Python在原owner/no-symlink/受限相对路径边界读源文件并核SHA；native不信导出中的付款结论，不打开这些路径或访问浏览器，而按下列定位通过原RPC重新核真实收据。人工资金归属签认仍不构成付款豁免，不防恶意可信本地owner，也不主张全局writer证明。
 
@@ -121,7 +123,7 @@ R25对显式新政策取代R24的固定B准入、`0<U<L=20USDT、R=floor(L−U)`
 <a id="r25-batch-redemption"></a>
 ### R25.2b 完整批量代理兑付的归属合同（2026-12-04，T1）
 
-**run4406基线注。** 本节及R25.2c的helper需求/严格性保持；T1/R2时点的“候选未实现/剩余6未定位/待Gate”不是当前待办，原7 helper修复与四pin已独立落地，13定位齐但完整真实cash proof未做。当前direct唯一差量见R25.2d，不能把helper五腿/六腿的route≠owner约束套给direct。
+**历史阶段及保留功能。** 本节/R25.2c严格helper证明语义保持；原T1/R2的“未实现/剩余6/待Gate”和下表GREEN待办均为历史。当前direct/helper/四pin已独立落地，非本次重做清单。旧证明三读启动义务由R25.2e取代；helper五/六腿route≠owner不得套给direct。
 
 **范围和效力。** 本节仅取代R25.2a及历史Design V1.47中“冷启动只能原redemption_leg整receipt各类腿单例、不改归属算法”的约束；其它K0百分比、两reconcile+seed、schema/事实摘要、原单块读取及累计硬预算均不变。仅当前R25未commit冷scope可消费新的批量归属，legacy/普通runtime/R16/R22及其原错误首因/范围/现金等待不得自动换算法。T2须明确私有接缝和G3/受影响测试，不新增公共开关、wire、凭据、依赖、端点或预算，不重建ledger/启动框架。RPC方法仅R25.2c列出的cold `eth_getCode`窄例外；T1不实现候选算法。
 
@@ -150,7 +152,7 @@ owner=`0xfc9eb66e6f22f96608058c0a711ed048eed8c2e2`，观察到的route=`0xfca64d
 7. **至多一次核销。** 同receipt多个targets联合检查资源互斥，不能各自helper成功却共享同一burn/CTF付款/R/owner收款；同`(tx,cash_log_index)`跨集合条目、重复receipt、已核成交腿及原claim已记账集合均维持原拒绝。不允许靠重复去重吞掉反证。原两槽+seed是独立只读重验同一事实，不是三次记收入；原commit后历史复用、opening_claim_cash=0、旧付款留K0且不进新I全部不变。证明失败不得返回部分Verified/stage/commit或新可交易余额。
 8. **证据不足仍拒绝，R2补足真实语义。** T1时只有不带原owner的B/C/R，故不能以等额五腿封闭A；此历史判断保留。R2的R25.2c给出独立部署绑定的helper owner事件和delta结算语义，允许按该语义封闭经济归属A，不要求物理可互换atom标签唯一。只有满足R25.2c全部约束者才可进入新分支；缺/错语义、存在另一经济归属或超限仍拒绝。余额、人工签认、locator/SHA单项仍不替代；不授权trace、任意代理支持或新增schema/总预算。
 
-**最小正负矩阵（新增契约，候选GREEN/整链核验尚未执行）。** 原D25矩阵已落地部分只按未变条件复用；本表覆盖真实影响，不新增十套平台。Design须落实原private实际消费者、完整raw及native命令，不能只测裁剪receipt/纯Python/helper。
+**历史B25最小正负矩阵（run4394/4396时点义务，未变证据复用）。** 当前本地成果见R25.1，不重列候选GREEN待办；原严格证明验收保留但三冷完整旧付款启动义务被R25.2e取代。原private完整raw/native判定强度保持，不以裁剪receipt/纯Python/helper代替。
 
 | 编号 | 输入/变更 | 必须结果 |
 |---|---|---|
@@ -169,7 +171,7 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 
 ### R25.2c 经真实helper语义绑定的有限批量证明（2026-12-04，R2）
 
-本节是R25.2b第3–8项的有据充分方法，不撤销其完整性/唯一/守恒/容量底线。来源为RFC R25.3a及Design R25.C所指本地Sourcify完整JSON、7笔calldata和逐历史块code；本轮不联网。原startup_settlement输入/事实schema及公开接口不变，owner事件是原完整receipt里已存在的证据，不是新增人工字段。运行期不取calldata，离线的canonical calldata核对仅为本次审查佐证。
+本节保留R25.2b第3–8项严格证明方法及来源，不撤销完整性/唯一/守恒/容量；不是R25.2e本轮接管的完整付款前置。历史来源为RFC R25.3a/Design R25.C所指Sourcify完整JSON、7笔calldata/历史code；owner事件来自完整receipt，不是人工新字段，运行期不取calldata。
 
 1. **固定部署语义。** 只支持chain56 direct USDT/CTF与helper `0xfca64d34859b120c36426d41f941e708ea47cbec`；按指定付款块核helper/CTF runtime原始bytes SHA-256分别为`8cfc20674e151c598ce69653c55e0ac1bce6ca7e939776dad931b256d967ec2f`、`2616346bc0ddba69ac455ba7b2e404b659e1022b3309ea471bcf777efea09ba1`。固定常量来自已复核的源码/runtime绑定，不从输入自报hash或地址选信任根；不支持proxy/delegatecall/其它版本。原canonical付款块复验包住code读取，空代码/错链/错块/不匹配/不可读拒绝。原可信RPC与canonical视图边界沿用，不冒充state trie proof。
 2. **owner终结证据。** 完整严格解码helper `CTFAutoRedemptionHelper__PayoutRedemption(address,bool,bool,bytes32[],uint256[],uint256[],uint256[])`，topic0=`0x8590336ea0cbbbffdaec9cd96928f5088e8675594ded91e1a67455c355f70cb8`，恰2个topics、indexed owner规范零填充；flags两者false。四数组非空等长，indexSet为1/2，条件/position重复或ABI非canonical/offset重叠/尾随/截断拒绝。目标owner+condition恰有一个事件和一个array位置；目标请求只能单condition，数量Q、payout P、indexSet及F locator全等原独立期望。helper事件不能代替真实S/B/C/R/F。
@@ -177,12 +179,12 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 4. **经济归属与守恒。** helper的H绑定实际user和逐condition delta；F必须等请求payouts checked合计，C/R逐condition相等，目标B=S=Q、C=R=F=H.payout=P。CTF按余额烧毁，不能在目标B>Q时把额外储备兑付认作该owner；他人储备不假定0。经上述约束，不同user即使同额也有不同H和不交叠请求资源，不能交换。route已有现金不改变本次redeem余额差与user支付义务，因此不要求给每atom贴来源标签；如果存在不同目标经济投影则仍不通过。原owner整付款块逐腿核对、`other=[]`、真实左右余额、原token派生/官方结果/净量/交易来源及allSome义务原样执行。
 5. **读取差量和旧路径。** 未来仅active未commit冷scope可在原`rpc`增加`eth_getCode`，精确helper/CTF地址、明确已核历史付款块、无latest或自由地址；每个拟证明目标交易各2次，全部集合至多32次/每冷消费者、96次/尝试，均算入原2400/7200请求及原单响应/累计字节和60s/180s，不新增额度。超界不发下一请求，失败不退款/补读/换节点。无helper批量语义时不得回退宽松五腿；既有原singleton cold、legacy/普通runtime/R16/R22沿原算法与首因。原两独立冷槽+seed和commit后免读不变。
 
-**B25矩阵增补（原B25-01–10不删除）。** B25-01本次七份真实raw均有可实现的精确六腿路径，预期新归属函数逐份返回原cash index，而非“七拒绝也签修复”；完整cash proof须有原生非空正控，真实七份的header/余额/全块上下文未在本卡验证。B25-02必须包含他人真实多condition Batch、同额user和目标不在首尾的正控；B25-03的同额本身不是歧义，错归owner/跨请求交换/复用任一资源才拒绝。B25-05/06另逐项注入错helper emitter/runtime、缺/篡改H、flags、数组长度/condition/indexSet/amount/payout、重复H/元素、非canonical/截断ABI、跨请求借腿；B25-07保持全收据污染和原census/余额反例；B25-08补冷code预算及inactive方法拒绝；B25-09/10按Design定向核三消费者和旧runtime不获得批量能力。所有GREEN仍须未来native执行，本次仅语义/静态审查。
+**历史B25矩阵增补（run4396时点，原B25-01–10不删除）。** B25-01当时七份真实raw均有可实现的精确六腿路径，预期新归属函数逐份返回原cash index，而非“七拒绝也签修复”；完整cash proof须有原生非空正控，真实七份的header/余额/全块上下文未在当时验证。B25-02必须包含他人真实多condition Batch、同额user和目标不在首尾的正控；B25-03的同额本身不是歧义，错归owner/跨请求交换/复用任一资源才拒绝。B25-05/06另逐项注入错helper emitter/runtime、缺/篡改H、flags、数组长度/condition/indexSet/amount/payout、重复H/元素、非canonical/截断ABI、跨请求借腿；B25-07保持全收据污染和原census/余额反例；B25-08补冷code预算及inactive方法拒绝；B25-09/10原Design定向三消费者和旧runtime不获得批量能力的判据保留，但三冷旧付款启动义务由R25.2e/N25取代。历史当时只做语义/静态审查、native GREEN待后继；当前已独立本地PASS见R25.1，未变严格证明器/原证据复用，不用旧未来式重派。
 
 <a id="r25-direct-ctf"></a>
 ### R25.2d 标准direct CTF三腿与原证明器合取（2026-12-04）
 
-**效力与冻结输入。** 来源RFC V1.37 R25.3b；只为active未commit冷核验增加标准direct，不改R25.2b/2c helper语义及普通runtime/R16/R22。当前ROOT/BOT见R25.1。父run4405全13 locator齐，新6完整receipt来源/pointer/目标/日志数/SHA见[本卡输入审计](../../../data/reports/2026-12-04-btc5m-direct-ctf/evidence/design-4406/input-audit.json)；其中4694431原函数级native RED=`Ok(None)`（0passed/1failed、exit101），不是旧7的REDEMPTION_LEGS。其余新5 helper未作native结论，D2/D3必须全13逐笔列示，不把定位成功或Python ABI复核当Rust GREEN。
+**保留功能与历史输入。** 来源历史RFC V1.37 R25.3b；标准direct/helper已独立落地见R25.1，不再列实现待办。本节严格证明标准不改普通runtime/R16/R22；第6项及DCT25三读旧付款启动义务已由R25.2e取代。父run4405全13 locator、新6完整receipt来源/pointer/SHA见[历史输入审计](../../../data/reports/2026-12-04-btc5m-direct-ctf/evidence/design-4406/input-audit.json)；4694431旧RED=`Ok(None)`/exit101、0passed/1failed原样保留，不以本地PASS覆盖历史，也不把receipt归属当完整真实cash proof。
 
 1. **独立绑定不变。** 官方Confirmed及Final历史净量先确定`(market,condition,ordered YES/NO,token,Q,P)`，Q/P>0，原direct部署USDT/CTF且非neg/yield/wrapped。单indexSet∈{1,2}，parent=0；原getCollectionId/getPositionId必须得到同token，错有序对/indexSet不能由目标自报修正。正兑付零库存、单付款块真实余额和allSome/locator核对不省。
 2. **标准direct恰三项独立资源。** B为CTF `TransferSingle(operator=owner,from=owner,to=ZERO,id=token,value=Q)`；C/F为USDT `Transfer(from=CTF,to=owner,value=P)`；R为CTF `PayoutRedemption(redeemer=owner,collateralToken=USDT,parentCollectionId=0,conditionId=condition,indexSets=[indexSet],payout=P)`。规范身份分别唯一，`B.index<C/F.index<R.index`；C/F只占用一项资源、cashIndex就是它的index。不存在owner→owner转入S、helper H或第二笔中转付款，不得伪造。全部ABI严格decode/re-encode及全receipt身份检查沿既有严格规则；目标拆分/多indexSet/Batch/多条候选/重复R或缺腿不可拼凑成功。
@@ -191,7 +193,7 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 5. **标准语义必须绑定历史code。** `CTF=0x22da1810b194ca018378464a58f6ac2b10c9d244`，付款块b取现有已核定位，仅`eth_getCode(CTF,b)`一次且原bytes SHA=`2616346bc0ddba69ac455ba7b2e404b659e1022b3309ea471bcf777efea09ba1`；与本地Sourcify原件/历史code绑定，空/坏/漂移/不可读拒绝。direct不读helper或EntryPoint/owner code，外层tx.to不参与资金归属。原固定地址/已登记付款块前门、每tx≤2、所有helper+direct code_txs≤16、每cold code≤32及2400请求/1MiB单响应/32MiB累计/60s全scope、20s单组都不变；1次direct code含在原额度内，不能给直连另开预算池或跳过失败计数。
 6. **cold隔离及三消费者。** 只在原verify_startup_settlements scope内调用；helper路径不变、旧singleton仍走原算法。新direct一旦选中后任何解析/code失败不得catch后回退旧函数；无适用target可返回None，由原全集合allSome拒绝缺款。unknown代理不能冒充owner，inactive仍原函数并且0 code读取。两独立冷槽和原seed各自重验同集合/facts SHA；旧款仅留K0、opening_claim_cash=0、P初值0，commit后历史读取0；read2失败0activation/CAS/controller，seed失败不声称0controller但必须0新交易/补发。原latch/2000bps/B/预算/策略/期限及历史裁定不改。
 
-**DCT25最小验收矩阵（planned；本卡只有上述原函数级RED）。** 源码与测试落点由Design R25.D精确冻结，不能削减成“所有反例都拒绝就算修好”。
+**历史DCT25验收矩阵（run4406时planned，后续本地成果见R25.1）。** 保留原证明器验收强度；本轮不重跑整表，三冷旧付款资格由R25.2e/N25取代，不削减为全拒绝。
 
 | 编号 | 必须输入 | 唯一可接受结果 |
 |---|---|---|
@@ -204,7 +206,52 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 | DCT25-07 | 原launcher两槽+seed的非空direct上下文；read2和seed分别缺B/C/R/code；commit后再观察 | 三读事实/SHA一致且K0/P/旧款不重计；各自拒绝点副作用按第6项；原helper三读/预算不退化 |
 | DCT25-08 | ordinary/runtime/R16/R22、原cold singleton与helper，原census/现金等待/硬停优先级 | direct能力仅active cold；普通原函数不变、0code。按Design定向测试，未变旧矩阵仅绑定身份复用，不重跑全部策略或改pin/guard |
 
-真实6/13完整raw只证明receipt级输入；全块左右余额/其它收据不足时必须用独立标明synthetic的完整上下文，不给真实receipt伪造header/余额求绿。最终候选native及独立Validate尚待后继，真实13完整cash proof、账户准入、生产pin/activation/guard/交易均NOT_RUN/NOT_AUTHORIZED，生产保持HOLD。
+**run4406历史状态及当前边界。** 真实raw只证明receipt级输入，余额/其它收据不足时synthetic上下文须独立标记，不给真实receipt伪造余额求绿。当时最终native/独立Validate尚待后继，当前direct/helper及四pin已独立本地PASS见R25.1；真实13完整cash proof和当次账户准入仍未由此成立，旧完整proof不再是本轮前置。activation/guard/交易无本卡授权，生产HOLD。
+
+<a id="r25-current-terminal-takeover"></a>
+### R25.2e 本轮当次资金终态/有限人工接管合同（2026-12-04，优先）
+
+#### R25.2e.1 取代、信任与严格分流
+
+仅本次固定旧窗到一次另批新窗采用此信任模型，不设全局skip-proof/skip-history开关。取消的是R25.2a及R25.2d第6项、B25-09/DCT25三读相关条款中，已结束旧13笔付款完整区块重放、旧付款集合/facts必填和批准/seed强绑定；不再以缺archive/完整旧cash proof阻断已核清当前事实的合法新例。其它严格证明调用继续按R25.2a–d原算法/schema/硬预算/拒绝执行，不改变receipt归属、普通runtime/R16/R22或legacy判据。旧FAIL/BLOCK、只读调查缺口、既有本地PASS的各自范围保留。
+
+**信任强度明确降低而不伪证。** 当前实际现金可作为K0，不再证明其每一笔已结束历史来源的完整区块现金路径；资金归属、已知写入口不并发及有限接管责任另由操作者当前明确确认。确认不是机器观测、不是付款proof，也不是全链/全局writer完备证明。机器Unknown/冲突、必要终态不明、当前应收/欠付或占用不明、实际latch/其它硬停仍拒绝；不能把未知义务扣掉后藏入K0，不能把claim可领取/claimed标签当现金到账。账户空仓/空挂单/同余额各自也不足以核清。
+
+#### R25.2e.2 输入与输出合同（T2严格版本冻结）
+
+本次T2来源为[Design V1.52 R25.N](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)及Pascal批准comment4662的政策收敛。run4413/B-N25-01是旧“迟到旧款自动唯一归属后继续”契约下的真实来源缺口；该继续运行义务现已撤销，不是producer已补齐。当前机器producer复用，不等于已取得真实账户事实。本轮无X分类器或新增数据能力；严格版本、三槽资格和最小allowlist按下文冻结，仍待主控Design Gate。
+
+复用原安全事实输入、首槽opaque帧、唯一final批准和原准备回执，不新增manifest/启动器/reader/资金服务。新安全事实为`btc5m-restart-safety-facts/3`，新首槽frame kind为`btc5m-startup-observation/2`，新final为`btc5m-manual-restart/3`；旧safety/2、frame/1、final/2只配原严格proof功能，未知/混形/缺键拒绝，无optional proof、伪paid/Verified或legacy降级。首槽INTENT仍沿原5键公配，不新增可交易阶段。
+
+**精确键集（Python/Rust逐字同源，集合并集是闭集合，不允许其它键）：**
+
+- O=`{old_run_id,old_risk_window_id,old_authorization_ref,old_candidate_digest,old_activation_sha256}`；N=`{run_id,risk_window_id,authorization_ref,attempt_id,candidate_identity}`。candidate_identity精确`{binary_sha256}`，attempt_id=run_id，新run/window/auth分别异于旧值；旧run固定原1d6a。身份/asset沿原严格对象，chain56/USDT18、部署及声明有序逐项相同。
+- S3=`O ∪ {schema_version,takeover_ref,account_identity,deployment_id,asset,declared_orders,not_before,expires_at,known_entrances_not_concurrent,old_loss_latched,other_hard_stop,occupancy_known_clear,funds_ownership_confirmed,source_evidence_sha256,operator_confirmation}`。无startup_settlement_evidence。operator_confirmation精确`{subject,confirmed_at,scope}`；subject为原public-ID语法的责任主体，confirmed_at为UTC毫秒Z，`not_before≤confirmed_at≤now<expires_at`；scope固定`CURRENT_FUNDS_KNOWN_ENTRANCES_TERMINAL_OBLIGATIONS`，只覆盖本S3的旧身份/账户/声明及frame N绑定的一次尝试，不是全局无writer/到账proof。known_entrances_not_concurrent、occupancy_known_clear、funds_ownership_confirmed必须显式true，old_loss_latched/other_hard_stop显式false，缺失/Unknown不得补默认；机器反证优先。
+- A3=`O ∪ N ∪ {account_identity,deployment_id,asset,public_config_sha256,declared_orders,not_before,expires_at,known_entrances_not_concurrent,old_loss_latched,other_hard_stop,occupancy_known_clear,verified_evidence_sha256,cash_atoms,remaining_loss_atoms,schema_version,loss_policy,max_loss_bps,budget_atoms,operations_mode,duration_seconds,started_at,deadline_at,current_takeover_evidence,current_takeover_facts_sha256}`。current_takeover_evidence是完整S3，外层重叠字段逐字一致；不接受old_risk_atoms、旧两proof键或X字段。cash_atoms=K0、remaining_loss_atoms=R，risk/参数及所有原绑定不变。
+- F2精确`{kind,intent_sha256,safety_facts_sha256,safety_facts,binding}`；safety_facts=S3、binding=N。首槽原路径/命名、一次限长stdin/canonical+LF/EOF、raw SHA和互斥规则不变，kind=/2与S3同配；观察类型不得转换成批准。
+- 新facts Q1精确`{schema_version,binding,old_target,safety_facts_sha256,account_facts}`，schema_version=`btc5m-current-takeover-facts/1`，binding=N、old_target=O。account_facts精确`{collateral_atoms,gas_atoms,positions,positions_explained,settled_zero,retired_history_claims,open_orders}`；现金/Gas为canonical无前导零十进制atoms串，positions/open_orders必须为空且positions_explained=true。settled_zero每项精确`{token,market_id,condition_id,yes_token,no_token,inventory_atoms,chain_inventory_atoms,oracle_status,trading_status,outcome_status,payout_millionths}`；retired_history_claims每项在同11键上加`{claim_atoms}`，使用原official/净量/当前链份额核验的经济结果，**不是已到账paid，也不加入本轮I**。两数组按token数值排序、无重复/交叠，状态/金额沿原官方严格规则；condition/双token由原market+token_identity核验，inventory_atoms为必要终态净量，chain_inventory_atoms为本槽固定块读。正payout必须链余额0；零payout只许链余额0或该净量且无价值/义务，不能以此保留正应收。当前应收/欠付不明即失败，不因名称叫retired而清除义务。每槽≤32个非零历史token，串行核验、原300秒总超时不增；不查历史付款块。
+- OBSERVATION回执精确`{phase,approval_cash_checked,intent_sha256,context_sha256,safety_facts_sha256,current_takeover_facts,current_takeover_facts_sha256}`；FINAL精确`{phase,approval_cash_checked,verified_evidence_sha256,public_config_sha256,current_takeover_facts,current_takeover_facts_sha256}`；固定phase及false/true。facts为当次native生成Q1，摘要SHA256(canonical(Q1)+LF)；FINAL/seed须与A3摘要exact相同。Q1不放可变时间/块号：每槽原observation/block/read-only/complete及实际分页/终态独立读仍必需，不能用hash代读取。原account投影的claimed_win仅保留兼容经济投影，由新回执明确退休语义，不宣称13paid。
+
+S3≤49152字节、F2≤65536、Q1≤32768、完整final≤131072，均先按原raw字节计限；超限拒绝不截断。source_evidence_sha256非空有序≤16项，项精确`{path,sha256}`，原相对路径≤240字节/无重复/无symlink/owner规则、单文件≤1MiB、合计≤4MiB，逐项读回；SHA为64小写hex，canonical沿原ensure_ascii/sorted/no-space、证据含LF，public_config身份不含LF。新atoms串用`0|[1-9][0-9]*`，整数token/布尔/时间/金额保持原更严校验。S3源码和声明核查只产生有限人工信任，不把任何bool变成机器事实；真实签认/来源仍是未来另批输入。
+
+| 语义输入/产物 | 来源、最少内容与约束 | 输出/拒绝边界 |
+|---|---|---|
+| 固定目标与政策意图 | 原账户/chain56/USDT18位/有效部署，原旧run/window/auth/candidate/activation及声明，新run/window/auth/attempt/candidate；原公配B/bps/mode/duration和有效期 | 同源绑定原guard/锁；首读前无伪K0/R/最终批准。声明/身份/参数漂移、过期/重放拒绝，不降legacy |
+| 当次机器事实 | 原native当前固定读的现金atoms、Gas、账户/route、完整挂单/持仓及必要分页；有序声明与必要有限旧单归属/终态；未决/在途提交、当前可兑付/待结算资产、不明占用检查及原时序/完整性 | 当前无挂单/风险持仓、无未决/在途或未核清应收/欠付/占用，Gas与其它原门满足才可继续。空REST/链上零值/claimed标签不能单项代核清，缺读/分页不完整/矛盾拒绝 |
+| 人工接管确认 | 有明确来源与责任主体、当前确认时间/有效期，绑定同一账户/旧身份/候选/声明/本尝试；确认资金归属、已知入口不并发、已核必要终态及无当前未知义务/硬停 | 与机器事实分开标注来源/覆盖/未证明范围。T1不生成真实签认；缺失/过期/错scope/自填安全值/与机器反证冲突拒绝 |
+| 首槽观测及原准备回执 | 原native真实exit0，实际K0、当前业务事实、必要终态和人工确认绑定/原证据摘要；观测时间/块与来源可读回 | 仅观察资格，尚未核“现金等于已批准K”，不是可交易许可。输出不能谎称13笔paid或旧完整proof成功；失败不物化/不次读 |
+| 唯一final批准及第二槽 | 首读后按原整数规则生成R，冻结K0/B/bps/R/mode/期限/身份/声明、来源与人工确认、首读摘要和必要当前事实 | 第二槽独立新读同K0及同业务内容；块/观察时间可不同。只摘要相等不代独立读取。±1 atom/新风险/任何绑定漂移拒绝；不重读重算K0或第三reconcile |
+| 原seed及有限baseline | 同一final严格批准经RunContext及ControlledLiveOptions送Broker，原启动读复核K0/当前事实/确认有效性 | 成功才stage/commit原有限历史/账户baseline；opening_claim_cash=0，P=0。失败无新交易/补发；不能把旧13 proof缺失映射为成功proof |
+
+**必要历史没有归零。** 保留已知声明覆盖、订单归属与可执行/终态的有限核查，以及区分本窗/旧窗、当前未结算义务和后续去重所需的原记录；原可复用baseline/已提交delta/claim去重及generation fence保持。无需追每笔已结束旧款的完整付款block，也不恢复全历史扫描/P→C检查点/全局writer证明。若发现不能确定归属/关闭状态的订单或当前可兑付风险，暂停核对；不得以“历史免读”跳过，也不得把本次未取得的挂单/持仓/分页写成已观察。
+
+#### R25.2e.3 旧款现金边界、迟到与运行期拒绝
+
+1. **启动前。** 已在首读真实现金的旧款属于K0，不进入本轮I或opening claim credit；三处现金须精确同K0。首读到第二槽或seed才发生的迟到旧款会造成K0差异，即拒绝本尝试，不能热改K0续读。未到现金的已知待领取/待结算/延迟付款若仍是当前风险或资金义务，必须先核清，不得先开窗等待它作收益。
+2. **seed后正常本轮业务。** 原已验证成交进入D/库存，本轮bound owner/官方结果及完整账户等式严格通过的claim进入I，计一次且重复幂等；现金随正常成交或claim变化不停止。旧历史只在启动baseline内，不能伪造本轮owner/attempt来credit。
+3. **原精确核对。** 继续`cash_account=K0−D+I`及原逐token/费用/身份/完整delta规则，不增X来源、分类、核销或账务通道。迟到旧款或其它无法被本轮已验证交易/claim解释的变化即账差；不拿新现金配平或扩大B/R/caps/剩余损失空间。
+4. **先核对，后提交。** check_runtime_account须先经runtime_payouts及check_account_delta_with_claims、原version/closed generation fence成功，才record_account_read及credit_claim/promote_pending_claim。混有正常claim与额外旧款也须整次失败，不能先成功credit再补停；无成功receipt/预算收入提交。P继续由原project_window得I−D+V，失败不以新余额估收益。
+5. **未知即停新增。** 缺关键事实、±1 atom账差、相抵流反证/重复冲突或读取race沿原失败门，作废account_read、关闭新增RESERVE/签名/实际许可首次poll/POST。无法解释现金走原RECONCILIATION_REQUIRED终止，不自动恢复；瞬态READ_UNAVAILABLE的原降级策略不改，不能把账差降为瞬态。保留Unknown/预占/tombstone/晚fill，不撤单/强平/兑付，不热改K0、清真实latch、重授额度、续期/自动重启。不是全局writer/任意不可观测相抵流检测承诺，不新增扫描能力。
 
 ### R25.3 唯一整数公式、账户基准与原净PnL
 
@@ -214,10 +261,10 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 2. `R=q*floor((K0*n)/(10000*q))`。乘法/除法/格式化全部精确且溢出拒绝，不能饱和。要求`R>0、R≤K0、R≤10^27 atoms`，最后一项即原1e9 USDT金额上限；R必须整除q。若低比例/低资金下floor为0即拒绝，不能夹到1微USDT。整数中间溢出拒绝而非浮点/饱和回退。
 3. 不要求R≤B、loss<exposure，不做`min(R,B)`或`min(R,20*S)`。K0剩余非B部分不因作为分母而自动可下单；B/其他cap可先使运行停止，不能为追求触及R而提高cap。
 4. 每个时点t，本轮累计已应用净现金支出为D(t)，精确已核销本轮claim现金收入为I(t)，剩余实际净库存的有效估值/原确认官方claim价值为V(t)。定义`P(t)=I(t)−D(t)+V(t)`（有符号atoms）。费用沿D及净库存中的原模型计入一次；预占限制available，不额外算亏损；pending claim价值不是可用现金。
-5. 原`project_window`的预算账 `cash_B(t)=B−D(t)+I(t)`，`nav_B=cash_B+V`，`net_pnl=nav_B−B=P`；原真实账户baseline设K0，核对现金`cash_account=K0−D+I`及逐token库存/claim等式，权益`E=K0−D+I+V`，故`E−K0=P`。上述等价仅在原完整账务/归属成立时使用；不是准许外部流、忽略账差或从账户余额净差猜I/D。保持原account delta/claim核对，不另开账本。
-6. `project_window`的 `cash/nav/budget`对外仍是预算账，不把它伪称87.64全账户现金。K0在最终批准和原STARTUP reconcile/账户baseline证据中读回；`net_pnl`直接审计为本轮P，**不可再加K0−B或减B一次**。零本轮交易时D=I=V=0、P=0，即使K0≠B也不能有期初盈利/亏损。旧claim全在K0，`opening_claim_cash=0`，不加到I或新期初收益。
+5. 原project_window预算账仍`cash_B=B−D+I`、`nav_B=cash_B+V`、`net_pnl=nav_B−B=P`。账户baseline固定K0；完整有效账户`cash_account=K0−D+I`、`E−K0=P`。没有X通道；无法解释现金变化则该账户读失败、停止新增，不能从裸余额差猜I/D或先记收益再作报告扣除。原逐token/现金/去重不变。
+6. project_window的cash/nav/budget仍预算账，不伪称全账户现金；K0在最终批准和原STARTUP/baseline证据中读回。net_pnl直接为本轮P，不加K0−B/重复减B。零本轮交易时D=I=V=0、P=0，即使K0≠B也无本轮收益。启动前旧款在K0，opening_claim_cash=0；启动后不能解释的旧款在成功credit之前失败，不加I/预算可用额。
 7. 完整账务且`P<0 && abs(P)≥R`即LOSS_LATCH；等价`P≤−R`。R的floor使阈值不高于名义K0*n/10000，不四舍五入。原refresh_live_risk将latch保留到原check_locked/with_send_permit，禁止后续新增RESERVE/签名/POST；已发生的真实成交/事实仍入账，不能为了限制损失丢弃晚到fill或把Unknown变未发。触线后反弹不恢复；旧actual latch不自动清。
-8. 缺fresh mark/UnknownMark不把V当0或上次值来判断通过，沿原Valuation降级/预算停新增；事实未知/账差/冲突按原硬保护。首槽不是一次新风险许可，未知旧单/结算/到账/占用/资金归属及其他硬停始终拒绝。未建模Gas不折USDT、未入模型外部成本不虚构；BNB Gas独立原minimum/maximum与余额保护保持。无法解释的USDT差额不能按“外部成本不计”吞掉。
+8. 缺fresh mark/UnknownMark不以0或旧值判通过，沿原Valuation降级/预算停新增；当前事实未知/账差/冲突按原硬保护。必要订单终态/当前可兑付/未结算/占用/资金归属不明均拒绝，不能重施已被R25.2e取代的旧13完整proof前置。Gas仍独立BNB保护，不虚构USDT估值，不以“外部成本不计”吞掉未知USDT差额。
 
 **独立静态算例及反例（后续native还须执行）：**
 
@@ -225,6 +272,7 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 |---|---|
 | K0=87644512986227323800，n=2000 | 精确K0*n/10000=17528902597245464760 atoms；R=17528902000000000000 atoms=17.528902 USDT；物化数值17.528902 |
 | 同K0、B=66872000000000000002，无本轮交易 | P=0；B不变，不产生K0−B的收益，也不要求预算等于K0 |
+| seed后收到本轮已验证交易/claim不能解释的旧款，本轮D/I/V未变 | 原账户等式失败，在成功account_read/credit之前停止新增并人工核对；P、B、K0、R及剩余损失空间不提高，不自动恢复 |
 | P=−17528901999999999999 / −17528902000000000000 / −17528902000000000001 | 前者此损失门未触发；后二者latch；前者仍可能因其他门拒绝 |
 | 买入D=1*S、持仓V=1*S、I=0，费用已纳入 | P=0，不因现金少1 USDT误止损；若净库存费使V较低则按实际差额计损 |
 | 先实现+5*S、再净损−6*S，相对K0累计 | P=−1*S，不是损失6*S、也不是从高水位回撤6*S；若此前曾触线，仍不解锁 |
@@ -237,16 +285,28 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 仅未来获得真实动作授权后，沿原 `scripts/start-btc5m-live.sh → btc5m_launch.py --auto-prepare → prepare_account → local_signer.reconcile_account → btc5m_reconcile`。本阶段不执行。整个准备/交接仍沿原账户锁/受控目录，一次尝试无自动重试。
 
 1. **纯输入早校验。** 核新意图5键、无绝对loss及无批准、B及原cap、mode/duration/显式argv、候选/受控目录及原旧guard·activation/有序声明/新ID。人类批准的是该次固定目标、算法比例/B/期限及有限动作，不是在未知K0时填一个“实测K”。原当前入口不并发/硬停/归属核对仍是必需事实，不自动复制旧false/true。无合规意图即拒绝，0认证读取/activation/CAS/交易。
-2. **第一原native槽：只读采集。** 使用同一意图与有序声明，原账户/历史/分页/官方结算/到账/Gas/身份/路由核清；返回真实native exit0及原完整事实证据、空positions/open_orders和实测collateral K0。未构造最终批准，不运行旧`risk_allowance(U)`，不以假K/R、旧snapshot或exit4解堵。首槽特定只读现金解释以本次已核资金归属和实测值为观察基准，不再用不适用的`B+旧claim=K0`；仍需逐单/逐token核验，不能凭余额等式置positions_explained=true。它只证明观测事实完整，**不声称已核“批准K相等”或交易准入完整**；原回执的完整性字段不得被下游当最终批准，后者必须另验v2及该回执摘要。只有原reconcile首槽允许此typed观测态，main/seed不得构造或消费为已批准。
-3. **一次物化/冻结。** 首槽成功后，以它的精确K0派生R并检查R/B关系。冻结started_at、deadline（R25.2），将R无损格式化为原max_loss_usd、形成唯一v2批准及final公配。旧guard/activation、候选/声明和安全核对证据与首槽原回执共同绑定在verified_evidence_sha256所指原证据中；复用原受控目录/证据文件，不另造证据平台。原canonical摘要排除批准对象后计算public_config_sha256，再构造批准，最终完整公配SHA绑定原candidate_digest；读回必须逐字相同。不得先加self-hash、不以重新序列化浮点近似R；完整原JSON numeric token/整数R决定atoms。物化失败即STOP，未形成可交易授权。
-4. **第二原native槽：严格核冻结值。** 只用最终同一公配和v2批准，原native校验版本/身份/声明/B/n/派生R/时间与摘要；同账户独立新读取精确`collateral==K0`，业务事实与首槽exact一致，含逐项终态/结算/到账/库存/占用，不仅比较余额。观察时间/块各自合法，不要求块hash相同，不能复制首槽；原300秒单读上限、900秒preflight年龄及原已有更严时序不放宽，首槽失败不做第二槽。不加第三reconcile，不重读刷新K0或续期；±1 atom、未知/矛盾即拒绝。
-5. **原发布/交接/seed。** 两槽通过后，原preflight再核v2与最终配置、旧guard/activation/candidate及固定started/deadline，才沿原一次activation原子发布读回、原精确guard CAS及至多一次controller派发。main同源raw解析后向`RunContext.restart_approval`和`ControlledLiveOptions.restart_approval`传递同一opaque批准；seed在原既有启动读中再精确核K0，提交历史、实际baseline=K0、旧opening_claim_cash=0，params.budget=B、params.loss=R。不能仅把批准放trader context却断开Broker。seed失败沿原停止，不补发controller；实际发送仍须原同期receipt/generation/mark/risk检查。
+2. **第一原native槽：只读采集。** 按R25.2e使用同意图/有序声明，核当前现金/Gas/身份/路由、完整当前挂单/持仓/必要分页、必要有限终态与当前可兑付/未结算/占用，分别绑定人工确认；真实native exit0后返回K0及可核事实。无旧13完整proof可合法通过，但不可只凭余额或强设positions_explained。未构造最终批准，不运行旧risk_allowance(U)、不伪K/R/旧快照/exit4解堵、不用B+旧claim=K0。首槽只证明本信任边界的观察资格，不声称已核批准K相等或可交易；main/seed不得将此观察态当批准。
+3. **一次物化/冻结。** 首槽成功后按精确K0派生R、核B关系，冻结started_at/deadline，将R无损生成原max_loss_usd及本轮唯一严格final批准。旧guard/activation、候选/声明/当前机器事实与人工确认及首槽回执绑定verified_evidence_sha256；仍用原目录/证据，不造平台。public_config_sha256按原canonical排除此批准对象，完整公配SHA绑定candidate_digest，读回逐字同值；不加self-hash/浮点近似。T2同步新接管版本，不能偷用旧v2付款facts来物化；失败STOP，不形成交易授权。
+4. **第二原native槽：严格核冻结值。** 同一final公配及本轮严格批准，核版本/身份/声明/B/n/R/时间/摘要；独立新读collateral==K0及R25.2e同业务内容/人工确认有效性，不仅比较余额，也不强制重验旧13付款facts。块/观察时间可不同，不复制首槽；原300秒单读/900秒preflight年龄及更严时序保持。首槽失败无次槽，不加第三reconcile，不重取K0/续期；±1 atom/未知/矛盾拒绝。
+5. **原发布/交接/seed。** 两槽通过后，原preflight核final严格批准/配置/旧guard/activation/candidate及固定deadline，再一次activation发布读回、原CAS及至多一次controller。main同raw向RunContext.restart_approval和ControlledLiveOptions.restart_approval传同一opaque批准；原seed再精确核K0及R25.2e当前资格，合法stage/commit有限baseline，opening_claim_cash=0、params.budget=B、params.loss=R。不能只传trader context而断Broker；不以旧13proof缺失拒合法新例或伪装proof成功。seed失败原停止/不补发，实际发送仍核同期receipt/generation/mark/risk；无法解释现金走原账户失败停新增，不进行旧流分类。
 
 从物化至第二槽至seed的最终配置、候选、K0、B、rate、R、模式和截止不可漂移；首槽意图与final配置的允许差异仅是派生loss与新增完整批准，其他输入不变，不能利用两次config摘要本就不同掩盖参数变化。任何准备/发布/CAS/发送结果未知即STOP；单次尝试耗尽后不得换ID自动补发。实际latch或其他硬停不因物化新批准消失。旧不完整账、旧声明和真实失败保存；不要求重新证明旧U上界，不减去旧U，不宣称原旧20政策仍同时生效。
 
 ### R25.5 实际消费者与不变量（源码依据，非已实现声明）
 
-当前ROOT/BOT HEAD见R25.1。下表为原T1时点接缝/义务的历史记录，按run4393已验基线复用，不代表全部待重做；本次唯一新差量以R25.2b为准。Design仅沿现有冷付款/原现金核对链落实该差量，不得只写adapter context或扩为重建启动链。
+当前ROOT/BOT见R25.1；先列本次定向核查的有限消费链，T2须核实最小精确allowlist/schema/受影响测试。其后“原生接缝”旧表仅为原T1时点记录，不代表当前待实现清单；已完成成果按run4410复用，不重建启动框架。
+
+| 当前定向核查的原消费者（BOT相对，行号为本次基线辅助） | 当前耦合/真实缺口 | 本轮必须到达的行为 |
+|---|---|---|
+| account/startup_history.rs:495–520 | explained仍受cold_proof_required及旧claim现金判定影响 | 区分有限当前资格与严格付款proof，保留必要归属/终态/未知拒绝，不凭空仓置true |
+| account/runtime_claims.rs:932–964；runtime_claims/startup_settlement.rs:543–585 | cold请求从批准/观察提取、qualify_cold_read验证后才能stage历史 | 本轮按新信任资格闭环，不能只禁cold_proof_required后漏回执/开账；旧证明函数不放宽、无假Verified |
+| account/manual_restart_1d6a/percent.rs:10–17,48–72 | RiskBasis强持ValidatedStartupSettlements、exact risk keys强绑两proof键 | 原批准内严格分流且同源，旧v2不optional化，不使其他路径获得接管豁免 |
+| account/manual_restart_1d6a/observation.rs:20–25,41–79,140–161 | 首槽opaque/frame/safety绑定旧请求，两个回执强要settlement事实 | 首槽/第二槽分别产本轮可核观测/批准事实；T2同步严格shape与摘要，观察态不能升交易许可 |
+| tools/predictfun/btc5m_startup_equity.py::validate_safety/validate_final/bind_observation/verify_preparation/materialize_final；btc5m_launch.py::_read_startup_safety/_prepare_startup_equity/preflight | Python精确键、source清单、两槽facts比较与final物化仍绑旧付款集合 | 安全输入/帧/回执/final同源同步为本轮资格；保留来源/受控目录/严格限长/原时限，不造第三读 |
+| tools/predictfun/local_signer.py::reconcile_account；btc5m_reconcile.rs；main.rs | 原只读二进制pin/固定路径、首槽stdin与final入口，RunContext/options传递 | 复用原dispatch，不加launcher/reader/CLI绕行；本轮严格schema贯通最终两端、非法不可吞掉fallback |
+| src/bot/runtime/live.rs::seed_predict/check_runtime_account；live/claims.rs::applied_deltas/runtime_payouts；live_accounting.rs::project_window；live_control.rs::credit_claim/promote_pending_claim/refresh_live_risk/check_locked/with_send_permit | 原baseline/已提交delta/claim去重与实际收入提交、风险投影/原发送门 | K0 seed一致，旧现金不重计；本轮正常成交/claim继续；无法解释现金在成功credit前沿原失败门停新增，不进income/预算，不漏generation竞态 |
+
+以上account/路径及其紧随的runtime_claims/路径相对BOT/src/service/predict_fun，live/claims.rs、live_accounting.rs和live_control.rs相对BOT/src/bot/runtime；其余带src/或tools/路径相对BOT，btc5m_reconcile.rs为src/bin/btc5m_reconcile.rs、main.rs为src/main.rs。符号定位是Design输入非源码修改许可；T2只选必要文件，不向大文件堆功能或造schema/checkpoint/风险套件。
 
 | 原生接缝（BOT相对） | 实读事实 | R25必须保持/补齐 |
 |---|---|---|
@@ -259,43 +319,55 @@ T1交付为本合同及原函数级RED；未来GREEN必须由developer和独立V
 | `live_control.rs:621–643 check_locked,1070–1140 with_send_permit,1611–1651 refresh_live_risk` | State锁内refresh/stop/latch检查后唯一许可及首次poll，fresh mark/原receipt/generation/deadline | 等号/硬停/损失不可恢复及发送前竞态仍拒绝，不能以配置已验代原同期发送门 |
 | `btc5m_launch.py::public_config_identity/identity_windows`、原producer→supervisor首次write→strict reader | 公开配置SHA/金额、started/deadline及实际PnL已有审计链 | 读取最终config中的policy/n/K0/B/R与两个原回执摘要，复核effective max_loss_usd及原net_pnl；不借新增独立审计服务或伪写历史事件 |
 
-审计最小闭环：同一run证据可读回最终完整配置及SHA、v2批准（含K0/n/R/B/模式/期限/版本）、两次原native回执及其配置/时序绑定、原STARTUP baseline、原public_config_identity/candidate_digest与PnL/latch事件。原live事件的budget/cash/nav语义不改，不要求新增顶层wire键来承载所有配置；严格reader/生产者不能忽略未知schema，最终loss读回仍精确。配置证据缺失不能从17.528902或旧started反推K0/rate来签收。
+审计最小闭环：同run可读回最终完整配置/SHA、本轮严格批准及K0/n/R/B/模式/期限/版本、两原native回执/时序、分别标源的机器事实/人工确认、原STARTUP baseline、公配/candidate身份与PnL/latch。本轮claim去重及未知现金原失败停新增结果须在原消费链可核，不能只报告备注或事后扣收益。原live budget/cash/nav仍预算账，不要求新增顶层wire；未知schema不可忽略，loss仍精确。缺证不从17.528902或旧started反推签收。
 
 **拒绝输出与副作用：** 解析/形状/类型/模式时长错误沿原`PUBLIC_CONFIG`或`BAD_ARGUMENTS`（封闭detail为CONTROLLED_RUN/DURATION/MONEY_PRECISION/MONEY_RELATION等）；需要最终批准而缺失沿`RESTART_APPROVAL_REQUIRED`，错版本/身份/摘要/声明/参数绑定沿`RESTART_APPROVAL_DRIFT`（原声明专用出口仍可用`DECLARED_ORDERS_MISMATCH`），过期/重放分别`RESTART_APPROVAL_EXPIRED/RESTART_APPROVAL_REPLAYED`；旧占用/当前硬停未知沿`RESTART_OCCUPANCY_UNKNOWN`，K0不等或不足沿`CASH_BUDGET_MISMATCH`，比例派生/算术/表达性错误沿`RESTART_RISK_NOT_EXPRESSIBLE`。账户不完整/读失败/账差/真实latch仍走原typed安全出口与既有优先级，不用自由异常文本选较宽松结果，不新增stop reason。前置拒绝0activation/CAS/controller/交易；只有已获授权的只读准备可产生原受控证据，拒绝后不得继续发布。已可能发布/CAS/发送未知时保留真实阶段及风险，不声称未发或自动重试。
 
 ### R25.6 最小正负例验收（Design细化，后续Implement/独立Validate执行）
 
-下表为原R25验收义务，历史已运行结果按run4393及其精确前置证据保留，不因此自动重跑或宣称本次新批量路径PASS。本轮新增/受影响范围为R25.2b B25-01–10；只离线fake transport/clock及原签名替身，不用真实凭据/账户/网络/DB/交易，不以纯helper/算例代原入口。测试落点留后继Design。
+**本轮最小N25矩阵（planned，T1只静态检查，不是候选GREEN）。** 复用未变receipt/direct、整数/风险/时钟与原保护证据；只补受影响原生/Python联通及反例。后续以离线raw transport/clock/签名替身执行原消费者，不用whole-native成功mock、纯helper/算例或全拒绝替代正例；fixture不证明真实账户核清。T2冻结精确落点，不新增无依据宽矩阵。
+
+| 编号 | 必需输入/原消费者 | 通过或拒绝的最小可证伪结果 |
+|---|---|---|
+| N25-01 | 无旧13完整付款proof/不可读旧archive，但R25.2e机器当前事实、必要归属/终态及明确人工确认全合法；原Python首槽→native→final→独立次槽→seed→原发送门 | 原入口合法正例贯通，首读前无伪K/R/批准、无第三reconcile；实测K0/2000bps派生R进入实际params.loss，B独立默认66.872000000000000002 USDT、opening_claim_cash/P初值0；恰一次fake POST。新路径不请求旧13完整proof，不能用空entries/强explained=true过旧门 |
+| N25-02 | 当前open order/持仓/未决或在途/可兑付未结算风险/不明占用/必要终态未知/缺分页/读冲突；人工确认缺失或反证；真实latch/其他硬停 | 各类拒绝，人工不覆盖机器Unknown；首槽失败不物化/不次读，次槽失败0activation/CAS/controller，seed失败0新交易/补发（不假称0controller） |
+| N25-03 | 第二槽/seed K0±1 atom（包括首读后、seed前迟到旧款）；schema混形/未知、身份/声明/来源摘要漂移、批准过期/重放 | 原typed拒绝，无重采K0/R/换ID/降legacy/自动授额。确认有效性及身份绑定贯穿三处，不因旧proof不必需而放宽其它键 |
+| N25-04 | seed前已在现金的旧款；seed后正常本轮成交/严格claim及重复观察；额外迟到旧款或未知入/出款，可与正常claim同时出现 | 启动旧款仅留K0、P0；正常本轮成交/claim精确等式通过并继续，I只计一次/重复幂等。额外现金不能解释则整次在成功account_read/credit前失败，0新POST；P/B/R/K0/额度不因该款增加，不自动恢复，无旧流继续运行要求 |
+| N25-05 | ±1 atom账差、原claim重复资源/归属冲突/相抵流反证、读取失败；成功读后generation race再进原门 | 不部分提交/猜收益/重采baseline；作废account_read并在RESERVE/签名/首次poll前实际阻新增，0新POST。混合claim+旧款时fresh claim/成功receipt均不得提交；保留Unknown/预占/tombstone及晚fill，不清latch/撤单/回收 |
+| N25-06 | 原P触线前1 atom/等号/越线及收益反弹；mode/期限及原身份/CAS/单次派发保护 | 等号LOSS黏性；无法解释现金不能抵新亏损/扩阈值或解latch；复用未变风险证据，仅补新分流和N25-04/05到原发送门的联通 |
+| N25-07 | legacy/普通runtime/helper/direct严格证明消费者及原claim去重 | 未变算法/schema/付款完整性/预算/优先级保持；旧非法proof仍拒绝，原本地receipt/direct成果复用。不把本轮信任分支泛化，不重跑13完整proof调查/全历史或宽组合矩阵 |
+
+**原D25矩阵的保留/替代关系。** 以下是原合同及复用索引，不是十套重跑清单。D25-03/04/05/09/10中旧v2proof强绑定、三冷完整旧付款要求由R25.2e/N25替代；公式/模式/身份/来源/发送及去重中仍适用项继续有效，不以修订改写旧FAIL/PASS。原B25/DCT25严格证明器测试按受影响面复用，不再当本轮启动付款前置。
 
 | 编号 | 必需真实消费者/输入 | 必须结果与反例 |
 |---|---|---|
 | D25-01 | Python strict parser→Rust raw parser；合法2000及1/10000，非法0/10001/负数/bool/2000.0/指数/字符串/缺键/重复/未知；B和cap原边界 | 两端同值同拒绝；新意图/最终/legacy唯一分流，预算18位精度不丢。缺mode/duration/冲突在账户认证/activation/CAS前拒绝；不能依赖float token正好round-trip |
 | D25-02 | 原整数派生/最终参数消费者，用R25.3全算例及floor=0/算术溢出/金额上限/非微精度/±1atom镜像 | 示例R精确17.528902，向下非四舍五入；非法不夹值、不取20或B；R>B正例可配置但不加预算，最终params.loss逐atom相等 |
 | D25-03 | 原Python launcher→真实native第一槽→一次物化→真实native第二槽，延迟/分页/账户替身 | 首槽前无K0/R/max_loss占位/最终批准；原事实完整并exit0后才物化，首槽失败不做次槽；第二槽确为独立读取，不把whole native mock为成功。保持单读/新鲜度上限，不加第三reconcile |
-| D25-04 | 两槽及原controller seed；K0与默认B不等、旧claim已到账；原startup_history/实际账务 | baseline精确K0、预算仍B、opening_claim_cash=0、P初值0；旧claim/重复观察不重计。第二槽或seed现金±1atom/资金归属歧义/未知旧hash/非Final/未结算/未到账/open pos/order/inflight/硬停均拒绝 |
-| D25-05 | 原配置/v2批准→RunContext及ControlledLiveOptions→Broker seed→project_window | 同raw同typed批准及实际B/R消费，不以adapter context代Broker；v2缺失/旧批准/错版本/身份/声明/hash/摘要/新ID等旧ID/过期/重放/读后输入改动均拒绝；无自动U=0或旧U减法 |
+| D25-04 | 两槽及原seed；K0≠B、启动前旧款在现金；原startup_history/实际账务 | baseline=K0、B不变、opening_claim_cash/P初值0；旧款不重计。现金±1atom、归属/必要终态/当前待结算或占用风险未知、pos/order/inflight/硬停仍拒绝；已结束旧付款缺完整proof不再单独拒绝（N25） |
+| D25-05 | 原final严格批准→RunContext及ControlledLiveOptions→Broker seed→project_window | 同raw同typed批准及实际B/R，不能止于adapter；缺批准/错schema/身份/声明/hash/来源/过期/重放/读后变化拒绝。旧v2proof绑定由本轮严格形状取代，不自动U=0/减旧U |
 | D25-06 | 原Broker实际net_cash/net_inventory/claims/fresh mark→project_window→refresh_live_risk | 触线下1atom/等号/上1atom、净盈利抵后损、买入现金减少但库存等值、费用、claim前后完整性均按P判定；mark缺/陈旧不当0或沿旧值放行；旧claim不进I，不加K0−B |
 | D25-07 | 原check_locked/with_send_permit及实际首次fake transport poll | loss等号即0新POST，先合法候选后触线/硬stop/mark失效仍拒绝；损失反弹、配置重载、cash回收不能清latch；健康正例经原门恰一次fake POST。已可能发送的未知/timeout等保持预占/tombstone不重发，晚fill仍入账 |
 | D25-08 | 公配mode/duration→原argv→activation/context→native options→原drive双时钟 | supervised 21600 / unattended 86400端点，超1秒/0/错误类型及公配argv冲突拒绝；默认unattended不能覆盖supervised；固定deadline等号/准备耗时/暂停/回拨及更早stop不续期，不自动重启 |
 | D25-09 | 最终公配/原public_config_identity→producer→supervisor首次write→strict reader、ended | policy/n/K0/B/R/版本/两回执/期限可追溯，max_loss读回等R，net_pnl仍预算账同一P；旧合法流兼容/不回写，混合schema/错loss/审计缺口拒绝，不新增假nav账户语义；代码改后两普通binary新构建身份，旧ELF不冒充 |
 | D25-10 | 原入口一条隔离联通并组合既有锁/guard/activation读回/CAS/单次派发/非目标回归 | 只补受影响消费者，复用仍适用旧证据，不重开旧全链/检查点/双ELF组合矩阵。首读或物化/次读拒绝时0activation/CAS/controller；发布/CAS/发送未知时0自动重试/回滚/换ID补发，真实旧latch不被v2断言覆盖 |
 
-**历史run4379冷证据验收补充（义务保留，非本次重新实现清单）：** 本次仅为D25-03/04/05/09/10补R25.2a证据闭包：三个独立冷context的非空实际付款腿native正控（离线raw transport替身，非真实账户联网）；缺/错token、数量/金额、账户/chain/route、tx/block/log、来源/摘要/范围/重放、Unknown/未到账、累计预算+1以及seed独立拒绝负控。测试接缝及精确函数见Design R25.8，不修改D25-01/02/06/07/08已签行为，不以纯helper/零claim或whole-native成功mock代替。
+**历史run4379冷证明验收补充（本轮启动义务已取代）：** 三个冷context非空付款腿/原cash proof及其负控，只保留严格证明功能的原验证含义，不能重新加作本轮启动前置；当前资格按N25。未改的公式/风险等证据复用，原历史native RED/FAIL不抹除，不以helper/空claim/whole-native成功mock伪造新例通过。
 
 上述为必要覆盖而非新增十套平台：同一原消费者fixture可覆盖多行；独立reviewer在最终候选运行受影响native测试及原入口隔离联通，记录source/ELF/配置身份、真实命令/native exit和0 open findings。run4366/4368/4370的未变条件可以复用，不能当R25新路径PASS，也不再为报告重跑不受影响全集。
 
 ### R25.7 阶段边界、生产另批及最小Design输入
 
-本次`t_72c25545/run4406`修订RFC V1.37 / SPEC V1.38 / Design V1.50；direct原函数级native RED已得，设计open=0。原7 helper修复/独立落地及四pin是已完成基线，不重列为待实现；13定位齐不等于13真实完整cash proof。当前差量仅R25.2d/Design R25.D，既有helper矩阵按受影响面复用。主控亲核三文档版本/SHA/RED/范围后才可解除D2行政HOLD，独立Validate保持；本卡不解锁/建卡/改源码或生产。精确K0、安全事实、最终候选、当次账户资格和值守/期限仍是未来另批输入，缺失拒绝；历史FAIL/BLOCK/混合来源原样保留。
+历史T1 `t_dbf0157b/run4412`及run4413阻塞版本V1.39/V1.40/V1.51保留；本次`t_0661b7ef`续接按批准收敛同步RFC V1.40 / SPEC V1.41 / Design V1.52。B-N25-01仅因旧继续运行义务撤销而不再必需，不是补齐producer；严格schema/最小allowlist/G3/N25闭合待主控Gate，非业务GREEN/账户或实盘通过。本卡不建下游/解锁/重派旧卡，不改源码/四pin/配置/guard/activation，不联网或做业务测试。direct/helper及四pin/离线receipt独立本地PASS复用，run4411调查done不是账户GO。原durability表格5列/表头4列缺陷保持披露未修；历史FAIL/BLOCK/混合来源保留。
 
-本轮Design最小输入已经冻结于R25.D：现树active cold直接三腿/资源互斥与原现金证明合取；新6完整raw及原7回归；exact allowlist/G3/code预算/三冷消费者和inactive边界。既有R25.2–4参数/物化/schema/预算/时钟/PnL只作不变量，不重做原D25全集，不复活R25.C旧宽实施清单。
+**T2冻结及后续最小实现清单（不是新平台）：** ①R25.2e.2严格S3/F2/A3/Q1及原两回执，Python/Rust同源，旧v2不optional化；②Design R25.N当前资格私有叶接原history/qualify/stage/commit，必要有限终态/当前义务与人工来源分开；③原双读/main→RunContext/options→seed保持同K0/B/R/期限；④运行期原严格等式/claim去重及失败停新增路径保留，用N25-04/05真实消费者证伪，不加X或旧款producer；⑤仅Design R25.N精确allowlist/G3/cfg(test)适配及定向联通，复用未变证据。不得恢复旧13archive、全历史扫描、第二reader/启动器/代理/checkpoint/全局writer证明。
 
-未来必须另有明确授权并在执行前核对象/范围：①发布最终候选源码/原入口和身份pin，源码变后重建并验证新普通release；②指定受控路径、公配B/bps/mode/duration及本次算法式实例化批准范围（不是在K0未知时预签虚假金额），值守/接管人和准入有效期/固定期限；③当次原完整账户双读和seed，未知旧单/结算/到账/占用/资金归属/实际latch等不得豁免；④原activation原子发布读回及原guard精确CAS；⑤至多一次controller及限定真实交易范围；⑥期限内停止、未决风险和人工接管/退出核对。撤单、SELL/redeem/提款/approve、外部消息及长期调度不随止损自动授权，仍分别批准。未知结果STOP，禁止手清guard/latch或换包装绕行；不新增Activation/token服务。
+未来真实动作仍须另有明确授权及对象/范围：最终候选/原入口及身份pin（源码变后新普通release验证），受控路径、公配B/bps/mode/期限与算法式实例化授权，值守/接管人与准入有效期，当次原双读/seed按R25.2e核清，原activation发布读回/guard精确CAS，至多一次controller和限定交易及期限结束接管。不能重施已取消的旧13完整proof，但未知当前风险/资金义务/归属/实际latch不豁免。撤单/SELL/redeem/提款/approve、外部消息/长期调度不随止损授权。未知STOP，不手清guard/latch、不绕行、不增Activation/token服务。
 
 <a id="restart-only-1d6a"></a>
 ## R24：人工核对接管的最小行为合同（2026-12-03）
 
-本节唯一来源为RFC V1.32 R24；本窗旧R23的检查点/全链/权限全集及独立U状态要求被取代，历史失败不改判。
+本节来源历史RFC V1.32 R24；本次显式R25按R25.1/2e取代旧U/完整已结束付款准入。下文仅保留原继承政策和非目标语义，不把旧U或旧13三读再施于新窗。旧R23全链/检查点/权限全集不恢复，历史失败不改判。
 
 1. **一次性目标。** 仅允许固定旧窗、原账户/chain/资产/部署、完整既有声明，以及一个新run/window/authorization。复用原可信部署目录的一份有限人工接管批准，绑定身份、候选/公配、旧guard/activation、有效期、已核证据、操作者已知入口不并发确认、现金K、旧风险U及本轮R。缺失/漂移/过期/重复或结果未知拒绝；标记出现不得降级正常路径。无新公共CLI模式/任意路径。
 2. **当次事实。** 沿原两次新鲜独立native读取及原controller启动读，身份/有序声明、分页/解释、Gas、旧单终态/结算/到账和空仓空挂单必须完整；不得有未知提交或占用。两读业务事实一致，原时间/原读取上限保留；不增加C<60s/<20s及扫块/根预算。首读失败不做次读，不增加第三个native reconcile。
@@ -610,6 +682,8 @@ Canonical `tools/predictfun/btc5m_launch.py` 仅机械归位获准旧 wrapper �
 
 显式 07-007 候选使 signed live 与 unsigned paper 共用既有 phase1_net_shares DecisionCore，原 Broker/venue 负责真实执行，不给 live 创建 PaperCash。输出新分版、严格白名单的 live 决策/订单/实际净额/风险/结束证据；旧 signed-null 输出不能证明本轮能力。有人策略 pilot 和无人单次运行共享经济/执行不变量，无人额外覆盖单实例、异常停手和拒绝冷启动。跨重启自动恢复及自动连续复投不在本轮；首次需要人工赎回时停新增，资金读回由原 SDK/人工承接。
 
+本次t_dbf0157b仅按R25.2e有限当前终态/人工接管取消旧13完整付款准入；原双读/seed实测K0、2000bps整数R/等号停、B独立及所有实际硬停保持。迟到旧款在原账户/claim/风险/发送消费者排除本轮收益与额度，不可归属停新增。只交RFC/SPEC，Design待同步、无新候选GREEN或真实账户准入。
+
 ## 2. 范围与增量优先级
 
 ### 2.1 三类矩阵和事实来源
@@ -920,6 +994,9 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.41 | 2026-12-04 | t_0661b7ef/run4414续接：按Pascal批准comment4662撤销旧款自动归属继续义务；无X，正常本轮交易/claim继续，未知现金在成功credit前原门停新增。冻结S3/F2/A3/Q1和三槽/最小allowlist/G3/N25，配RFC V1.40 / Design V1.52，待主控Gate；无代码、业务测试、账户或生产通过。 |
+| V1.40 | 2026-12-04 | 历史t_0661b7ef/run4413 T2仅同步状态/来源：RFC V1.39 / Design V1.51记录B-N25-01旧窗到seed后现金腿producer未闭合；新schema/cfg(test)/allowlist未冻结，设计阻塞。已核收T1政策/K0/B/R/N25不变，原durability列数缺陷保持，无业务执行/账户/生产通过。 |
+| V1.39 | 2026-12-04 | t_dbf0157b T1：R25.2e定义当前机器事实/有限人工确认的分源I/O与拒绝；替代旧13完整付款三读/批准/seed硬前置，迟到旧款X精确解释但不进新PnL/额度且原发送门消费，N25最小矩阵。RFC V1.38同步，Design V1.50只读待后续；保留严格证明器/历史FAIL/本地direct-helper四pin成果，无业务测试或账户/生产通过。 |
 | V1.38 | 2026-12-04 | t_72c25545/run4406：R25.2d仅active cold标准direct CTF三腿，固定CTF历史code原预算内；owner/token/condition/indexSet/Q/P/唯一资源与原cash proof合取，DCT25矩阵覆盖新6+原7及不扩runtime。RFC V1.37 / Design V1.50同步；direct原函数native RED=Ok(None)、13定位齐但真实完整证明NOT_RUN；原helper/四pin落地保留。 |
 | V1.37 | 2026-12-04 | t_11c5250f/run4396：R25.2c补固定helper/CTF runtime、owner终结H、串行Batch/delta语义及有限cold code读取；全竞争/唯一经济投影/不可复用/守恒与原schema/总预算不变，扩B25语义反例。RFC V1.36 / Design V1.49同步，B-01仅设计闭合，旧BLOCK/RED不改判，无实现/生产许可。 |
 | V1.36 | 2026-12-04 | t_422ea9b6/run4394：R25.2b冻结完整批量竞争/五腿候选/全解释目标唯一/容量互斥/守恒/歧义拒绝及B25正负矩阵，原7份完整receipt原函数级native RED实跑；只取代冷启动整receipt单例限制。RFC V1.35同步，Design V1.47只读待T2；原schema/预算/风险/启动链及历史落地PASS保留，不放Implement/生产，不造齐13条到账。 |

@@ -274,7 +274,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 2. 若缺失测试路径不在 allowlist，立即停止 Fix-N；不得凭“仅测试”扩展范围，也不得修改生产实现以迁就旧测试。
 3. 请求用户明确重锚：唯一新增路径、理由、保持的公共语义和禁止扩大项。若用户未授权，维持 BLOCK。
 4. 用户授权后先判断变化层次。若只为修复既有契约缺陷补充精确文件清单、没有改变字段/状态/接口/验收语义，且用户已确认最小范围，由主控只补 Design 的阶段专属 allowlist 与范围记录即可；不要自动重开 Principal 文档链或改动未受影响的 RFC/SPEC。保留上一实现阶段原清单及其历史归属，Fix 清单独立列出 exact N / no N+1。若公开语义、跨层权威或归属仍冲突，再走 **Principal-only scope reconciliation**，同步受影响正文、互引、职责矩阵和禁止项。
-5. 对齐后记录新文档 hash，并在 Fix、复验、Review 正文中区分旧历史身份和当前权威身份；只创建必要的窄 Fix，按原卡 R2 或替代链条件选择门禁。Fix 仅修改获批路径；如异常语义已冻结为稳定错误码，修正测试断言，禁止将生产实现放宽回旧 `TypeError` 或 legacy 行为。
+5. 对齐后记录新文档 hash，并在 Implement 与独立 Validate 正文中同步唯一当前范围、精确替换值和被取代的旧 hash；读回确认后续接原卡。若仅为已冻结基线校正测试中的旧 HEAD 常量，先比较 traceback、测试原字节和当前冻结 HEAD，只授权这几处常量替换，保留精确相等断言，禁止动态自等、伪造 Git 身份或修改生产 pin 求绿。同步新 Design 到隔离候选并更新最终输入 manifest；其余保护 SHA 沿用，旧失败日志保留。已有运行中的 Implement 和未开始的 Validate 能承载该差量时不另建 Fix；确需新候选或原卡无法续接时才按 R2/替代链规则处理。如异常语义已冻结为稳定错误码，修正测试断言，禁止将生产实现放宽回旧 `TypeError` 或 legacy 行为。
 6. replacement Verify-N 必须重新运行原冻结回归，另外证明：显式新参数能使测试到达原本意图的分支、date/cache/side-effect 契约仍成立、且未触发任何真实 I/O。fresh Review-N 必须检查文档的 N 文件 allowlist 与最终 diff 一致，且 verdict 为 0 open blocker/major/minor 才可 Closeout。
 
 不要把该分支压缩成连续“窄文档修订”循环：每次范围改变必须有新的真实失败证据和用户重锚；同一公开契约反复发生范围漂移时，先向用户汇总 closure ledger，再决定是否继续。
@@ -624,6 +624,14 @@ dispatcher 会重排队，所以卡状态又回到 `ready`/`running`，但 worke
 **完整回归由独立 Verify 绑定最终候选执行；Review 不机械重复同一套。** Reviewer 先核当前源码/测试/契约逐路径 hash、Verify 原始日志 hash、真实命令/原生退出码与覆盖矩阵，再独立执行原失败反例和少量新边界控制。候选及相关执行前提相同、完整证据可追溯时，明确记录复用哪一轮全量，不复述为本人重跑。发现相关字节/前提变化、证据缺失或真实新反例时，补最小受影响验证；新反例成立就撤销整体放行，不能以复用的全绿覆盖它。只有确需刷新完整矩阵时才再跑全套，避免把独立审查等同重复计算。
 
 （零成交 bar 这类“合法取值被拒”的取证方法、语义边界与验收矩阵写法见 `references/zero-trade-bar-and-validation-rejection.md`。）
+
+## 链上批量归属：先核部署语义，再裁定证据不足
+
+1. **先普查完整receipt，再补最小语义。** 通用兑付事件只显示聚合代理时，检查原raw中是否另有绑定owner/condition/amount/payout的代理专属事件，保留其他用户、同额流及TransferBatch元素。缺调用规则的自由储备反模型只能证明当前模型欠定，不能证明真实合约允许该行为或必须升级到trace；不要据此先建通用匹配平台。
+2. **按已授权集合有界取证。** 对已知交易使用`eth_getTransactionByHash`，逐一绑定receipt的tx hash、block hash/number和transaction index；对相关合约在各指定历史块调用`eth_getCode`，不以latest代历史。跨来源重试共用一份请求/实际响应字节账，失败也计请求；不将补证授权扩成全历史扫描或trace。
+3. **取得并绑定公开验证源码。** 可用`https://sourcify.dev/server/v2/contract/{chain_id}/{address}?fields=all`取得完整JSON；根据实际内容解析，不让保存文件的后缀决定类型。核runtimeMatch、proxyResolution、source content的Keccak与metadata；将recompiledBytecode按声明的immutable/link变换还原后比较onchainBytecode，再逐字比较历史RPC代码。明确这只是核验第三方重编译产物，未本机编译就不声称运行了solc；代理需另有实现绑定，不能套用非代理结论。
+4. **从源码推出调用约束，再解码交叉验证。** 核转入份额、burn、实际现金转移、余额差结算和owner终结事件的顺序。对交易输入和专属事件做严格ABI decode→re-encode一致性核验，将全部请求与全部终结事件按顺序比较，而非只检查目标金额。只有已绑定代码支持的串行语法才可作为归属依据；裸邻接、同额子集或整笔净额0仍不充分，可互换atom的标签差异也不自动构成第二种经济归属。
+5. **分层交付而不越级报功。** 分开记录原函数级native RED、源码/部署/ABI语义核对、新目标语言归属函数GREEN、完整现金census/左右余额证明和生产全集资格。前一层不能替代后一层；完整raw的receipt级正例与补上下文的synthetic全证明分别标注。补证足以关闭设计缺口后同步原三文档及未执行卡，续原Implement→独立Validate，不重建已正确的任务图。
 
 ## 真实接入验收的失败归因
 
