@@ -4,16 +4,169 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.47；[R25 新轮百分比止损](#startup-equity-percent-r25) 冷证据闭包修订已形成，待主控三层/Design Gate；实现PARTIAL_ONLY，独立Validate未运行，生产 NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.49；[R25.C批量归属](#r25-batch-redemption)以部署绑定的helper owner事件/串行delta语义闭合B-01，范围内open=0；精确离线实施合同就绪，既有T3仍待主控亲核后解除行政HOLD。未实现/未签候选Rust PASS，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | 依据已独立签收RFC/SPEC R25，首读实测K0后一次物化新轮百分比止损及固定运行参数，仅恢复旧窗 `btc5m-live-1d6a37813fbe4b7e` 到一次另批新窗；最小实现，不重建系统、不续补旧U、不清实际latch。旧材料、作者来源和失败原样保留。 |
-| 作者 / 更新 | 原R25：t_c2cc71e7/run4373；本次窄修订：YQuant Principal，t_025181c7/run4379；2026-12-03，Asia/Shanghai（UTC+08:00）；实际模型见精确session API证据，不覆盖旧混合来源 |
-| 来源 RFC | [RFC V1.34 R25](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#startup-equity-percent-r25) |
-| 来源 SPEC | [SPEC V1.35 R25](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#startup-equity-percent-r25) |
+| 作者 / 更新 | 原R25：t_c2cc71e7/run4373；冷证据闭包：t_025181c7/run4379；R1可行性run4395保留；本次R2：YQuant Principal，t_11c5250f/run4396，2026-12-04，Asia/Shanghai（UTC+08:00）；实际模型见本run精确session API检查点，不覆盖旧混合来源 |
+| 来源 RFC | [RFC V1.36 R25.3a](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-batch-redemption) |
+| 来源 SPEC | [SPEC V1.37 R25.2b/2c](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-batch-redemption) |
 | ROOT / BOT | /home/pascal/workspace/yquant-investment；BOT为其skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits |
 | 历史 | V1.44及旧候选保留，不整体合并；本窗旧宽范围和未跑矩阵不再执行 |
 
 <a id="startup-equity-percent-r25"></a>
 ## R25：启动资金百分比止损与原运行参数的最小接线（2026-12-03）
+
+<a id="r25-batch-redemption"></a>
+### R25.C R2最小可实现归属：固定helper owner终结事件与完整串行语法（2026-12-04）
+
+**结论/取代范围。** B-01在本次新证据下closed，当前设计open=0；不是把run4395改判PASS。下面R25.B保留为R1历史，`evidence/t2-4395/`原字节不动；其“缺语义、不可证明、allowlist不发布、必须block”仅代表当时输入，不再是本轮生效实施限制。R25.1–9仍为历史run4379设计，旧宽allowlist不复活；当前差量只按本节。K0/2000bps/独立B/两槽+seed/有限集合与13条一一证明、原schema/总预算/风险/旧latch、全部历史裁定原样保留。既有T3 `t_0f96c21e`行政HOLD由主控亲核三文档后处理，T4 `t_dcc0ceb2`独立验收；本卡不unblock、不建卡、不写业务/测试/生产配置。
+
+#### R25.C.1 原件、源码亲审与B-01闭合依据
+
+证据基址为ROOT `data/reports/2026-12-04-btc5m-r25-batch-redemption/evidence/`。主控一次性公共读取已结束：`contract-semantics/requests.jsonl`26请求/1753346字节，23/24为403，25/26虽后缀html实际为完整Sourcify JSON。本轮仅离线读原件，未消耗剩余请求额度。独立脚本/结果为[semantic_audit.py](../../../data/reports/2026-12-04-btc5m-r25-batch-redemption/evidence/t2-r2-4396/semantic_audit.py) / [audit.json](../../../data/reports/2026-12-04-btc5m-r25-batch-redemption/evidence/t2-r2-4396/audit.json)；这是Python语义复核，不是新Rust归属或完整cash proof通过。7份原raw/source SHA/pointer沿SPEC R25.2b/T1 manifest，不复制历史环境或剩余6条定位。
+
+| 亲审对象 | 核验与直接语义 |
+|---|---|
+| `25-sourcify-route.html`，原件SHA `042f1d90836ebba53ccc1d24ad4779be77939447fb6b4b4e4923d2ebb876c4a2` | helper源码103–111的H绑定indexed user、flags、四数组；175–181串行请求；184–227每请求先转份额、redeem、付款后emit H；306–318有序balanceOfBatch/safeBatchTransferFrom；339–377逐condition以collateral余额差计算payout/总额，不任意消耗旧储备现金作payout。ERC1155Holder回调只返回selector，SafeERC20调用失败回滚；源码及其依赖metadata源hash全吻合。 |
+| `26-sourcify-ctf.html`，原件SHA `1fe65a7b3f537ac7b29b8e7c6ad09c38586dcd69ab03fb4e1e9f911c3ccb71f9` | CTF276–322按condition/indexSet求position，烧调用者当前全部该token余额，正额先collateral.transfer(route)，最后emit R；不会从H.amount推定不存在route旧份额。 |
+| runtime部署绑定 | chain56，helper/CTF均exact_match且非proxy；route重编译runtime应用25处immutableReferences/transformationValues后与onchainBytecode逐字同，CTF无patch直接同；再与7历史块各eth_getCode原bytes同。SHA固定为SPEC R25.2c两值；NON_YIELD_BEARING_CTF/USDT immutable与既有direct部署地址一致。只复核Sourcify重编译结果，不声称本机运行solc。 |
+| 交易/完整receipt交叉 | 7笔selector `0x8639d3e0`的canonical calldata各与receipt tx/block/txIndex/to一致；全部请求按顺序与全部H的user/condition/indexSets/flags一一一致，H数26/30/28/27/30/27/27。不是只核目标H或主控自报true；运行期算法不需要新增calldata读取。 |
+
+**B-01为何可闭合。** 旧反模型仅证明“自由流标签+未知储备”不能从金额推出调用归属；本次已核代码和H将经济义务固定为“本user转入这些位置→该次redeem的delta→付给该user”。旧现金储备在delta前后相消，不能成为另一种payout计算原因；目标B须等S=Q，CTF烧全部余额的语义排除把额外旧Q悄悄算给目标。可互换atom的标签不同不构成第二经济投影。仍保留全receipt竞争/事件资源互斥，未将等额或裸邻接升级为充分条件；需要以下全语法和原cash proof合取。
+
+#### R25.C.2 唯一算法：一次完整receipt解析，所有请求都纳入
+
+新增私有叶`runtime_claims/startup_settlement/batch_redemption.rs`（以下路径均相对BOT的`src/service/predict_fun/account/`，另标除外）。不做图匹配/搜索平台，不暴力枚举金额子集。内部拟定接口为`async cold_redemption_legs(chain, tx, bindings, owner, usdt, ctf) -> ProofResult<ColdRedemptions>`；bindings同时含主target和claims，返回仅含原`(cash_log_index,index_set)`映射及本次资源占用证明，不增公开DTO或wire。`ColdRedemptions`构造私有，无反序列化成功/任意bool bypass。只在原`verify_startup_settlements`实际建立的active scope、未commit冷读调用；`prove_cash`其余核对不迁移、不复制。
+
+1. **完整性及候选分流先行。** 原cash_census保留batch/single完整一致、全块tx/log身份、removed/status、canonical、日志累计预算与冲突优先级。冷分支对单receipt全量日志校验logIndex唯一，按规范index规范化；若原census需要规范化数组，仅在active cold的`parse_receipt`末尾排序，不改inactive解码/优先级。以固定emitter和完整signature严格ABI解码，不以topic前缀/裸data解析。对H/Single/Batch/Transfer/R做decode→canonical re-encode相等，topics数量/地址零填充、offset/数组界/尾随字节均严格；索引身份不重写。先看完整相关事件，不能先删他人/condition/同额流。
+2. **语义pin。** 拟走新helper的目标tx在其已核付款块b上各读一次`eth_getCode(helper,b)`和`eth_getCode(ctf,b)`，严格hex→bytes、非空、与固定SHA完全等；没有环境/JSON可选expected hash。原付款块canonical后验涵盖这两读，漂移拒绝。每个receipt只生成一次全部bindings的结果，不逐target重读或重复解析。错误helper地址、匹配签名但错emitter、H缺/坏/冲突均不能catch后走旧五腿。没有helper批量涉及时原cold singleton算法保留；有helper相关目标转出/付款或多用户竞争而H不可证明则拒绝，不能凭旧单例偶然吻合通过。
+3. **相关资源全集。** H与同helper的ContractNotApprovedForAll为请求终结标识；保留所有helper日志，以及CTF中接触helper的Single/Batch/R和USDT中接触helper的Transfer。任何接触目标owner/目标token的其它日志仍完整保留，按明确地址/方向证明不能争用本资源后才可不参与本语法，原owner现金循环仍必消费它们。未知helper操作/相关emitter或尚可影响目标的流拒绝；真正不接触这些资源的日志可穿插，不能用它们改写index或掩盖相关腿。一个helper事务中未支持的yield/neg分支不猜语义，相关竞争不可封闭则拒绝；不扩通用代理或其它部署。
+4. **请求段语法。** 按规范index从前到后扫描相关事件；每个H结束一个串行请求，段中不得另有终结标识。H四数组长度n>0且相等，flags=false/false；user不为0/helper/CTF，indexSets∈{1,2}，重复condition/position拒绝。本段首个份额事件是user→helper、operator=helper：n=1时TransferSingle，n>1时TransferBatch；ids/values按H数组次序一一对应，值精确等H.amounts，Batch元素身份为(完整log身份,元素下标)，不能去重或拆借。`_getPositionIds`源码保证此有序映射；目标token仍须原独立派生核验，不能靠别人数组推目标身份。
+5. **逐condition消费。** 在转入后按j=0..n−1消费CTF burn B（余额>0才有，token=转入第j项，operator/from=helper、to=0）→正payout时恰一条USDT C(CTF→helper,p_j)→R(CTF emitter，redeemer=helper、collateral=USDT、parent=0、condition=H[j]、单indexSet=H[j]、payout=p_j)。零payout没有C但R仍有；零余额时B可缺，若存在必须为正。其他用户允许B数量≥该S元素，解释已有route份额由CTF一起烧毁，绝不假定期初0；目标必须n=1、B=S=Q>0、p_j=P>0。若S>0却无B，或B<S、跨condition/token错位、额外burn/C/R、次序不符均拒绝。R给出同condition的实际兑付，H给出同调用实际delta，二者须等；他人的官方兑付率未知不用目标rate替代。
+6. **每请求结尾与全覆盖。** checked求`T=sum(H.payouts)`，T>0时在所有R之后恰一条F(helper→H.user,T)，再H；T=0没有F。目标n=1因而F=P，exact命中locator。H本身是第六个必需资源。未获approval分支只允许同helper的`ContractNotApprovedForAll(user,ctf)`及空价值段（固定direct CTF），不造S/B/C/R/F/H。最后一个终结标识之后不得剩余相关流。所有相关资源被且仅被一个请求/condition消费；额外/缺失/重用/同一Batch重复ID/未知相关事件一律无解拒绝。不要求物理相邻，不允许按最近H向后捡五腿。
+7. **目标唯一与联合核销。** 全部请求语法通过后才匹配owner+condition：每target恰一个H及唯一array位置，且单condition形状、Q/P/token/indexSet与独立target全相等；零个不能伪成功，两个即重复/歧义拒绝。本receipt所有targets联合占用S/B/C/R/F/H及Batch元素，任一交叠拒绝；重复target/locator/receipt/log身份仍原拒绝。匹配之外的他人同额请求不借用，不因金额相同拒绝。既有目标单condition限制不阻断**他人**合法多condition/Batch。
+8. **继续原证明。** cold结果仅替代`prove_cash`中redemption_leg的归属获取，原owner每条Transfer、known-other互斥、UNATTRIBUTED_CASH、other=[]、claims全Some/max_extra、getCollectionId/getPositionId、左右真实余额等式、付款block及最终canonical检查均原样。verify_inner::check_paid仍核每项tx/block/transactionIndex/cashIndex/金额，事实schema/SHA不加H字段。原三冷context独立重验，失败不stage/commit；旧款留K0、opening_claim_cash=0、不进新I。
+
+**充分性/有限性。** 固定源码只在请求末尾发H且无其它直接价值路径可混入此支持语法；完整相关事件串的起点、首S与终结H确定请求边界。归纳每段：S数组和H一一确定n、user和有序资源；固定CTF顺序为每j唯一B/C/R，再唯一总F；下一段只能从下一个尚未消费的S或未approval终结开始。因而任何与此已核语义及全部日志一致的解释都只能使用同一六腿/元素投影；跨请求换等额C/R违反段语法与H的delta，不能形成另一个合法经济投影。相关未知/未覆盖使归纳前提失效即拒绝，不截掉竞争。排序O(L log L)、单次扫描/资源集合O(L+A)，L为完整日志数，A为受响应字节界约束的全部数组元素；n/所有累加checked、分配前检查剩余data words/长度及原deadline，不能按恶意U256长度直接alloc；无指数搜索、无限补证或新总预算。
+
+#### R25.C.3 七份真实raw的预期路径（不是native GREEN）
+
+独立离线复核确认全部请求H与calldata顺序一致，目标均n=1；他人多condition请求已在4770752/4822176/4846323/4870190/4876308出现，不能要求全receipt每个user都n=1。表中H是新增证明依据，前五腿沿T1原值、原始logs完整。
+
+| market_id | 完整logs / H数 | 目标请求序号（从0） | S/B/C/R/F/H规范logIndex | 新归属预期 |
+|---|---|---|---|---|
+| 4770752 | 168 / 26 | 14 | 1151/1152/1153/1154/1155/1156 | 返回1155、indexSet=2 |
+| 4772289 | 180 / 30 | 26 | 2283/2284/2285/2286/2287/2288 | 返回2287、indexSet=2 |
+| 4822176 | 174 / 28 | 22 | 959/960/961/962/963/964 | 返回963、indexSet=1 |
+| 4846323 | 171 / 27 | 8 | 653/654/655/656/657/658 | 返回657、indexSet=1 |
+| 4869652 | 180 / 30 | 16 | 474/475/476/477/478/479 | 返回478、indexSet=2 |
+| 4870190 | 171 / 27 | 10 | 3312/3313/3314/3315/3316/3317 | 返回3316、indexSet=1 |
+| 4876308 | 171 / 27 | 16 | 658/659/660/661/662/663 | 返回662、indexSet=2 |
+
+这里可证明的是有完整语义依据的目标归属路径；本卡没跑Rust新算法、独立header/全块census/真实左右余额，不能把表当7份完整prove_cash PASS。原native RED=0passed/7failed、REDEMPTION_LEGS、exit101的T1证据不改判。其余6条未搜索、全部13条及当前账户资格未闭合，仍不能上线。
+
+#### R25.C.4 精确Implement allowlist、闭包与G3
+
+本表是本轮唯一源码/测试授权上界，取代R1不发布和旧R25.7宽表；实际无需改的文件不为凑清单修改。BOT HEAD=`99bc3f18f59cb269f90ff383a4a38ab560f170bc`、ROOT=`df72cdc0af2f1b852d4410353b382dc8747546bb`；行数为run4396现树实数。没有其它ROOT源码修改，无依赖/公配/四pin/ELF/guard/activation更改。
+
+| 精确BOT相对路径 | 现行行数 → 最终上界；仅允许内容 |
+|---|---|
+| `src/service/predict_fun/account/runtime_claims.rs` | 1143 → ≤1200；prove_cash对active cold按receipt一次调用新联合归属、inactive原redemption_leg不变；parse_receipt仅cold排序/重复身份校验接线。原cash_census/owner现金/derive/余额/错误优先级不重写；另仅cfg(test) re-export下述b25_entry_fixture。 |
+| `src/service/predict_fun/account/runtime_claims/startup_settlement.rs` | 589 → ≤700；注册batch_redemption叶、内部typed委派及32次code子计数/明确付款块绑定；保持原schema/预算/qualify/事实输出/commit。算法放叶，不复制prove_cash。 |
+| `src/service/predict_fun/account/runtime_claims/startup_settlement/batch_redemption.rs` | NEW → ≤800；上述固定ABI/runtime pin、严格完整段解析/资源表、code核验与cold联合结果，模块私有。不得新增通用交易/代理模型。 |
+| `src/service/predict_fun/account.rs` | 2531 → ≤2540；仅原rpc方法前门允许active cold的固定helper/CTF历史`eth_getCode`，方法参数合法性委派叶；inactive拒该新方法。HTTP/client/凭据/RunContext/其它业务零改动。 |
+| `tools/predictfun/btc5m_control.py` | 2352 → ≤2353；仅LIVE_PATHS加入新生产叶`src/service/predict_fun/account/runtime_claims/startup_settlement/batch_redemption.rs`，不改算法/四pin/常量。 |
+| `src/service/predict_fun/account/runtime_claims/startup_settlement/tests.rs` | 651 → ≤750；只注册/复用新测试叶接缝、原冷singleton/预算与三读未变断言保留；不迁移/删旧case。 |
+| `src/service/predict_fun/account/runtime_claims/startup_settlement/batch_redemption/tests.rs` | NEW → ≤1200；七真实raw参数化、synthetic反例、原prove_cash/三独立冷context和inactive差分测试，替身仅transport/clock/原fixture边界。 |
+| `src/bot/runtime/live_control/tests/startup_history/startup_equity.rs` | 200 → ≤350；仅既有r25_entry_native_probe的batch transport输入/三阶段统计及旧款P=0/seed拒绝场景，不改Broker/生产逻辑；原单例联通保留。 |
+| `tools/predictfun/tests/test_btc5m_startup_equity.py` | Pascal 2026-12-04明确批准的测试基线补充；364行不增长，仅将354–355行两处精确HEAD期望从历史ROOT `810d27a264456a55826769e609575609d5b3677e` / BOT `e27dd72d116bfc1d7bc3c424025773ebbcdf2d42` 改为本卡冻结ROOT `df72cdc0af2f1b852d4410353b382dc8747546bb` / BOT `99bc3f18f59cb269f90ff383a4a38ab560f170bc`。保留精确相等断言，不改生产代码、四pin或其它测试；仅隔离候选，由原T4独立复验。此项取代原8条源码/测试上界为9条，其余8个fixture及范围不变；原陈旧HEAD失败日志保留，不改判。 |
+
+精确fixture allowlist（均NEW，目录基址`src/service/predict_fun/account/runtime_claims/startup_settlement/fixtures/batch_redemption/`）：`receipt-4770752.json`、`receipt-4772289.json`、`receipt-4822176.json`、`receipt-4846323.json`、`receipt-4869652.json`、`receipt-4870190.json`、`receipt-4876308.json`、`binding.json`。前7个为T1原pointer完整receipt值的可移植JSON，不裁他人/Batch、不更改链上index；binding精确记录源相对路径/source SHA/pointer、fixture SHA/完整日志数/目标独立期望、两份固定runtime bytes及其SHA、Sourcify原件SHA与源路径。不能靠ignored data存在或本机绝对路径跑测试；include_str/编译或读取缺fixture必须失败不skip。runtime常量来自审查固定值，binding自报hash不能决定生产expected。JSON只保存本次公开链工程材料，无认证/秘密/全历史/其它项目。
+
+**G3。** runtime_claims只剩57行余量，新增解析归新小叶，父仅调用/返回；新增职责首次超父1200或叶800即停止回Design，不靠删注释/断言求行数。account.rs为2401–3599架构例外：本次目标明确是把方法参数/代码核验判定归batch叶，父只原RPC前门委派，≤2540；顺序先叶→前门薄接线→cold消费者→inactive回归，未来如继续扩展RPC方法/transport职责须独立设计拆reader/transport，不能在本卡迁整块。control为1201–2400受控，唯一增长1条身份成员，独立T4查清单；任何非机械新职责须移既有小叶而非在此堆。本轮不增长1177行startup_history_tests、3598行live_control/tests或其它巨大文件；叶通过祖先访问既有fixture，不能以测试需要自动加大allowlist。全部G3最终由独立T4实数审查；当前仅设计，生产源码增长0。
+
+**完整影响闭包。** 原launcher/observation/final→原native account cold→verify_startup_settlements→verify_inner→prove_cash→cold_redemption_legs→原owner/derive/余额→check_paid→facts/两槽比较及原seed。新增code仅叶→既有trader.rpc→原限长/计数/严格响应路径；原方法前门定向增加一个cold能力，没有新HTTP客户端/端点。共享prove_cash的observe_cash/prove_position_lag/R16/R22仍inactive，走原函数原算法；没有新scope可由public bool激活。新生产叶加入原source identity，测试/fixture不伪作生产身份成员。原两个普通bin同crate重建、记录新source/ELF SHA在隔离target，不能覆盖发布ELF/四pin、main提交及生产落地另定。
+
+**精确私有与test-only桥接。** `startup_settlement::allow_code_request(params)`委派新叶校验：必须active、参数恰固定地址与规范历史块号，块号已存在本scope `counted_blocks`，并在await前不可退款计入code/总请求；父`rpc`不接受其它形状。新拒绝沿原typed `CashProofError`/`VenueError`传播，不新增公开错误词汇、不吞错降级。测试叶定义`#[cfg(test)] pub(crate) async fn b25_entry_fixture()`，返回原`r25_paid_entry_fixture`同一tuple类型；内部先调用该既有工厂，再只在`SyntheticTransport`层叠加完整多user/helper批次、固定runtime响应与同步payment locator，仍将其余REST/chain/认证/时钟请求交回原工厂。`runtime_claims.rs`仅cfg(test) re-export此函数给`startup_equity.rs`（必要的叶tests可见性限cfg(test)），普通ELF不暴露测试桥。原`r25_entry_native_probe`以该新tuple供三阶段，保留旧singleton另测及原cash drift断言；新增code计数也记原Facts.rpc_calls。这样不用修改1177行`startup_history_tests.rs`或扩大业务可见性，更不能伪造account读/proof结论。
+
+**读取账。** 每拟证明的目标helper tx至多2次code，scope至多16次配对（32请求），同receipt多target不重复；超限前拒绝。码字节沿原单响应1MiB/累计32MiB计数且严格hex，≤32请求已经包含在2400中，原headers/tx/receipt/log不重置，60s集合/20s组及原更严deadline不增。三消费者最坏96次code也包含7200中；真实7笔仅预计每冷读14次code，不是本卡已发请求。code读取不向Sourcify联网、无calldata/trace RPC、无归档全历史/第三reconcile；读不出历史code或预算不够就拒绝，不把剩余额度当授权。
+
+#### R25.C.5 正负验收矩阵与执行边界
+
+下表测试名均为planned（除明确EXISTING），不得把本卡Python检查当native结果。最小主矩阵落新batch_redemption/tests叶；已有三读probe仅改测试I/O输入，独立Validate由T4对最终候选运行，不重跑全部R25。
+
+| B25映射 / planned测试 | 必须输入及断言 |
+|---|---|
+| 01 `b25_real_full_receipts` | 原基线7完整raw先native RED命中REDEMPTION_LEGS；候选走原parser+新联合归属，逐一得到上表F/indexSet，H/全Batch与source SHA保留。不是7份全链余额证明，也不准7拒绝签“修好”。 |
+| 02 `b25_batch_request_grammar` | 至少一个原prove_cash的非空synthetic完整块正控，含同token同额两个user、目标在中间、他人多condition/Batch、无关日志穿插；同额但H/user/段不同正确成功。覆盖零量/零payout他人分支及旧route现金非零不影响delta；目标依旧B=Q/P。 |
+| 03/04 `b25_unique_resources_and_order` | 共享B/C/R/F/H、重复target/H/logIndex/Batch元素、跨请求等额交换或借腿拒绝；JSON logs重排但原index未变保持结果，改index逆序/重复拒绝。无greedy tie-break。 |
+| 05/06 `b25_helper_binding_mutations` | 单独错helper地址/runtime/CTF代码、缺H/改H.owner、flags/condition/indexSet/四数组长度/amount/payout及非canonical/截断/超长ABI；错S/B/C/R/F任一资产/owner/方向/operator/parent/token/净量或±1atom；任何故障独立拒绝，不从他人补腿。 |
+| 07 `b25_original_cash_proof_stays_strict` | 目标六腿齐但整receipt另一owner现金未归属/相抵外流、另一route污染/额外相关腿、伪余额/档案缺失、header parent/reorg、batch/single不等、removed/status0仍原拒；保留冲突先于short/missing的原分类。 |
+| 08 `b25_cold_code_and_aggregate_limits` | 指定历史code请求地址/块精确、每tx2/全scope32及+1在dispatch前拒、inactive eth_getCode拒；原RPC/bytes/header/log/时间总上限与失败不退款继续有效。超长数组分配前拒，unsupported route/语义不明拒，无新读循环。 |
+| 09 `b25_three_cold_reads` + EXISTING `r25_entry_native_probe` | 三个独立cold context实际运行非空batch→原cash proof，集合/事实SHA相等；Python原launcher两槽+seed联通命中真实probe，旧款仅K0、opening_claim_cash=0/P初值0、commit后历史请求0。read2单独缺/坏H或code拒绝0activation/CAS/controller，seed独立坏则原controller已发生但0新交易/补发。 |
+| 10 `b25_inactive_uses_original_redemption` | 同batch在冷scope可通过、在ordinary/runtime/R16/R22仍沿原单例/范围拒绝且不发code；原cold singleton正例、R16独立兑付/现金等候、R22两段/census/短读优先级不变。旧风险/策略/Final/PnL公共行为不改。 |
+
+原真实7份仅为receipt级，完整块/header/历史余额fixture明确synthetic，不能在补齐上下文时伪造真实canonical/余额结论。参数化raw不得裁logs或改index以过原cash_census；synthetic full proof使用独立合成block/完整batch+single和余额，身份分类分别记录。来源SHA检查不等于实际到账，原通用census其它保护仍必须执行。
+
+**定向执行计划（本卡NOT_RUN）。** 复用已有禁网bwrap、项目`.venv/bin/python`、既有Rust离线cache和独立CARGO_TARGET_DIR/TMPDIR；不得从未验证环境猜工具链/安装包或用正式target。BOT候选内执行`cargo test --locked --offline --lib b25_`及原`r25_cold_`、`r22_adapter_cash_census_requires_both_complete_log_reads`和`only_complete_final_official_and_exact_cash_can_commit`；共享runtime最小既有回归选择器固定为`r22_independent_c_cash_requires_its_own_redemption`、`r22_rejects_independent_c_cash_without_early_target_proof`、`r22_first_preserves_original_r3_retry_and_current_receipt_requirement`、`r22_active_proof_read_failure_preserves_original_streak`，加原`r16_cash_drive`过滤器保留原现金等候/硬停路径；记录最终fully-qualified命中与真实计数，禁止0tests/skip当绿。再跑原`tools/predictfun/tests/test_btc5m_startup_equity.py`及其`r25_entry_native_probe`三阶段，必要入口native bin测试沿原已验接缝；不重开所有参数/时钟/策略/发送矩阵。源码变化后隔离`cargo build --locked --offline --release --bin polymarket-toolkits --bin btc5m_reconcile`并记录两个ELF SHA/最终输入identity；无发布pin修改。业务网络、真实.env/keyring/账户/DB/生产socket都不可映射。
+
+**实施与回退。** 先在最终基线native重现7raw RED→私有叶严格ABI/语法与code pin→父cold分流/原RPC窄前门/identity单成员→完整正负原证明器及三冷读→两隔离bin与独立T4。若不能在本allowlist/G3/原预算内实现，保存精确失败回主控，不改标准/多派卡/加平台。回退仅停用未发布候选并保留原证据、旧失败与账务；不restore共享dirty、不切回旧ELF启动、不清guard/latch或改公配。所有真实取证、13条全集资格、当次余额/账户准入、main提交/发布/生产交易均未执行且另批。设计闭合不解除任何真实门禁。
+
+<a id="r25-batch-redemption-r1"></a>
+### R25.B 历史R1批量归属可行性审查：当时证据前提未闭合（run4395原记录，不是R2现行裁定）
+
+**结论与效力。** 本节依据父T1唯一现行RFC V1.35 / SPEC V1.36；主控已核父两文件与原函数级RED。本次实际复核同SHA：RFC `8f1a6ae4e2b054c518921bad41b06f9100530b0ceca0c6a8b364f32a04951d78`、SPEC `1c61429462d8c295400e636e8c14e5f68fcdd06f2b45abe1c7ccffb582ce6a46`。ROOT `df72cdc0af2f1b852d4410353b382dc8747546bb` / BOT `99bc3f18f59cb269f90ff383a4a38ab560f170bc`是当前源码身份，不拒绝父合法文档dirty。**B-01尚未闭合，open=1，不能提供一套成功/拒绝均有依据、0 open的最小归属算法；本卡须block而非complete。** 这不是“已修复但7条均拒绝”，更不是生产GO。
+
+**基线对齐。** 原R25百分比/K0/B、意图/最终批准、两独立冷槽+seed、有限历史proof/budget、来源漂移复验及原入口已经历后续实现和本地落地；RFC R25.4的当前基线优先级生效。下方R25.1–9保留run4379时点的设计、作者和失败，但其中“尚未完成/新/待实现”、旧宽allowlist及双release/四pin计划**不是本轮待办或权限**；不得重做这些能力。当前唯一拟修差量是原private批量归属；实现未获放行。原PASS_LOCAL_LANDING_ONLY和后发现真实批量RED同时成立，互不覆盖。
+
+#### R25.B.1 七份完整raw的逐条结论
+
+[离线证据边界审计](../../../data/reports/2026-12-04-btc5m-r25-batch-redemption/evidence/t2-4395/proof-boundary.json)逐份从原文件/pointer重新读出完整receipt，核原来源SHA、tx/block/index/removed、完整日志数及唯一logIndex；解码全部相关Single/Batch元素、Cash和Redemption，不先删除其它用户/condition。审计程序只作描述性ABI/整数与证据前提检查，不替代Rust归属算法、部署合约语义证明或原完整cash census。全7条均存在一个各腿单独等额且满足operator=route、S<B<C<R<F的候选五元组；**候选事件唯一不等于父第5项所要求的归属解释唯一**。
+
+| market_id | 全receipt日志数 | 候选S/B/C/R/F规范logIndex | 目标token转入用户数 / route现金收款地址数 | 当前结论 |
+|---|---|---|---|---|
+| 4770752 | 168 | 1151/1152/1153/1154/1155 | 22 / 26 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4772289 | 180 | 2283/2284/2285/2286/2287 | 27 / 30 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4822176 | 174 | 959/960/961/962/963 | 25 / 28 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4846323 | 171 | 653/654/655/656/657 | 22 / 27 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4869652 | 180 | 474/475/476/477/478 | 27 / 30 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4870190 | 171 | 3312/3313/3314/3315/3316 | 27 / 27 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+| 4876308 | 171 | 658/659/660/661/662 | 22 / 27 | NOT_PROVABLE_WITH_AUTHORIZED_INPUTS |
+
+此处NOT_PROVABLE是**在现有已授权材料中缺独立语义依据**，不声称数学上永远不能由receipt加可信合约语义证明，也不声称发现实际链上冒领。原receipt文件/SHA/pointer、官方目标Q/P、tx及canonical字节摘要均在上述逐条证据中；仍沿SPEC原表，不复制或变造单用户fixture。本次不搜索余6条。
+
+#### R25.B.2 B-01：具体反模型、证明强度与最少补证
+
+B/C/R没有原owner或调用帧ID，现金Transfer也没有condition/token。当前BOT定向检索没有此代理部署实现、可核调用帧/log归属材料或证明其逐用户付款隔离的依据；原现金证明器只解码事件、派生token及核owner现金，没有产生这些缺失事实。不能把其它人的事件都限定成目标五腿模板，也不能假设route期初库存/现金为0来关闭解释集合A。
+
+**具体可计算的证据反模型（不是实际EVM调用执行证明）：** 4770752中Q=P=`1282293506493506494` atoms，S/B/C/R/F为1151–1155。全receipt route USDT净流的所有前缀最小值为0、最大值`391017167996852973976`、终值0；目标token同样为0/该最大值/0。因此若route期初已有Q份额及P现金，所有观察前缀仍非负且不超U256，期末仍保有同样储备。只按日志资产/金额/时间/净额，可把B/F解释为消费S/C，或解释为消费原储备而S/C留在储备；其它用户、batch及所有日志原样不动，无同一atom重复分配，owner实际转出与收款两事实也完全相同。另6条的对应Q/P、前缀范围及U256可行性也逐条计算保存在证据，均同样存在未知初始储备自由度。**这只证明流量算术不能排除此解释；尚未证明真实代理代码允许第二种调用拓扑，不能把它包装为两个已证真实调用或账户风险事实。** 原owner左右余额核验只约束owner，不消除代理的这个自由度。
+
+这同时暴露父要求的强度问题：ERC-20/1155资产可互换，追问“哪个原子的内部来源”可能比经济上的“该owner转出Q、该condition确有P兑付、该owner实际收到P且未重复记账”更强；但后者能否构成足够的结算资格是**需求/资金语义裁定**，不能由T2用匹配代码偷换父第5/8项。本次不判定较弱规则足够，也不以更强规则永久拒绝真实付款。
+
+**最小缺口与排除对象：** 需要独立核实该canonical部署的direct route/CTF调用事件语义，证明一个owner输入到redeem及对应owner付款的调用关系、其它用户/batch竞争的边界和不可复用性；例如与部署身份绑定的已验证实现/调用语义，或同tx/block身份绑定的调用帧与完整log归属证据。前者可排除“转入Q却另留/付款另因”的调用解释；后者应明确把1151/1152/1153/1154/1155归到何一owner调用、并覆盖所有相关竞争，不是只列邻段。单独补route期初0余额最多缩小储备自由度，不能自动证明多用户/多condition现金调用对应；余额、locator、SHA、人工签认均不是替代品。现schema/允许RPC方法没有该证据的可信生产/核验入口；**不新增trace RPC、上链读、合约源码下载、schema或预算，也不让fixture自报frame=true取得资格**。主控如能指向已有获准本地证据，可在本卡原范围继续审核；如需新增证据能力或改为经济归属口径，须先由主控/Pascal明确裁定及必要父合同修订。
+
+#### R25.B.3 调用闭包、范围及为何暂不能冻结Implement allowlist
+
+当前确实可到达的判定点为BOT `src/service/predict_fun/account/runtime_claims.rs:606–657::redemption_leg`；它由同文件`:524–596::ChainRead::prove_cash`调用。冷入口为`runtime_claims/startup_settlement.rs:443–520::verify_inner`，`:493–495`调用原prove_cash；上游`qualify_cold_read`/未commit scope→原首槽/第二槽/seed保持。普通`observe_cash`及`prove_position_lag`也调用同prove_cash，因此**不得全局放宽旧函数后声称只影响startup**；父合同要求legacy/runtime/R16/R22的原算法及错误首因不变。原完整census、owner逐腿cash、other=[]、token派生、左右余额、canonical及all targets全Some不因本发现缩减。
+
+本次只读实测G3：`runtime_claims.rs`1143行/SHA `b3087b4800b35e3dd378a37193e3842e4275dd97248b14dedf8c1c651aa9e929`；`runtime_claims/startup_settlement.rs`589行/SHA `44895050230784fca7af5a0440a1a887158cdc81ada14422e85d1164d2335161`；其`startup_settlement/tests.rs`651行/SHA `c7d3e22f6a2465b405e57efb0e116875cf3e8deed36892ac013c23cf22f0d41b`。本卡生产源码/测试增长均0。职责最可能收敛于原private cash证明器、冷子叶的必要接线及colocated测试/完整批量公开fixture；但在B-01未解决前，**实现精确allowlist不发布，不能用“仅这三文件”假装算法路径已经可实现**。未来需先证明冷隔离调用接缝及决定算法的代码范围，再冻结实际新叶/fixture逐路径、父≤1200/必要G3及注册闭包；不得借旧R25.7全表扩范围。本次不创建stub、平台、数据模型或测试文件。
+
+#### R25.B.4 验收义务、证据复用与停手边界
+
+SPEC B25-01–10全部保留，不降级为“只要拒绝即PASS”。B25-01的基线函数级RED已取得并复用：原T1 `native-command.json` / `native-output.log`，exit101、0 passed/7 failed、均REDEMPTION_LEGS，输出SHA `0deb60e760b901eadf9f36a81b85fbce3adcf195c53cd4321a2ee0e756b5e29a`。其逐字抽取、原ABI/parser、完整7份raw身份未变；不为整理日志重跑。它不是原BOT全crate/完整prove_cash通过，原locator成功断言也不是唯一性依据。
+
+| 验收面 | 本卡结果 / 保留的后续义务 |
+|---|---|
+| B25-01、02、08可证明性 | 原RED与7份证据边界已核；成功归属算法、可信非空批量正控和候选native GREEN未取得，B-01阻断，不以Python复算或“7拒绝”替代 |
+| B25-03–06归属反例 | 同额交换/多target共享B/C/R/F、重复/歧义、数组重排/index逆序、owner/route/资产/token/condition/ordered pair/operator/Q/P/burn及batch元素容量义务不变；未来copy mutation标synthetic，不冒充链上 |
+| B25-07完整证明 | 至少一份原始全receipt反例、全部7 raw与整体来源绑定，完整双路census/现金/历史余额/canonical仍须走原native private函数；不得mock Verified/prove_cash或剔除他人 |
+| B25-09三消费者 | 两独立冷槽+seed非空batch事实/SHA及旧款留K0、opening_claim_cash=0、不进新I、commit后免重读；来源漂移、次槽失败0activation/CAS/controller、seed失败原停止保持，未在本卡重跑 |
+| B25-10兼容及既有R25修复 | 原单用户正控/legacy/runtime/R16/R22、归属范围/现金等待/首因及K0风险不变；累计硬预算、第五组+1、四合法组/不同组大小、来源漂移已关闭finding的旧证据仅对原身份未变部分适用，不被本次新算法签收继承 |
+
+未来可移植回归仍须将这7份公开链receipt的**完整logs与必要receipt身份**存入候选内明确fixture文件，附原source SHA/pointer、完整receipt摘要、无秘密元数据；ignored data不能是唯一测试来源，缺文件必须失败而非skip。全部用户、condition、batch元素、顺序/index原样，变造负例分副本标synthetic；未经B-01裁定不能发明可信因果fixture来填正控。具体fixture路径随成功算法一起冻结，本卡不提前发布不完整文件许可。
+
+**阶段终点：** 仅Design可行性增量及证据保存，B-01=open、Implement `t_0f96c21e`维持既有HOLD，不自行unblock/派卡、不complete释放；主控裁定后续接本卡，只补剩余缺口，不从头重建。若主控维持当前证据约束而不能提供语义依据，则修复不可声称完成。回退仅为保留候选/原失败/本证据，生产完全未变，无需/不得自动改guard、latch、四pin或公配。NOT_RUN：剩6条定位、全部13条启动资格、真实RPC/账户、候选Rust GREEN、生产部署/交易；无canonical重构建/四pin/commit/push/fetch/交易/服务cron/profile变更。
+
+**以下R25.1–9为run4379历史设计正文，当前状态/权限/差量以本节和父T1为准。**
 
 ### R25.1 效力、阶段与已验基线
 
@@ -2171,6 +2324,8 @@ controller 仅在 `read_live_context` 已验伴随记录后，从原固定 attem
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.49 | 2026-12-04 | t_11c5250f/run4396：R25.C独立核部署源码/runtime、七笔calldata及owner H；以完整串行请求/Batch元素/delta语义关闭B-01，冻结唯一最小算法、精确source/tests/8fixtures、G3、cold code读预算/调用闭包、B25矩阵与回退。RFC V1.36/SPEC V1.37同步；R1 BLOCK/RED保留，0open仅设计，候选Rust/独立Validate未执行，T3仍待主控Gate/生产HOLD。 |
+| V1.48 | 2026-12-04 | t_11c5250f/run4395：只对齐父RFC V1.35/SPEC V1.36并记7份完整raw可行性审查；唯一等额五腿不是完整调用归属证明，给未知route初始储备的可计算证据反模型并区分经济归属/事件来源强度。B-01=open，BLOCK/待主控裁定，未发布Implement allowlist或成功算法，不称问题修好；原函数级RED复用、生产HOLD/旧裁定不变。 |
 | V1.47 | 2026-12-03 | t_025181c7/run4379：只修R25.3/3a/4/7/8的producer→frame/final→原private prove_cash→两冷槽/seed→审计闭包；新增受限child、真实历史锚点/累计限长读取、精确allowlist/G3/反例，RFC V1.34 / SPEC V1.35同步。原path/hash不作付款、原只读限制精确取代，不复制算法/不续U；run4377五文件增量不重做，run4378 BLOCK/旧失败与混合模型例外原样保留。Design待主控Gate，非业务或独立Validate PASS，生产未授权。 |
 | V1.46 | 2026-12-03 | R25：依据已独立签收RFC V1.33 / SPEC V1.34，落实原锁内首槽typed只读观察、首读后一次final/v2物化、严格第二读/原seed、整数百分比loss及mode/duration固定时钟全链；列逐文件真实缺口/allowlist/G3、D25-01–10原消费者测试与两新普通ELF身份计划。仅文档和静态验证，待主控Design Gate，不放Implement或production；旧作者/fallback/失败及已验R24证据保留。 |
 | V1.44 | 2026-12-01 | 仅 §R23.11（DRAFT / NOT EFFECTIVE）：修正 run 4283 评论 4431 的离线夹具时序；原 POST ACK 后先供同单成交对账响应，原账务应用及首单闭窗证实后才变更盘口并开放续单触点。V1.43 的测试量值、计数、原取证及 V1.40 行为基线均不变。 |
