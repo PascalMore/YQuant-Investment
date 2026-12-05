@@ -18,14 +18,15 @@ historical failed Verify remains blocked
 bounded Fix → fresh Verify card → required Review → Closeout
 ```
 
-## Same-card R2 handoff recipe
+## Same-card independent revalidation recipe
 
-1. Freeze the failed report and reproduction cases under the original evidence path; reserve distinct `-r2` report, evidence and handoff paths.
-2. Create one scoped Fix with the last completed implementation as parent, not the blocked Verify; the latter would deadlock the repair.
-3. Add `hermes kanban link <fix-id> <verify-id>` while Verify is blocked, then replace its body with the R2 scope. Keep prior valid parent edges.
-4. Update the pending Review's body to read R2 output and to treat R1 FAIL and prior document hashes as historical evidence. Do not leave the default report pointer aimed only at R1.
-5. After Fix completion, inspect its actual delta and handoff before unblocking Verify. Read back exact parents, status and mirrored body after writes; do not equate an edit acknowledgement with a correctly gated graph.
-6. Report the actual stage to the user: Fix running, independent verification waiting, production untouched. Reserve completion claims for the corresponding executed gate.
+1. Read the exact implementation and validation cards, latest runs and artifact paths. Preserve the failed report and reproduction cases; use a new evidence directory for the next run and append to the existing final report. Do not create task-body mirrors or a second state ledger.
+2. Prefer the existing implementation card for the approved bounded repair. Reopen it only through a supported operation, inspect descendant gating, and keep the validation card blocked. Create a scoped Fix only if the original implementation cannot safely carry the delta; never make its blocked validator the hard parent of its own repair.
+3. Keep the existing implementation → validation edge when it already represents the repair. Only a new Fix requires an added `hermes kanban link <fix-id> <validate-id>` edge. Update the validation body with the final candidate, raw result paths, finding-by-finding checks and affected selectors; explicitly supersede stale waiting instructions without rewriting old FAIL or REVISE evidence.
+4. Before unblocking, inspect actual file identities, path-filtered changes and native test receipts. Read back the exact submitted body and necessary parents. Keep administrative calibration distinct from independent acceptance; unchanged prior evidence may be reused only after checking its inputs and execution prerequisites.
+5. Unblock the original validator, dry-run dispatch for the expected task, dispatch once, then read back its newest run ID, worker PID and status. An empty spawn result may mean a background dispatcher already claimed it; do not repeat dispatch or rebuild the graph without checking. Only a confirmed running run supports an execution-started claim.
+6. Let the independent reviewer compile and execute affected cases using its own scratch artifacts, not the developer binary. Reuse still-applicable prior independent results without calling them newly executed. Preserve separate fixture branches and overlapping batch results rather than combining them into an unproved lifecycle or inflated coverage count.
+7. Update any never-run downstream card only if the original workflow requires it; point it at the new candidate and evidence without adding a default second gate. Report implementation delivery, independent validation state and production authorization separately.
 
 ## Reuse a pending Review without a dispatch race
 

@@ -74,24 +74,26 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 不要把旧失败卡**原样** `kanban_unblock` 当作修复后复验卡；不改 scope 的重跑会混淆失败证据与新实现证据。失败证据已按轮次分文件隔离时，按下一节原地转复验。
 
-### blocked Verify 原地转复验（同一卡升 R2 门禁）
+### blocked Validate 原地转复验（同一卡取得新轮独立证据）
 
-原 Verify 卡因真实 FAIL / needs_input block（非通道故障）、失败证据已按轮次分文件落盘（R1 报告、交接、run 历史）时，可原地复用该卡作为修复后复验门禁，避免卡片图重排：
+先读原实现卡、blocked 验收卡及最新 run，确认失败证据已分轮保留；不要把一次完成通知当成重建任务图的请求。现行统一 Validate 沿原 Implement → Validate 续接，旧 Verify/Review 链仅按其原契约处理：
 
-1. 建 Fix 卡：allowlist 仅 findings 涉及的文件，body 逐条内嵌 file:line 证据与最小修复要求。
-2. `hermes kanban link <fix-id> <verify-id>` 给原 Verify 卡追加新父边；先加边，后动状态。
-3. 覆盖原 Verify 卡 body 为 R2 范围：逐条核验 finding 真实闭合（新增反例断言存在且通过）＋完整验收矩阵无回归；R2 证据一律用新后缀文件名（如 `verify-*-r2-*`），禁止覆盖 R1 报告与交接。
-4. Fix done 后先按窄修前的路径/hash基线核对实际变更集合、受保护文件和原失败证据，再 `unblock` 原卡；不能只相信作者自报的修改文件与通过数。读回 parents/status、R2 正文与镜像，以及最新 run 的 id/PID，区分“已解除阻塞”“可派发”“实际运行”；dry-run 通过不等于 worker 已启动。R1 的失败 comment、run 历史与报告全部保留，不改判、不删除。
-5. 下游尚未运行且仍依赖原 Verify 的 Review/Closeout 无需重挂。更新其正文镜像并读回：明确 R1 失败报告是历史、R2 报告/交接/候选身份才是当前审查入口，避免 Review 只读默认旧报告而重复裁定同一 FAIL。单列已授权的文档范围补充及 Fix 路径，不能拿旧 C3 allowlist 或旧 Design hash 误判新 Fix 越界。
-6. 用 `hermes kanban show <id> --json` 核对当前卡与后代的真实依赖和状态，并逐字比对正文与镜像；当前 CLI 的依赖数组位于返回对象顶层 `parents`，不是假定嵌套的 `task.parents`。先核实际返回结构，不能因编辑成功就声称门禁已串好。
+1. 优先让原实现卡承载获准的最小修复，allowlist 仅 findings 涉及的路径，正文内嵌 file:line、已闭合项与剩余 delta。已 done 实现卡的重开须使用现有受支持接口，并核对后代是否被重新门禁；只有原卡不能安全续接时才新增 Fix，不默认建修复卡或第二验收阶段。
+2. 原实现卡已是验收卡的真实 parent 时保持原边；新增 Fix 时才用 `hermes kanban link <fix-id> <validate-id>` 追加必要父边。修复期间验收卡保持 blocked，不因实现卡完成就跳过主控校准。
+3. 修复交付后核当前候选身份、路径过滤 diff、受保护字节和原生测试回执，不只信作者的文件清单或 GREEN。将新候选、原始证据入口、逐项 finding 与受影响复验范围写入原验收卡；替换过时的当前候选指针，明确撤销已完成的等待交接指令，历史 FAIL/REVISE 及旧证据仍保留。仅按最终输入适用性复用旧独立结果，不为整理日志重跑无关矩阵。
+4. 逐字读回提交的正文，核 assignee、模型、工作目录、期限和真实 parents；符合恢复条件后才 `kanban_unblock`。用 `hermes kanban dispatch --dry-run --max 1 --json` 确认预期任务，再派发一次并 `show <id> --json` 读取最新 run ID、worker PID 和 status。空 spawn 列表可能是 dispatcher 抢先 claim；以读回事实区分 ready 与 running，不盲目重复派发。
+5. 独立 reviewer 使用本人 scratch 的编译/测试产物运行受影响反例；不得把开发者 binary 或其通过日志冒作本人独立执行，也不得改测试后自签。fresh 指最终候选上的新独立证据，不要求新卡 ID；新增证据用新目录或后缀，唯一正式报告追加事实，不覆盖旧失败。
+6. 尚未运行且依赖原验收的后代无需重挂；只更新其 Kanban 正文中的当前证据入口并读回，不建正文镜像。用 `show --json` 的实际返回结构核必要边与当前状态；只报已核实的阶段、实物变化和生产边界，原生回执、自测通过、独立 PASS 分开陈述。
 
 **重复阻塞计数不会因原地升级轮次而自动清零。** 同一 Verify 卡先后产出 R1、R2 真实 FAIL 时，即使分文件留证并更新 body，第二次 block 仍可能触发 `block_loop_detected` 而进入 `triage`。原地复验前先读现有 block 事件的 recurrences/limit；不要把换标题或新 run 当作新的阻塞预算。已进入 triage 且仍有真实缺陷时，保留失败卡，不用 complete 或数据库修改制造通过，也不无修复重派；用户授权剩余最小 delta 后建立窄 Fix → fresh Verify，并复用从未执行的 Review（先加新 Verify 父边、更新正文，再删旧 triage 父边，最后读回）。fresh Verify 完成不会自动释放仍挂在旧 triage 卡下的 Review，必须核对真实 parents；尚未成功改挂时如实报告审查未启动。
 
-### 退出 `triage` 列：specify 优先，specify 不可用时的窄续接路径
+### 退出 `triage` 列：先保合同，再选受支持的状态迁移
 
-`block_loop_detected` 之后，卡不再接受 unblock / promote / schedule / reassign，直接 `complete` 也可能报 unknown id 或 terminal state——这不是卡损坏或 ID 丢失，不要连续盲试状态动词（`promote` 只接受 todo/blocked，`block` 对 triage 卡直接报 cannot block）。首选退出是 `hermes kanban specify <task-id> --author <orchestrator> --json`，它把卡降级回 todo 交由 dispatcher 重新 promote。
+先读取精确卡的 status、最新 run、parents 和当前正文，区分重复阻塞、真实未修缺口与行政状态问题；不要连续盲试 unblock / promote / complete。状态限制以当前工具帮助和公开接口实现为准，不将某次返回固化成永久能力结论。
 
-**specify 的辅助 LLM 可能持续不可用。** 它靠辅助模型重写标题与正文，模型不可用时连续返回 `ok:false`（典型 reason 为 “LLM returned an empty response”），卡状态完全不变。连续失败两次即停止重发（这不是卡坏了），改走窄续接路径：
+**冻结合同不得用 CLI `specify` 仅为搬列。** 该命令可能调用辅助 LLM 重写标题与正文；事后恢复原文也存在 dispatcher 抢先读取错误合同的窗口。需要保合同续接原卡时，先检查当前受支持接口是否能显式接收原 title/body 并完成所需迁移；已完成实现卡的回修还须检查重开操作是否使后代失效。仅使用现有接口、不修改平台、不直写 SQL，执行后逐字读回 title/body、parents、status 和最新 run。没有合适入口或运行时拒绝时保留 triage，请求最小处置，不换包装绕行，也不自动重建任务图。
+
+以下窄替代链只在原卡确实不能安全承载新候选、且已获相应续接授权时采用；它不是收到 triage 通知后的默认动作：
 
 1. **保留 triage 卡作失败审计**：发 durable comment 写明每次 block 的根因、已落盘的 RED 与失败日志位置、恢复点绝对路径；标 `SUPERSEDED / DO NOT DISPATCH`；不重派、不改判、不清零其 RED、失败日志与恢复点。
 2. **新建窄续接 Implement 卡**消费已保存候选与恢复点，正文写明「不重新恢复输入、不重跑探索、不清零」，内联续接点绝对路径、已落盘部分与仅剩缺口；父卡挂在已完成并通过主控Gate的当前设计卡上。若授权内实现仍在隔离候选而新契约在共享树，明确列出允许逐字同步到候选的契约路径和源SHA，避免源码按新合同实现、身份却继续绑定旧合同。将旧partial manifest标为历史恢复点而非允许修改路径的永久后像：保留旧证据，对获准变更及新增输入生成新的最终清单，不固定旧文件总数；未授权路径仍沿原保护SHA核验。
@@ -102,9 +104,9 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 这条路径用于「实现卡因契约欠定反复 needs_input、但候选与恢复点有效」的情形；不得用它掩盖未修的真实缺陷，也不得用它把同一未修复缺口无限续接。
 
-**specify 会用辅助 LLM 重写标题与正文**，所以冻结正文的卡必须按序做：① 先把现行 body 存成任务目录镜像；② specify；③ 立即 `hermes kanban edit <id> --title "<原标题>" --body "$(<镜像>)"` 把契约正文恢复；④ `hermes kanban show <id> --json` 读回，确认正文逐字一致（比对只对双方 `rstrip("\n")`）、parents 未变、status 已从 triage 变为 ready；⑤ 读回新 run 的 id/PID 与心跳后才称“已重新派发”。
+只有目标本身就是重新澄清需求、且用户允许改写合同时，才考虑 CLI `specify`；不要用“先重写再恢复”搬移冻结卡。确需短期保存正文用于逐字比对时使用当前 profile scratch，不新建任务正文镜像目录；Kanban 仍是唯一状态源。
 
-指定模型（`hermes kanban set-model`）与恢复正文顺序要分开做：先写正文并读回，再恢复派发。`--json` 返回 `ok:false` 且 reason 是瞬时 LLM 错误（APIConnectionError）表示卡未被改动，重试一次是对的；持续超时/跳过则停止重发，不要把“specify 没生效”读成卡坏了。
+先更新并读回唯一当前合同，再恢复派发；模型 pin、范围修订与状态迁移分别核验。dispatch 返回空 spawn 列表既不能证明未启动，也不能证明失败：dispatcher 可能已抢先 claim，须读回精确卡的最新 run ID、PID 与状态再汇报。
 
 通用恢复规则见 [worker-budget-recovery](../worker-budget-recovery/SKILL.md#current-rules)，抽查见其[候选契约清单](../worker-budget-recovery/references/candidate-contract-spot-checks.md)；本节只覆盖 YQuant 看板的旧 triage 退出形状。候选字节/受保护字节/历史证据字节的分清单记账见本 skill 的 `references/candidate-identity-ledger.md`。
 
@@ -279,6 +281,15 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 
 不要把该分支压缩成连续“窄文档修订”循环：每次范围改变必须有新的真实失败证据和用户重锚；同一公开契约反复发生范围漂移时，先向用户汇总 closure ledger，再决定是否继续。
 
+## 源码词表断言失败：先核来源，再裁定测试口径
+
+1. **先取得精确双向差集与来源行号，再讨论扩大白名单。** 对源码提取集合与冻结公开集合分别检查缺项和多项；沿实际分类器/包装器确认内部原因如何投影。内部可能产生某 token，不代表公开消费者承诺原样接受它；不要把递归文本命中等同于可发布错误词表。
+2. **按源码归属排除测试污染，不按 token 名称删词。** 检查提取器是否只剥除了单文件 inline `#[cfg(test)]`，却仍递归扫描独立测试叶及测试目录；先校准生产来源集合，不用 `SYNTHETIC_` 等前缀过滤掩盖来源缺陷，也不为一次定向扫描建立通用语言解析平台。
+3. **区分“来源本轮未改”与“基线测试已证实失败”。** 用精确路径的 `git diff -- <paths>` 核前者；只有实际基线运行及适用输入才能证明后者。未运行基线时如实记录，不把空 diff 追认成历史 PASS 或历史 FAIL，也不为措辞归因重跑无关矩阵。
+4. **冻结旧断言与生产行为冲突时，先请求测试专属例外，而不是修改生产规则。** 若用户批准且公开行为不变，仅在 Design 的精确测试路径/条款及原 Implement、待执行 Validate 正文同步新口径，显式取代该断言的旧禁改限制；其余旧断言与生产文件仍冻结。先更新待执行下游，再更新阻塞父卡，读回后续接原链，不因测试期望修正自动重开 RFC/SPEC 或另建任务图。
+5. **将获准差异锁为封闭的精确集合，并用合法正控证明目标拒绝。** 测试应同时锁定已知差集、公开项无缺失及已知差项未被吸收，不能改成宽泛 subset 或任意忽略列表。比较旧格式兼容与新格式严格拒绝时，先证明同一附件、声明关联及其它前提合法，再只改变目标原因；畸形输入在前置校验早退不能证明目标规则有效。
+6. **把调度恢复与修复验证分开交付。** 更新契约并启动原 worker 只证明恢复执行；仍须取得修改后真实测试结果及最终候选的独立 Validate。保留原红灯，复用未变输入上仍适用的开发自测，不将尚未执行的测试修正方案写成已验证方法或 PASS。
+
 ## Worker 卡预算耗尽的预防：先写测试，再改实现
 
 反复出现「Iteration budget exhausted」且同一冻结缺口反复跨卡时，根因通常不是问题太难，而是 worker 把预算花在**通读与重复定位**上，而非落盘。派卡与续接时按以下顺序约束：
@@ -308,11 +319,27 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 3. **复算证实卡面正确时**：回退 worker 改动并按卡面重派，同时排查自己派卡时为何写出错误答案。
 4. 对比验证还可能揭示「旧发布值本就用了某个口径所以零漂移」——数值零漂移不等于语义已冻结，仍要把隐式口径用测试锁死，防止未来被错误"修复"。
 
+## 守卫顺序与测试前提冲突：先证明可达性，再改测试边界
+
+1. 从真实 public 消费入口沿调用链列出守卫顺序，逐项记录前提、稳定错误码、状态变更与末端副作用；把预期失败点与实际首次失败点对齐。异步发送须证明真实 permit 被调用，分别记录调用、handoff 和首次 poll 计数；入口早返或新候选拒绝不能证明已有在途许可被撤销。
+2. 在测试叶内先证明合法中间态确实建立，再注入目标异常。例如 Ready 需有真实非零 reservation、有效 owner/generation 和原签名绑定；不得清预占、填零账本、回拨版本、伪造 owner、手设 stop 或 mock 整条 native 成功路径来凑到后置分支。
+3. 若前置不变量与目标场景结构性冲突，保留精确失败及源码谓词；没有分支级证据时只称“存在阻断前提”，不要把同名错误码断定为唯一触发点。现金归因、Ready 前提拒绝和末端发送拦截分别取证，不交叉外推；精确前置拒绝不自动满足原后置识别契约。
+4. 只有维持既有验收语义的测试修正才在原 allowlist 内继续。若要改变成功标准，先列 closure ledger：已闭合、仍开放、旧证据适用性、新旧预期与最小边界；同一公开契约进入第三次连续窄修订前先向用户重锚，未确认不改口径、不派发。
+5. 对 Unknown、tombstone、晚到成交等保留义务，先经原 submit/取消/成交消费路径建立非空记录与预占，再注入账户失败并走原拒绝入口，逐项比较完整 record、身份、数量、预占、tombstone 与账本；空集合相等或手插状态不构成覆盖。另经原晚 fill 消费路径证明有效增量只记一次、重复 delta 为零、仅已证实成交释放相应剩余预占，stop 与预算参数仍保持；不要把“拒绝时保留”误写成“后续合法成交也永不释放”。Unknown 保留与 partial 晚 fill 若来自独立 fixture 分支，明确分列，不宣称已覆盖 Unknown 本身收到晚 fill；只有契约要求联通二者时才补同一状态链。复用旧证据须有 exact selector、原生结果及最终候选适用性，开发自测不能替代独立 Validate。
+6. 核实确认工具的真实答复后才写“用户已批准”：使用 `clarify` 时检查 `outcome=submitted`、对应 response 的 `status=answered` 与实际 `user_response`。只有“已提问”提示、落盘路径、取消或超时不构成同意；需要时读取原始结果，但不得从助手摘要或已写入卡面的批准叙述反向证明授权。没有有效答复则保持原边界；合法的工具内用户回答无需再索取一条重复聊天确认。
+
 ## 混合 Python / Rust 回归：先核框架与原执行前提
 
+- 为拒绝类参数化用例维护封闭的 fault × stage 预期表，逐项核原消费者的稳定 typed 出口、公共配置包装和守卫优先级；注册项缺映射应使测试失败，不用 `.get()` 返回 `None` 静默跳过错误码断言。任意非零 native exit 只能证明失败，不能证明到达要求的拒绝分支；未知 fault/stage 也要显式拒绝。
 - 派发固定测试命令前，读取目标文件的测试声明与 fixture：函数式 `test_*`、`tmp_path` / `monkeypatch` 等 pytest fixture 必须用 pytest，不用 unittest 的零收集冒充通过。跨测试文件裸导入的 unittest 套件，复用已验证的 `unittest discover -s <test-dir> -p <file>` 上下文，不通过额外 PYTHONPATH 掩盖入口错误。
 - Python 测试若内部启动离线 Cargo fixture，任务正文必须带上已验证的 `CARGO_TARGET_DIR`、当前 profile scratch `TMPDIR`、项目解释器绝对路径与 cwd；清除 Hermes 注入的 PYTHONPATH/PYTHONHOME，不丢失业务测试确实依赖的环境。不要把项目根 `.venv` 写成子模块 cwd 下的相对 `.venv`。
 - 原生运行出现导入错误、环境缺项或零测试收集且没有新安全拒绝时，主控应纠正错误入口与必要前提，在原四组范围内继续；不要为同一测试目标重复索取审批，也不要改生产代码或削断言迁就错误调用。真实安全拒绝仍按动作级规则停手，不能据本节更换形式等价重试被拒动作。
+
+## 定向 runner：选择范围与原生退出码分别核验
+
+- pytest 的整文件模式与 exact nodeid 模式必须互斥：有 selectors 就只传完整 nodeid，不再追加文件路径，否则 pytest 会连整文件一起收集。先用 `--collect-only -q` 核对实际选择集合，再运行受影响批次；修正 runner 不等于授权扩大测试范围。
+- 分别保存外层 runner 退出码、原生测试退出码、实际收集数与完成计数。外层 timeout / exit 124 而未取得原生终态时，将 native result 记为 UNKNOWN；进度点、局部 passed 或编译成功都不能计作该批通过。
+- runner 修正后仅重跑未完成及受影响 selectors，历史失败与超时证据保留；按最终候选绑定分批证据，不把重复用例累计成新增覆盖，也不因日志整理重跑已适用全矩阵。
 
 ## unittest定向选择：不要同时传整文件与未限定方法
 
@@ -331,6 +358,9 @@ unittest 的 `subTest` 会让一条用例产生多条失败记录，`FAILED (fai
 worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径：
 
 - **通道/模型侧故障**（TLS 握手失败、rate limit、provider 不可达、worker 进程秒退）：这是运行前提问题，不是实现失败结论。换用已实测可用的 provider/model（先做最小只读探针确认任一通道可用），并按任务粒度做 model override，**不修改 profile 的 provider/fallback 配置**。恢复时优先「复用成果 + 只补收尾」，不重建实现链。
+  - **先读指纹再归因**：`APIConnectionError <- ConnectError` 伴随 `stream_opened=false`、请求体已完整序列化（`serialized_request_body_bytes` 非零）且窗口内**没有** 429/`usage_limit_reached`，是传输层故障；只有 429/`plan_type`/配额行才是配额墙。两者恢复动作不同（前者查出口，后者按凭据池/配额处置），把传输故障当配额查会去改优先级、凭据或模型 pin。
+  - **代理端口在监听不等于可用**：Windows 客户端活着但上游节点已死时，经代理访问国内站点 200、境外站点 502 或 TLS `unexpected eof`，而 WSL `--noproxy` 直连正常——这是节点问题，恢复动作在 Windows 侧重启/切换节点，WSL 和平台代码都不改（探针表见 `wsl-windows-proxy-failopen`）。
+  - **在 retries 耗尽前主动冻结并留指纹**：确认是出口故障后立即 `kanban_block(kind="transient")`，在 comment 里写 run id、session、首错类型、已测过的探测结果与恢复条件（例如“节点恢复后先跑一次入口命令，正常再 dispatch”）；同一卡重复 block 会被内核升级到 `triage`，恢复时要走 specify/窄续接路径，不要连试探 unblock。这样下一轮不必重跑同一套诊断，也不会把网络故障记成实现失败。
 - **读 worker 日志时，最后一级 fallback 的错误不是根因**：provider 依次 fallback 时，日志会把每一级失败都打出来（例：目标模型 `403 HTML` → 备用 `429 weekly limit` → 再备用 `402 insufficient balance`），最后一条往往只是“最后一个还剩的通道也挂了”。根因是**目标模型那一级的首个错误**；后面几级只说明备用链也已耗尽。裁定通道故障时按“目标模型首个错误 + 备用链耗尽范围”两段交付，不要把末级 `402 余额不足` 当成根因，也不要因为末级错误而认定某 provider 永久不可用。
 - **通道恢复后复用原卡重派，不新建卡**：worker 因 provider/出口不可达而 crashed、rate_limited 或 retries exhausted 时，卡上没有实现缺陷证据。顺序是：① 用当次探针确认通道真的恢复（“几分钟前还能用”不是证据）；② 清除池侧陈旧状态，否则会以**第二个不同原因**再失败一次并被误归因到模型 pin；③ `hermes kanban unblock <id> --reason "…" ` 把原卡推回 ready；④ `hermes kanban dispatch --dry-run --json` 预检该卡确实可 spawn；⑤ `hermes kanban dispatch --json` 正式派发。卡上的 `model_override`、parents 与既有产物全部保留，不建替代卡；重跑前给卡 comment 写明“只补剩余缺口、禁止重做已完成项”。
 - **探针必须跑在 assignee profile 上**：orchestrator 自己 profile 的一次成功调用不能证明 worker 的通道可用——两者用不同的 model/provider 默认值与凭据池。用 `hermes -p <assignee> chat --model <m> --provider <p> -q '只回复 OK'` 探针，退出码与回复都正常才算该通道此刻可用。
@@ -350,6 +380,7 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - **依赖子卡创建后必须正向读回两项**：父门禁尚未完成时，`hermes kanban show <child_id> --json` 的 `task.status` 应为 `todo`（或有明确人工HOLD的`blocked`，不得`ready`/`running`），且返回对象顶层 `parents` 应包含真实父卡 ID；先核本机返回结构，不假定依赖数组位于 `task` 内。只确认“link 成功”不够——漏传 `parents=` 的子卡会以 `ready` 立即开跑，事后 link 会被 running 拒绝；此时按「reclaim → link → 读回整图确认仅一张卡 running/ready」回收，并审计共享树副作用。
 - **共享树并发写同一路径时，用内容而非 mtime 判断是否被覆盖**：并行卡都可能写 `<instance>/reports/agent-backtest.md`。`ls -la` 的 mtime 变化不等于内容变化，必须用 `git diff --stat -- <path>` 判读：diff 为空 = 内容未变（无害），diff 非空 = 一张卡覆盖了另一张卡的证据，须归因后再定处置。不要因 mtime 变了就判定历史证据被污染。
 - `archive <task-id>` 不等于删除（`archive --rm` 才是删除），也不等于 PASS。对用户明确取消的阻塞验收，先核卡无活跃执行、无待放行下游，留取消原因、`NOT_RUN` 和原门禁不豁免的评论，再归档并精确读回卡片、原 runs 与依赖仍在；不要用 `complete` 释放未通过的生产门禁。该做法不自动授权批量归档或归档用户要求保留的独立轨道。
+- `runs <task-id> --json` 返回**裸数组**（不是 `{runs:[...]}`），而 `show --json` 的 `parents` 在顶层；解析时先按实际结构分支（`rs.get('runs', rs) if isinstance(rs, dict) else rs`）。`AttributeError: 'list' object has no attribute 'get'` 是自写解析错，不是命令失败，不要因此重跑查询或改判卡状态。
 - `unblock <task-id> --reason "<text>"` 是把 blocked 卡推回 `ready` 的标准形状；`block` 的原因是位置参数并需 `--kind`；**`block` 不接受 `--reason` 标志**（报 `unrecognized arguments: --reason`），原因文本直接作为位置参数。
 - `complete <task-id> --summary "<text>"` 可用于**行政性关闭**已被替代链取代的旧卡（摘要须写明“工作由哪张卡完成、为何不重跑”），但不得用它替代独立门禁的 PASS。`--force` 覆盖 live-claim guard（关闭 worker 的 run），适用于"worker 已死、结论已落在报告/证据/comment 里"的收尾；`--result` 与 `--summary` 分工：前者写结论与证据，后者写给下游的交接摘要。
 - **审批门超时 ≠ 已批准**：命令明确返回等待用户超时、未执行时，停止该动作，保留原始命令并说明当前门禁未恢复；不得自行改写参数、归一化Unicode、换执行器或把概括性的业务同意当成本次工具审批。用户明确要求重发审批后，原样重发同一命令到原审批通道；审批成功后读取精确目标的状态、真实parents和正文，区分ready与已有新run的running。首次提交前可用短命令和持久正文镜像减少引用/扫描噪音，但不能在被拒后用改写命令规避审批。
