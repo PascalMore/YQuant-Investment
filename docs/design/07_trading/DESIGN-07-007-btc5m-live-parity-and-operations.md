@@ -4,23 +4,125 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.52；[R25.N当前终态接管](#r25-current-terminal-takeover)最小Design冻结待主控Gate：严格schema/三槽/allowlist/G3/N25闭合，当前必需设计open=0。旧B-N25-01继续运行义务经批准退役，不是producer补齐。direct/helper及四pin本地PASS保留；新接管NOT_IMPLEMENTED，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.53；[R25.CAP声明派生容量](#r25-current-declared-capacity)局部Design冻结待主控Design Gate，设计自查open=0；原Current离线及本地落地PASS保持原范围，只有容量delta待T3/独立T4。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | 依据已独立签收RFC/SPEC R25，首读实测K0后一次物化新轮百分比止损及固定运行参数，仅恢复旧窗 `btc5m-live-1d6a37813fbe4b7e` 到一次另批新窗；最小实现，不重建系统、不续补旧U、不清实际latch。旧材料、作者来源和失败原样保留。 |
-| 作者 / 更新 | YQuant Principal，t_0661b7ef，2026-12-04，Asia/Shanghai（UTC+08:00）；T1 t_dbf0157b/run4412及主控核收来源保留；历史run4373/4379/4395/4396/4406不改判。实际模型按exact session成功API/fallback checkpoint交接，不改profile |
-| 来源 RFC | [RFC V1.40 R25.3c](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)；Pascal批准comment4662，主控19:26确认；K0/B/R及实际硬停不变 |
-| 来源 SPEC | [SPEC V1.41 R25.2e及N25](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)；正常本轮交易/严格claim继续，无法解释现金原失败停新增；不增X或旧款producer |
+| 作者 / 更新 | YQuant Principal，t_f218fd61，2026-12-06，Asia/Shanghai（UTC+08:00）；承接t_16a6afba/run4446，原t_0661b7ef/run4414及历史来源/失败保留；本run实际模型按exact session成功API/fallback checkpoint交Kanban，不改profile |
+| 来源 RFC | [RFC V1.41 R25.3d](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-current-declared-capacity)；Pascal确认完整声明派生容量，不固定40；K0/B/R/20%及实际硬停不变 |
+| 来源 SPEC | [SPEC V1.42 R25.2e.4 / CAP25-01..07](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-declared-capacity)；原S3/F2/A3/Q1及正常本轮claim/原失败门保留，不增X或旧款producer |
 | ROOT / BOT | /home/pascal/workspace/yquant-investment；BOT为其skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits |
 | 历史 | V1.44及旧候选保留，不整体合并；本窗旧宽范围和未跑矩阵不再执行 |
 
 <a id="startup-equity-percent-r25"></a>
 ## R25：启动资金百分比止损与原运行参数的最小接线（2026-12-03）
 
+<a id="r25-current-declared-capacity"></a>
+### R25.CAP Current声明派生容量：唯一活动实现增量（2026-12-06）
+
+#### R25.CAP.1 基线、优先级与数量不变量
+
+本节只承接RFC V1.41 R25.3d与SPEC V1.42 R25.2e.4，**不是重新实现Current，也不是容量/账户/生产PASS**。[原Current验收](../../../data/reports/2026-12-04-btc5m-current-takeover/validation.md)的t_05199ffd/run4429 `PASS_OFFLINE_CURRENT_TAKEOVER`、t_a154b15f/run4431 `PASS_LOCAL_CURRENT_TAKEOVER_LANDING_ONLY`保留；07-008诊断reader线不作Current来源。t_1ad03916/run4445的50声明/40分类仅legacy投影，不是本节正例。开工定位ROOT `27efd65151d76494d92c8e97d8fe1983804f39cf` / BOT `77bffbd073e12c6e0e399952e1a4112f786f43b0`不代替实际dirty字节归属。
+
+下方R25.N的原阶段“待Gate/NOT_IMPLEMENTED”、旧实现清单及N25计划保留历史时点；除本节明确替换的Current数量门外，原schema/三槽/资金/风险/归属约束仍有效。**本次唯一源码/测试范围是CAP.3，不得叠加N.6或其它历史allowlist；唯一新增验收是CAP.4..6，不重跑原Current全矩阵。** RFC/SPEC所写“Design V1.52待T2”为冻结T1交接时点，本V1.53完成该局部承接；不倒改上游只读文件或旧结论。T2自查不代主控Design Gate，T3开工必须先读主控后续Gate结论；存在开放blocker/major/minor即STOP，不自行新建卡。
+
+定义D=`len(validated_S3.declared_orders)`，声明必须完整、格式/去重已核、exact顺序与同attempt绑定；不是从数组重新去重后容忍坏声明，也不是资金净支出D(t)。H是原`HistoryRead.totals`中已证明、去重且非零的token集合。依据原`startup_history.rs::reconcile_account_history`：声明hash匹配→own legs/完整分页→`read_order_execution_observed`与`BoundOrder::validate`→每单一个`ProvenHistoryOrder.token`→按token checked买卖累计/净额→零净额剔除。`fills/history_execution.rs`拒同单own legs不同token/side，`fills.rs::BoundOrder::validate`核maker/signer/hash/token/market/数量，原execution snapshot再核Final；不把其它maker腿或双outcome市场计为第二token。每个H成员至少有一份声明订单，每单至多贡献一token，故`len(H)≤D`。同token多单/单单多fill、未成交Final及净额0只会减少H；卖超/溢出仍拒绝。若实现时出现反例须报告精确源码/输入并STOP，不强套公式或改变归属算法。
+
+Q1的`settled_zero`和`retired_history_claims`各自数值升序、无重复、互不交叠，合计恰覆盖H；**联合合计≤D，不是两个数组各自≤D**。数量不是token成员证明；逐单成交/归属/终态和逐token官方状态/condition/ordered pair/route/链份额仍全部执行。原Strict `startup_settlement.rs::verify_inner`的32不变，禁止全局替换32或增加runtime固定40/50。
+
+#### R25.CAP.2 同一S3的双端接线与原消费者
+
+| 判定点 | 唯一必要修改 / 绑定来源 | 保留的拒绝与提交顺序 |
+|---|---|---|
+| Rust `ValidatedCurrentTakeover` | 新增`pub(in crate::service::predict_fun::account) fn declared_order_count(&self) -> usize`，仅返回bind时已完整核验的`self.safety["declared_orders"]`数组长度；不接受外部capacity参数、不增加存储字段/公共API | S3格式/唯一性、exact `check_declaration`、身份/时效仍由原bind/check负责；私有opaque不能由任意订单列表替代 |
+| Rust `runtime_claims/current_takeover.rs::qualify` | 原`history.len() > 32`唯一替为`history.len() > request.declared_order_count()`，request仍来自原context且已check_identity | 超容量仍原`Refusal::UnknownOccupancy`，不跳逐token核验；await后相同request/cold_required及exact声明再次检查，Q1构造/限长/Final摘要与K0通过后才explained/receipt/stage |
+| Python `_validate_current_facts` | 保持现签名的`safety`参数；原`count <= 32`唯一改为`count <= len(safety["declared_orders"])`，count仍累计两数组 | caller先validate_safety及F2/A3绑定，Q1的safety SHA/binding/old target/数组键集/数值顺序/零量/交叠校验照旧；失败原ValueError→原外层拒绝，不catch降legacy |
+| OBSERVATION | Rust `RestartObservation::from_frame`→`ReadOnlyRestartReader::observe`→原read_account_snapshot/history/qualify→task-local Q1→`verify_preparation`→`_verify_current_preparation`→facts validator；D来自同F2内S3 | 不从argv临时orders取更大D，不从事实行数反推；原read_only/complete/锚/age也必须过；首槽无批准K比较许可 |
+| 唯一final→第二槽 | `materialize_final`先再次verify首槽，完整同S3进入A3.current_takeover_evidence并带Q1 SHA→Rust `for_live/read_for_reconcile`全新冷读→Python FINAL严格validator；D来自该A3的同S3 | 不能另挑更长声明/只复制SHA。exact声明、S3来源读回及A3/Q1 SHA绑定全保留；失败无activation/CAS/controller交接 |
+| seed | 同opaque批准进入RunContext及ControlledLiveOptions→原Broker `seed_predict`→新冷history/qualify/facts，再比同A3/Q1与K0 | 不复用首/第二槽热cleared；通过才baseline/commit，opening_claim_cash=0/P0；失败不commit且原新增签名/首次poll/POST=0；不启动真实controller |
+
+S3/F2/A3/Q1版本、闭键集、canonical+LF/hash、原cash/gas/空仓空挂单/有限人工责任/旧窗与新窗身份均不变。300秒、Q1≤32768 / S3≤49152 / F2≤65536 / final≤131072原raw字节和适用读取/分页/响应/更严时间预算全部保持；数量合格不承诺任意规模成功，不截断/清历史/删声明/加分页平台/检查点/换RPC。20%、K0/R/独立B、防重放/真实latch/HOLD不变，无资金或发送算法delta。
+
+#### R25.CAP.3 精确源码/测试allowlist及G3
+
+下表路径**全部相对BOT**；仅T3后续实现授权，不是T2改代码许可。当前行数为本卡只读定位；上界是总行数，不要求用足；新测试不依赖真实账户/旧私密投影。除列明业务3处、4个selector赋值外，其余仅cfg(test)/测试。需要新增范围或超过上界先报主控，不删断言/注释求绿。
+
+| 精确路径 | 当前→上界 | 唯一职责与可改span |
+|---|---|---|
+| `src/service/predict_fun/account/runtime_claims/current_takeover.rs` | 99→120 | CAP.2数量guard与cfg(test)注册下述同目录tests叶；不改token证明/receipt/stage |
+| `src/service/predict_fun/account/manual_restart_1d6a/current_takeover.rs` | 175→190 | 仅上述私有`declared_order_count` accessor，不改bind/schema/资格分流 |
+| `tools/predictfun/btc5m_startup_equity.py` | 493→510 | 仅facts联合数量门及直接说明，不改公式/其它schema/来源读回 |
+| `src/service/predict_fun/account/runtime_claims/current_takeover/tests.rs`（新） | 0→500 | colocated数量map恶意D+1、原UnknownOccupancy及无receipt/explained/stage的接缝断言，`cap25_`前缀 |
+| `src/service/predict_fun/account/manual_restart_1d6a/current_takeover/tests.rs` | 173→185 | 仅注册/导出下述capacity_tests叶，不改N25旧fixture或旧结论 |
+| `src/service/predict_fun/account/manual_restart_1d6a/current_takeover/capacity_tests.rs`（新） | 0→1100 | test-only可变D/H的原raw REST/RPC fixture、相同订单多fill/净额及归属反例、绑定/字节边界；复用原SyntheticTransport/冷trader，不复制qualify/对账算法；测试名`cap25_` |
+| `src/service/predict_fun/account/manual_restart_1d6a.rs` | 659→665 | 仅现cfg(test) helper re-export增`capacity_fixture`；无业务行为/数据结构修改 |
+| `src/bot/runtime/live_control/tests/startup_history/startup_equity/current_takeover.rs` | 541→950 | 原`n25_entry_native_probe`增加capacity case并接上述raw fixture；保持observe/verify/seed真实路径、RPC/REST及副作用计数；只增定向case，不重写原runtime矩阵 |
+| `tools/predictfun/tests/test_btc5m_startup_equity.py` | 607→680 | 原`test_r25_original_launcher_native_read_read_seed`最小接capacity route/参数或提取原同等helper供新测试调用；仅`test_r25_actual_public_identity_and_ordinary_binaries`中直接旧HEAD/pin断言同步当前实值，不改其它历史证据 |
+| `tools/predictfun/tests/test_btc5m_declared_capacity.py`（新） | 0→1100 | CAP25联合数量/严格schema/资源/原launcher↔native全链/四pin定向回归；复用原prepare helper，`test_cap25_`前缀；缺必需native/release环境必须失败，不静默skip |
+| `tools/predictfun/local_signer.py` | 824→830 | 仅顶层`RECONCILE_BINARY`及`RECONCILE_SHA256`两个赋值span，更新CAP.6新reader制品 |
+| `tools/predictfun/btc5m_control.py` | 2355→2361 | 仅顶层`LIVE_BINARY`及`LIVE_BINARY_SHA256`两个赋值span，更新CAP.6新main制品；其它字节不变 |
+
+raw容量fixture不扩`startup_history_tests.rs`的固定11组/22单，也不改其归属实现：在新test-only叶生成有声明对应的原order/matches/market及RPC响应，允许包装原transport；`capacity_fixture(declared_count: usize, token_count: usize, class: &str)`为async cfg(test) helper，class只用于`zero/retired/mixed`合成分类，返回`(PredictFunTrader, Arc<controlled::r16_fixture::Facts>, Vec<String>)`，最后一项为完整声明。由现cfg(test)导出供原probe用，非生产API。原probe在原`runtime`分支选择前识别`current-capacity-32/40/41/50`，调用同D=50/mixed fixture，不误落原固定22声明case；原R25_RESPONSE继续回传完整orders。新runtime tests由Current叶本地`#[cfg(test)]`注册；capacity_tests由现request tests用显式`#[path = "capacity_tests.rs"]`注册并重导出helper，不扩其它父模块。原native probe完整selector为`bot::runtime::live_control::startup_history::startup_equity::current_takeover::n25_entry_native_probe`，仍是ignored stdin bridge，不创建新runtime或新公开入口。
+
+G3：三个业务叶及测试叶≤1200；659行父只增测试导出。2355行control属1201–2400受控区，本次只换两个赋值，无功能扩张/职责增长；下一实质扩展前仍需职责/增长/拆分说明及独立Review，本次不得越2400或改LIVE_PATHS。原大文件/算法均零增长。不修改`test_btc5m_control.py`（2621行，混含历史清单与旧pin）；必要当前身份回归已在上述607行叶中覆盖，旧审计原件/断言不批量重写。Rust全lib cfg(test)编译可只读覆盖其它叶，不授权其修改。RFC/SPEC、Cargo.toml/lock/依赖、Strict32、startup_history/fills、launch/guard/config/activation、所有旧ELF/manifest和范围外`skills/infra/design-gate-audit/SKILL.md`dirty均排除；不清理/不归因此链。
+
+#### R25.CAP.4 CAP25原消费者/反例矩阵（计划，非实测结果）
+
+新raw fixture固定同一完整D=50有序声明，用未成交已Final声明补足H=32/40/41；H=50边界每单各一token。测试中的50只是输入，不是runtime常量。选择短但合法的合成token/market/ID以保证完整Q1和final实际预算内；**必须记录四类raw实际字节数、耗时、原请求计数和每槽Q1 SHA**，不得缩字段/裁事实/抬预算。分类分别覆盖全settled_zero、全retired及混合；retired仅经济退休，不造paid或增加I。
+
+| 编号 | 固定最窄测试接缝 / 真实消费者 | 断言与原拒绝归属 |
+|---|---|---|
+| CAP25-01 | 新`capacity_tests::cap25_` raw fixture→原read/history/qualify；新Python `test_cap25_`消费其真实Q1；同D=50的H=32/40/41/50 | 全合法且资源内四正例不得因32/40拒绝；至少H=41、H=D经原observe→verify_preparation/materialize_final→read2/FINAL→seed。数量D+1只在colocated恶意map / Python facts接缝注入，断言Rust UnknownOccupancy / Python ValueError，无部分成功 |
+| CAP25-02 | 同fixture参数化两分类；Python在合法原Q1基础上恶意注入联合D+1（每数组各≤D） | 联合D成功，联合D+1拒绝，重复/跨数组交叠/数值乱序拒绝；数量接缝不是原成员归属全链正例 |
+| CAP25-03 | 原raw同token多单/单单多fill，买卖相等/未成交Final/非零净额；卖超/溢出输入经原history聚合 | H只按非零净token计；零净额/未成交不出Q1行，但原逐单调用有计数。净负或溢出为原`HISTORICAL_INVENTORY_CONFLICT` / `HISTORICAL_INVENTORY_OVERFLOW`，不得以gross覆盖；原数值排序及Python乱序拒绝 |
+| CAP25-04 | 原raw订单owner/hash/market/token/side/route/condition、未知旧单/未Final/缺页/同单多token；另S3重复/缺项/顺序/替换及Q1零量/重复/交叠 | 数量≤D也必须拒绝。BoundOrder错identity为原`ACCOUNT_MISMATCH/reconcile_order/ORDER_IDENTITY_MISMATCH`；own-leg冲突内层为`ACCOUNT_MISMATCH:LEG_IDENTITY_MISMATCH`，若原execution降为Unproven则外层原`RECONCILIATION_REQUIRED:HISTORY_NOT_CLOSED`，不改错误映射。未知旧单原`RECONCILIATION_REQUIRED:UNEXPLAINED_HISTORY`；市场/token对冲突原`TOKEN_MISMATCH`；声明/shape漂移ApprovalDrift，Q1零inventory原UnknownOccupancy / Python `ValueError(RESTART_APPROVAL_DRIFT)`。逐项按原生层/外包装分列，禁止只assert任意异常 |
+| CAP25-05 | 同≤D合法机器事实，分别构造Q1/S3/F2/final原raw上限+1；原reader超时及必要读取预算/不全 | 各原限长消费者拒绝，不用未知键/schema错先失败代超字节。合法小正控后测超字节；Q1限长/绑定原ApprovalDrift，Python原ValueError；其它按原出口。超时复用只读`test_reconcile_failure.py::test_a_timeout_fails_closed_without_leaking`及`::test_the_reader_is_invoked_once_with_the_fixed_contract`，再在新capacity测试接同300秒参数验证一次超时→`LAUNCH_FAILED/reconcile/READ_FAILED`、无final/后续槽；仅替subprocess timeout，不伪装native完整链。必要读取不全经raw分页故障，原PAGE_CAP/FACT_INCOMPLETE等typed拒绝，禁止扩大预算或自建计时器 |
+| CAP25-06 | 复用`test_r25_original_launcher_native_read_read_seed`及原ignored probe，新增current-capacity-41/current-capacity-50 route；只替raw transport/clock/合成凭据和fake controller | 两原reconcile槽与seed分别fresh trader/冷scope并真正读/qualify；三槽H/Q1逐项、canonical+LF SHA及K0相等，唯一final、P0/opening_claim_cash0、成功stage/commit。不能mock整个reconcile/qualify/seed或拼成功Q1；假的启动回调只调用原seed probe，不启动真实controller；容量测试无需任何fake交易POST正例 |
+| CAP25-07 | 上述同一全链case分别在observe、Python物化前、verify、seed注入声明漂移（缺项/改序/换同长度列表）；容量+1接缝另记层级 | 首槽失败0物化/0次槽；Python final或read2失败0activation/CAS/controller；seed失败0baseline/commit/新签名/首次poll/POST，fake controller已到seed则真实记1。各槽原ApprovalDrift/UnknownOccupancy或Python封装拒绝；数量+1 map/facts层与完整链先归属失败分开。保留K0±1atom/过期/硬停/Strict32和缺proof拒绝的适用旧证据，不重跑无关N25/runtime组合，不将Current错误降为Strict |
+
+**D+1分层。** 在已证明不变量下，不存在“全部订单归属合法且H=D+1”的完整链输入；不得为凑上界反例新增声明、绕过BoundOrder或把资源失败写成容量失败。map/facts数量门注入证明本guard拒超界；完整链额外foreign token/未知旧单证明原归属门更早拒绝，两份结果分别命名/报告覆盖。Python无独立token白名单，由同S3绑定及真实Rust producer原成员证明供给；不能把Python手造foreign行拒绝当原native归属证明。
+
+#### R25.CAP.5 RED/GREEN定向命令与隔离前提
+
+T3先用本人scratch保存**仅必要公开源码/测试的前像**，在隔离副本加入最窄CAP25测试取得首RED；不得回退共享源码、git checkout或借旧real账户投影。Rust固定32的RED应命中原UnknownOccupancy，Python旧32的RED应命中原facts数量检查；setup/编译/资源错不能算容量RED。然后共享树仅CAP.3最小修改→同用例GREEN→必要affected。T4审T3原RED输入/命令/拒绝位置，独立运行最终候选必要GREEN，不重复取RED或全量历史套件。
+
+每个执行者以`ROOT=/home/pascal/workspace/yquant-investment`、`BOT=$ROOT/skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits`、`WORK=<本人scratch>/btc5m-capacity-<本task-id>`设置私有home/tmp；测试target为`$WORK/test-target`，release为**另一个新空**`$WORK/release-target`。以下每行是**单独原生调用的argv尾部**，cwd=正式BOT；不能把测试/构建拼进复杂shell/聚合审计runner。前像RED仅将源码只读挂载源改为本人副本，仍不写共享树；最终GREEN/release只读挂载正式源。cargo统一`--locked --offline`，Python统一ROOT/.venv/bin/python `-B`、清PYTHONPATH/PYTHONHOME、`PYTHONDONTWRITEBYTECODE=1`、禁pytest缓存。
+
+固定bwrap前缀必须含`/usr/bin/bwrap --unshare-net --unshare-pid --die-with-parent --clearenv`，系统动态库只读、`/proc`及`/dev`；正式`BOT/src`、Cargo.toml/lock、既有Cargo bin/registry与Rust toolchain只读；仅本人WORK可写，`HOME=$WORK/home TMPDIR=$WORK/tmp CARGO_TARGET_DIR=<对应target> CARGO_HOME=/home/pascal/.cargo RUSTUP_HOME=/home/pascal/.rustup RUSTUP_TOOLCHAIN=stable PATH=/home/pascal/.cargo/bin:/usr/bin:/bin`，`--chdir "$BOT"`。Python消费者另只读挂载项目venv、必要公开.py/测试/原纸面fixture与public identity清单中的公开源/文档、当次两ELF；真实Git仅HEAD/ref/packed-refs/submodule指针及所需元数据只读以取真实HEAD，不挂config/index/hooks/凭据。**禁止整个ROOT/BOT/home/config目录无差别挂载，禁止真实.env/activation/keyring/socket/DB进入沙箱。** 使用既有隔离先例的最小公开挂载清单，执行前核可达性；隔离/离线依赖失败STOP，不联网安装或换RPC/工具绕过安全拒绝。记录展开后的exact argv/cwd/native exit而非只报告下面模板。
+
+```text
+/home/pascal/.cargo/bin/cargo test --locked --offline --target-dir "$WORK/test-target" --lib --no-run --message-format=json
+/home/pascal/.cargo/bin/cargo test --locked --offline --target-dir "$WORK/test-target" --lib cap25_ -- --nocapture
+"$ROOT/.venv/bin/python" -B -m pytest -q -p no:cacheprovider tools/predictfun/tests/test_btc5m_declared_capacity.py -k 'not selectors'
+"$ROOT/.venv/bin/python" -B -m pytest -q -p no:cacheprovider tools/predictfun/tests/test_reconcile_failure.py::test_a_timeout_fails_closed_without_leaking tools/predictfun/tests/test_reconcile_failure.py::test_the_reader_is_invoked_once_with_the_fixed_contract
+/home/pascal/.cargo/bin/cargo build --locked --offline --target-dir "$WORK/release-target" --release --bin btc5m_reconcile --bin polymarket-toolkits
+"$ROOT/.venv/bin/python" -B -m pytest -q -p no:cacheprovider tools/predictfun/tests/test_btc5m_declared_capacity.py -k selectors
+"$ROOT/.venv/bin/python" -B -m pytest -q -p no:cacheprovider tools/predictfun/tests/test_btc5m_startup_equity.py::test_r25_actual_public_identity_and_ordinary_binaries
+```
+
+上述新Python叶中只有四selector测试函数名含`selectors`；identity旧测试另一次独立执行，不被`-k selectors`过滤。首条Cargo JSON的`compiler-artifact`中target kind lib、profile.test=true、executable非空才可选为`R25_NATIVE_TEST_BINARY`，不可依赖test executable的通配/最新时间。Python capacity全链测试须使用该binary；原桥自行调用`--ignored --exact bot::runtime::live_control::startup_history::startup_equity::current_takeover::n25_entry_native_probe --nocapture`，由`N25_RUNTIME_CASE`仅选择合成case。release落地后`R25_LIVE_BINARY`/`R25_RECONCILE_BINARY`设为CAP.6新目的地，用真实新selector，不把cfg(test) executable称普通release。
+
+测试filter必须实际命中新例、不得0 tests或全skip；按实际native输出分列计数。CAP25 timeout用例须同时assert调用timeout仍300和失败副作用，不能只静态搜索常量；Q1/S3/F2/final逐项超原raw上限1的用例须先确认原合法shape/hash、再进入对应限长判定，精确记录拒绝层。Strict32/原风险/direct/helper未改输入复用原独立证据，必要直接分流静态核对不冒称新执行。原通用Markdown工具已知fragment路径误报及SPEC durability表头4/数据5列旧问题保留披露，T1的165项仅T1自查；T2定向静态通过不等于全文ALL CLEAN或业务GREEN。
+
+#### R25.CAP.6 双普通release、恰四selector与独立落地验收
+
+顺序冻结：源码/测试GREEN→正式绝对BOT路径下只读源/禁网/clearenv/私有HOME/TMP/本人fresh release-target普通locked+offline构建→核编译期路径及原入口身份→排他复制两个新制品并核源/目标原生SHA→仅四赋值更新→真实消费者正/负控。新目录唯一为ROOT的`data/reports/2026-12-06-btc5m-declared-token-capacity/evidence/artifacts/capacity-v1/`，两个叶名分别`btc5m_reconcile`、`polymarket-toolkits`；若目的已存在/符号链接即STOP，不覆盖、不另起v2目录。SHA只能来自实际构建/文件工具，不预填；`cp --no-clobber`前后核普通文件/可执行/非symlink及源目标相同，不改权限/旧制品/历史manifest。
+
+| selector所在文件 | 唯一赋值目标 | 必需真实消费者 |
+|---|---|---|
+| `tools/predictfun/local_signer.py` | `RECONCILE_BINARY`→上述新`btc5m_reconcile`绝对路径；`RECONCILE_SHA256`→该文件实际SHA256 | 原`reconcile_account`固定reader前门；路径/SHA分别负控，凭据加载/认证/dispatch均0，原`RECONCILIATION_INPUT`拒绝 |
+| `tools/predictfun/btc5m_control.py` | `LIVE_BINARY`→上述新`polymarket-toolkits`绝对路径；`LIVE_BINARY_SHA256`→该文件实际SHA256 | 真实`public_identity({}, live=True)`/当前ROOT与BOT HEAD和公开files SHA；路径/SHA分别负控，原`CONTROLLED_MODE/identity/CANDIDATE_IDENTITY`拒绝 |
+
+reader pin负控保留真实`reconcile_account`入口及真实pin校验，用本人scratch纸面公配/输出目录与合成`YQUANT_PREDICT_FUN_TOKEN`通过原环境前门；仅替REPORT_ROOT到该scratch及将`_read_owned`/child dispatch设置为一经调用即失败的计数sentinel，不真实加载凭据，不mock环境/公配/identity/pin检查。四负控分别进程隔离，确认不是缺env/公配错误提前挡住。保存修前两Python前像；精确定位顶层四Assign字节span，排除它们后其余字节必须相同，不能只用AST等价声称范围合规；不改LIVE_PATHS或identity算法求绿。双ELF各自`--help`应native0及原Usage标记，真实public identity不得stub。核新target产生的两depfile确实指向正式BOT/src/Cargo输入，不把scratch源码编译出来的可运行ELF称可部署；有错诚实标`BUILT_ISOLATED_NOT_DEPLOYABLE`并STOP本地绑定。仅核本次必要源/目标及编译期路径，不重放旧被拒聚合hash审计、不建设新审计平台；原生argv/cwd/native exit有效。
+
+T4独立fresh沙箱读最终候选/两新ELF/真实新selector，复核原RED与最终GREEN绑定、CAP25原消费者和四selector逐项负控；空环境原reader应在真实凭据读取前沿原`ENV_CONFLICT/env/API_SOURCE`拒绝，不调用凭据加载器、不真实读取账户。不启动controller/服务，不认证/签名/交易/撤单/转账/兑付；测试替身仅合成。构建成功/帮助页/身份正控不等于账户资格。T3仅`IMPLEMENTED_PENDING_INDEPENDENT_VALIDATE`，T4只可裁离线容量/本地绑定范围；账户**NOT_ESTABLISHED**、生产**NOT_AUTHORIZED/HOLD**。源码回退、selector恢复、服务/生产动作均不自动执行；失败保留旧制品/四pin前像和HOLD，交主控裁定，不清历史。
+
+本T2只改本Design局部及必要元数据/互引；不产重复报告或data/tasks镜像、不改上游/代码/测试/selector/制品/skill。管理与自查结果仅Kanban；后续必要结果仅本次`data/reports/2026-12-06-btc5m-declared-token-capacity/`，临时本人scratch。所有阶段禁止Git写/index/ref/checkout/reset/stash/clean/restore/commit/push/merge、其它项目尤其yq-yinglong、平台/Hermes/profile/fallback/权限/代理/凭据/调度/生产DB/schema变更；安全拒绝停止被拒动作和依赖分支，不换工具/解释器/执行者重现，必需缺口block。旧拒绝/失败不改判。
+
 <a id="r25-current-terminal-takeover"></a>
 ### R25.N 本轮当前终态接管：获批收敛后的最小Design（2026-12-04）
 
 #### R25.N.1 结论、范围与历史裁定
 
-**结论：本轮必需设计open=0，最小Design冻结，等待主控三层/Design Gate；不是实现或账户PASS。** Pascal已批准comment4662的收敛，主控19:26替换活动任务书。取消“seed后迟到旧款自动唯一归属后继续”要求；保留当前事实+有限人工接管，取消旧13付款proof硬前置、不清旧U/真实latch。正常本轮成交/严格claim继续且只计一次；无法解释现金在成功account_read/credit前沿原失败门停止新增、人工核对，不自动恢复/重启、不热改K0/B/R/额度，不擅增撤单/强平/付款。
+**历史run4414结论（原Current，非当前容量阶段）：本轮必需设计open=0，最小Design冻结，等待主控三层/Design Gate；不是实现或账户PASS。** Pascal已批准comment4662的收敛，主控19:26替换活动任务书。取消“seed后迟到旧款自动唯一归属后继续”要求；保留当前事实+有限人工接管，取消旧13付款proof硬前置、不清旧U/真实latch。正常本轮成交/严格claim继续且只计一次；无法解释现金在成功account_read/credit前沿原失败门停止新增、人工核对，不自动恢复/重启、不热改K0/B/R/额度，不擅增撤单/强平/付款。
 
 run4413/comment4661的B-N25-01真实缺口保留：旧cleared经济结果、现金census及本轮closed owner不能独立给迟到旧款赋旧窗身份；新DTO不生产缺失事实。本次只撤销该自动继续能力的必需性，不证明旧producer已具备，不把旧blocked改为业务PASS。R25.N.4专存当时分析，不再是活动实施义务。
 
@@ -80,7 +182,7 @@ run4413写入前历史SHA：RFC V1.38=`12c5c2fcc51bbd2d99ff41abc08eb3fdaa3833da7
 
 冻结不变量：q=10^12atoms，R=q*floor(K0*bps/(10000*q))，checked整数/floor0/overflow/镜像漂移拒绝；bps=2000；B独立默认66872000000000000002atoms，不取min(R,B或20USDT)，不继承旧U。启动前旧款只在K0；首读后到seed前现金±1atom拒绝。运行有效账`cash_account=K0−D+I`，P=I−D+V=E−K0；无法解释现金读失败，不猜收益/扩额度，不增X。P≤−R等号sticky停，反弹不解锁。supervised 1..21600秒、unattended 1..86400秒、原双时钟/有效期/防重放/一次交接/硬停不变。首读→唯一final→独立read2→preflight/activation读回/guard CAS→至多一次controller→seed→门，不加第三reconcile。
 
-#### R25.N.6 最小Implement allowlist、真实判定点与G3
+#### R25.N.6 原Current历史Implement allowlist、真实判定点与G3（本容量阶段不执行）
 
 以下是**后续离线Implement候选**唯一源码/测试范围，不是本卡代码授权；须先经主控Gate。路径相对BOT，`account/`缩写如N.2。每行“当前→上界”为总行数，不是要求用足；新叶不改外部API、不加依赖。一个串行实现卡即可，禁止多卡同时写这些接缝。直接/helper/receipt/四pin、公配/guard/activation、网络授权和真实账户仍不在此允许范围。
 
@@ -113,11 +215,11 @@ run4413写入前历史SHA：RFC V1.38=`12c5c2fcc51bbd2d99ff41abc08eb3fdaa3833da7
 
 #### R25.N.7 精确wire、原生资格算法与两端映射
 
-权威逐字schema为SPEC V1.41 R25.2e.2（O/N/S3/F2/A3/Q1及OBSERVATION/FINAL完整闭键集），本节直接引用而不复制第二套字段。Python常量/validator与Rust严格键集必须对同raw进行正反例比对：safety=`btc5m-restart-safety-facts/3`、frame kind=`btc5m-startup-observation/2`、final=`btc5m-manual-restart/3`、facts=`btc5m-current-takeover-facts/1`。原strict /2+/1+/2留原完整proof，不optional化、不删其原拒绝。A3的risk flatten集合仅把旧两proof字段替为current_takeover_evidence/current_takeover_facts_sha256；共同ApprovalWire与percent风控字段不损失。F2的5键不变但安全版本同配；未知/错配/混形/重复键先拒绝，不catch降级。S3人工主体/确认时间/scope/source_evidence与Q1机器事实分源；source文件仍由原Python受控目录逐字校SHA/owner/symlink/≤16项及1MiB单件、4MiB合计，Rust不另建文件reader，负责语法/绑定/时效与机器反证。总300秒/单读及原分页/age门均不增加。
+权威逐字schema为SPEC V1.42 R25.2e.2（O/N/S3/F2/A3/Q1及OBSERVATION/FINAL完整闭键集），Current数量由R25.2e.4及本Design CAP.2替换旧32，其余逐字契约保持；本节直接引用而不复制第二套字段。Python常量/validator与Rust严格键集必须对同raw进行正反例比对：safety=`btc5m-restart-safety-facts/3`、frame kind=`btc5m-startup-observation/2`、final=`btc5m-manual-restart/3`、facts=`btc5m-current-takeover-facts/1`。原strict /2+/1+/2留原完整proof，不optional化、不删其原拒绝。A3的risk flatten集合仅把旧两proof字段替为current_takeover_evidence/current_takeover_facts_sha256；共同ApprovalWire与percent风控字段不损失。F2的5键不变但安全版本同配；未知/错配/混形/重复键先拒绝，不catch降级。S3人工主体/确认时间/scope/source_evidence与Q1机器事实分源；source文件仍由原Python受控目录逐字校SHA/owner/symlink/≤16项及1MiB单件、4MiB合计，Rust不另建文件reader，负责语法/绑定/时效与机器反证。总300秒/单读及原分页/age门均不增加。
 
 `ValidatedCurrentTakeover`只含规范S3、O/N绑定、安全SHA、声明、Observation/Final(expected摘要)；不含热余额/13付款/人工机器资格。`Qualification::{Strict,Current}`作为原opaque内部封闭sum type，两个variant不会互换；同final实例穿Python final→native parse→main的两既有字段→Broker。K0=cash_atoms、R=remaining_loss_atoms、B=budget_atoms/RunParameters.budget、n=max_loss_bps、模式/时长/started/deadline沿原percent校验/Controller绑定/check_window同值。Q1为当次机器结果，不从S3填current facts。
 
-新资格只在原Startup未commit scope执行，构造方式如下；函数名为新私有叶的冻结职责名，不宣称已存在实现：
+原Current资格只在原Startup未commit scope执行，下列为保留算法（仅数量按CAP.2修订）；原Current已落地基线见CAP.1，不重新列为待实现：
 
 ```text
 context_request := exact current opaque from observation XOR final approval
@@ -128,7 +230,8 @@ if current && required:
     read original account/cash/gas/orders/positions + complete bounded necessary history
     history: original declared owner/order final/reconcile_economic_order, fee/net and checked totals
     observed must have no live positions/open orders; every residual history token has official terminal result
-    for each nonzero history token, sorted numerically, count<=32:
+    D := len(the same validated and exact-bound S3.declared_orders)
+    for each nonzero history token, sorted numerically, total_count<=D:
         original official_settlement + market_for_token; exact market/condition/yes/no/owner/route
         original ChainRead.token_identity and position_balance at this slot's fixed canonical block
         refuse unresolved, nonstandard route, unknown inventory, current unclaimed/owed/inflight obligation
@@ -154,7 +257,7 @@ else: original committed history and ordinary runtime semantics; do not re-quali
 
 原`live_control.rs::check_locked:621–715`在State锁内要求account_read、刷新风险、检查halt/stop/deadline/latch；RESERVE和签名/发送前许可均消费此状态。`with_send_permit:1070–1140`锁内复核receipt/generation/预算/风险直到首次poll，故失败后的新许可/新POST=0；已发/Unknown不倒改，原预占/tombstone/晚fill仍保留。`credit_claim/promote_pending_claim:1414–1477`的正常本轮claim幂等与CASH_PENDING→Ready恢复只限原合法claim，不成为账差自动恢复口；`project_window/refresh_live_risk`继续P=I−D+V、P≤−R sticky。本轮正常成交/合法claim核对成功仍可继续，不是任何现金变化都停。没有新X、旧款归属、账差配平或只报告层扣收益的实现工作。
 
-#### R25.N.9 N25定向验收与执行顺序（全部新例NOT_RUN）
+#### R25.N.9 原N25历史定向验收与执行顺序（原阶段NOT_RUN，不是本容量重测清单）
 
 | SPEC编号 | 冻结test/probe及真实消费者 | 精确可证伪预期 |
 |---|---|---|
@@ -2563,6 +2666,7 @@ controller 仅在 `read_live_context` 已验伴随记录后，从原固定 attem
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.53 | 2026-12-06 | t_f218fd61容量局部Design：配RFC V1.41 / SPEC V1.42 R25.2e.4，冻结CAP.1..6的单订单/单token不变量、同S3双端声明数量门、精确最小源码/测试allowlist、D+1分层及CAP25原消费者/资源负例、隔离命令、双普通release/四selector闭包。原Current已验基线与旧失败保留，不重做N25或改Strict32；T2自查不代主控Design Gate/T3/独立T4或账户/生产PASS，HOLD保持。 |
 | V1.52 | 2026-12-04 | t_0661b7ef/run4414续接：按Pascal批准comment4662收敛，旧继续运行义务退役而非补齐producer；配RFC V1.40 / SPEC V1.41冻结S3/F2/A3/Q1、三槽当前资格、精确allowlist/cfg(test)/G3/N25，保留正常本轮claim/原守恒与失败门，当前必需设计open=0待主控Gate。无业务构建/测试/账户/生产通过；新接管NOT_IMPLEMENTED，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED/HOLD。 |
 | V1.51 | 2026-12-04 | 历史t_0661b7ef/run4413受限T2：R25.N记录当前机器producer/三冷接缝/原runtime与发送门审计，B-N25-01旧窗到现金腿的权威归属producer未闭合；新schema/exact allowlist/G3增长及cfg(test)集合未冻结，设计阻塞，不派Implement。RFC V1.39/SPEC V1.40仅同步状态/来源；T1政策及历史证据不变，无业务执行/账户/生产通过。 |
 | V1.50 | 2026-12-04 | t_72c25545/run4406：R25.D冻结标准direct CTF三腿、CTF-only历史code及原预算、最小叶/测试桥/fixture allowlist和G3、DCT25及新6+原7真实raw回归；4694431原函数级native RED=Ok(None)，设计open=0。RFC V1.37/SPEC V1.38同步；helper/四pin落地保留，生产HOLD。 |

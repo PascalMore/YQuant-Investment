@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.40；[R25有限人工接管](#r25-current-terminal-takeover)，配套SPEC V1.41 / Design V1.52；本次获批收敛为无法解释现金变化即停新增，T2严格schema/最小allowlist已冻结，待主控Design Gate，非实现放行。direct/helper及四pin本地PASS保留；新接管NOT_IMPLEMENTED，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.41；[Current声明派生容量](#r25-current-declared-capacity)，配套SPEC V1.42；已有Current离线及本地落地结论保留，仅容量delta待既有T2 Design续修、T3及独立T4。Design V1.52为原能力基线，不是本次容量设计通过。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | Pascal 2026-12-03要求以启动实测资金为新轮起点、20%止损，并配置亏损率/是否值守/运行期限；明确 Full Flow。R25 是新风险政策，不是补旧 U 或清除旧硬停。当前恢复对象仍仅旧窗 `btc5m-live-1d6a37813fbe4b7e` 接至一次另批新窗，不自动扩到其他窗。 |
-| 作者 / 更新 | YQuant Principal；2026-12-04，Asia/Shanghai（UTC+08:00）；t_0661b7ef续接，Pascal“好的 同意”批准comment4662收敛方案，主控comment4663固化；run4413及B-N25-01来源缺口保留历史，不改判已补producer。实际模型按exact worker_session_id成功API/fallback checkpoint交接，旧混合来源不改写 |
-| 对应 SPEC | [SPEC V1.41 R25.2e](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)冻结当前终态、人工信任、严格版本及原账户失败停新增边界 |
-| 对应 Design | [Design V1.52 R25.N](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)冻结三槽资格及最小实施闭包；旧proof三冷准入是历史，不据旧allowlist派本轮Implement。三文件存在不等于Design Gate通过 |
+| 作者 / 更新 | YQuant Principal；2026-12-06，Asia/Shanghai（UTC+08:00）；t_16a6afba/run4446，Pascal已批准完整声明派生容量窄修；旧决策、失败及混合模型来源保持，实际本run成功API/fallback checkpoint见Kanban |
+| 对应 SPEC | [SPEC V1.42 R25.2e.4](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-declared-capacity)冻结声明边界、跨语言同源及容量反例；R25.2e其它准入/风险不变 |
+| 对应 Design | [Design V1.52 R25.N](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)仅为已落地原能力基线；本次容量接缝/allowlist由既有T2局部续修后冻结，不能按旧固定32或旧全量allowlist实施 |
 | 历史 | R25 对显式新政策优先；R24/R23 的被取代与复用边界见 R25.1。历史失败、版本、来源及非目标行为原样保留 |
 
 <a id="startup-equity-percent-r25"></a>
@@ -97,6 +97,19 @@ helper的`CTFAutoRedemptionHelper__PayoutRedemption`显式绑定原owner、flags
 **跨窗现金（本次获批收敛）。** 启动前已在真实现金中的旧款仅留K0，P初值0、opening_claim_cash=0；首读后到seed前现金变动仍拒绝本尝试。seed后正常本轮成交及原严格验证通过的本轮claim按原逻辑继续、计一次且重复幂等；不能被本轮已验证交易/claim解释的现金变化（包括迟到旧款）沿原账户核对失败/发送门停止新增并人工核对。失败在成功account_read/claim credit之前，不记新收益、不提高B/R/caps/剩余损失空间、不热调K0、不自动恢复/重启、不清真实latch。保留Unknown/预占/tombstone/晚fill；不添加撤单/强平/付款。撤销的是旧N25-04自动唯一归属后继续运行要求，不证明B-N25-01旧producer已具备，也不是“任何现金变化都停”。不建设X分类器、现金平台或新增数据能力。
 
 **执行链不变。** 原首读→一次final批准→第二读→原preflight/activation读回/guard CAS→单次controller→原seed→原发送门。K0新鲜实测、R整数向下/等号停止、B独立、模式/期限/身份/声明/防重放/实际latch全部保持。schema必须严格可区分新信任与旧证明路径，不能把新政策裸意图当批准；T2同源同步后才能实施，当前并无新候选GREEN或账户GO。
+
+<a id="r25-current-declared-capacity"></a>
+### R25.3d Current容量仅由本次完整声明推导（2026-12-06，局部优先）
+
+Pascal已确认不把历史token上限从32改成40或其它固定常量。设D为本尝试同一已绑定、完整且按原规则无重复的S3.declared_orders的订单数；H为原归属/完整成交/终态核验后按token净额汇总、去重且非零的历史token集合。Current每槽须满足`len(H) ≤ D`；Q1的`settled_zero`与`retired_history_claims`分别有序、各自无重复且互不交叠，两数组合计恰覆盖H，故合计也须≤D。D在本小节仅是声明数量，非资金净支出D(t)；不是新增配置、独立容量开关或token白名单；声明逐项、官方终态及链份额核验全部保留，不能以数量合法代替成员归属。
+
+**静态依据而非账户证明。** 当前BOT `startup_history.rs::reconcile_account_history`只接受声明内旧hash，逐单生成单token的`ProvenHistoryOrder`；原`read_order_execution_observed`将多笔own legs核为同一订单token，完整分页/账务及Final合取后才入汇总。买卖分别checked累计，同token买卖净额为零剔除，卖超或溢出拒绝；未成交终态订单贡献零，不新增H成员。每个H成员至少对应一份声明订单，且每单至多一个token，故该数量不变量成立；无关maker腿/双outcome市场不生成第二份历史token。精确源码链及可证伪验收见SPEC R25.2e.4；这是沿既有正确性/归属前提的静态论证，不是对任意坏输入的接受保证。
+
+Rust须消费已验证Current请求中的同一声明容量，Python须消费绑定到F2/A3/Q1的同一S3容量，不能取命令行临时声明、数组自身长度或新常量。当前两处32拒绝（Rust `runtime_claims/current_takeover.rs::qualify`、Python `_validate_current_facts`）是本次真实delta；此前SPEC V1.41 R25.2e.2的Current固定32仅为历史范围。旧Strict `startup_settlement.rs::verify_inner`及SPEC R25.2a的32仍有效，非Current其它数字/预算不变。S3/F2/A3/Q1严格schema、canonical+LF/hash、声明顺序与exact绑定不变，不新增容量字段或版本混形降级。
+
+数量放开不放开资源：原300s、Q1≤32768 / S3≤49152 / F2≤65536 / final≤131072字节及原适用读取预算、更严限额和fail-closed全保留；大声明即使满足数量关系，超字节/时间/读取预算仍拒绝，不承诺任意规模成功。不分页扩平台、不截断/删除声明、不检查点/自动清理。旧窗身份、S3人工确认、逐token链份额与官方终态、空仓空挂单、K0/R/独立B及20%、双读/seed、未知义务STOP均不变；不恢复旧13完整付款proof，不填真实输入或清HOLD/latch。
+
+**已有与待做分开。** [Current独立验收及本地落地记录](../../../data/reports/2026-12-04-btc5m-current-takeover/validation.md)中t_05199ffd/run4429的PASS_OFFLINE_CURRENT_TAKEOVER和t_a154b15f/run4431的PASS_LOCAL_CURRENT_TAKEOVER_LANDING_ONLY保持原作用域；不是容量delta或真实账户通过。07-008的t_8db7c699/t_e122bbbc是reader诊断线，不作Current落地来源。上游t_1ad03916/run4445的50声明/40分类只是legacy投影，未执行Current。本文下方及SPEC原T1/T2“NOT_IMPLEMENTED/待Gate/新缺口”均保留其历史时点，不据此重开原能力；当前唯一新增工程缺口是声明容量接线及受影响验收。T1只冻结本条与SPEC矩阵，交既有T2→T3→独立T4；不改Design/代码/测试/pin/历史报告、不新增卡，不将计划或静态门禁写成业务PASS。
 
 ### R25.4 已有能力、真实缺口与风险
 
@@ -461,6 +474,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.41 | 2026-12-06 | t_16a6afba/run4446仅Current容量：R25.3d以已绑定完整声明推导非零去重历史token边界，配SPEC V1.42 R25.2e.4；保留旧Strict32、全部风险/资源预算及Current既有离线/本地通过。本次仅RFC/SPEC冻结，Design/实现/独立Validate待续，账户和生产HOLD不变。 |
 | V1.40 | 2026-12-04 | t_0661b7ef/run4414续接：Pascal批准comment4662收敛，撤销旧款自动归属继续义务及B-N25-01本轮必需性，非producer补齐；正常本轮交易/严格claim继续，无法解释现金在成功credit前原门停新增、无X。配SPEC V1.41 / Design V1.52严格schema与最小闭包待主控Gate；无实现/业务测试/账户/生产通过。 |
 | V1.39 | 2026-12-04 | 历史t_0661b7ef/run4413 T2仅同步状态/来源：SPEC V1.40 / Design V1.51记录B-N25-01旧窗到当次现金腿的权威producer缺口；新schema/allowlist未冻结，不能派Implement。T1已核收信任政策/K0/B/R、取消13完整proof前置及N25要求不变；无业务/账户/生产通过。 |
 | V1.38 | 2026-12-04 | t_dbf0157b T1：R25.3c取消本轮旧13完整付款三读/批准/seed硬前置，改当次资金终态+有来源有限人工接管；迟到旧款不入新PnL/额度且不可归属停新增。SPEC V1.39同步，Design V1.50只读待后续；direct/helper/四pin本地PASS及旧FAIL保留，无实现/账户/生产通过。 |
