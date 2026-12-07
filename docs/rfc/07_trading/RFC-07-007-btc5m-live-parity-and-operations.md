@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.41；[Current声明派生容量](#r25-current-declared-capacity)，配套SPEC V1.42；已有Current离线及本地落地结论保留，仅容量delta待既有T2 Design续修、T3及独立T4。Design V1.52为原能力基线，不是本次容量设计通过。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
+| 状态 / 版本 | V1.42；[Current FINAL启动接缝](#r25-current-final-start)，配套SPEC V1.43；Current声明派生容量已有独立离线及本地制品PASS，不再列待建。本轮仅T1，Design V1.53只读、待T2同步，经主控两次文档Gate后才可实现。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
 | 本次决策 | Pascal 2026-12-03要求以启动实测资金为新轮起点、20%止损，并配置亏损率/是否值守/运行期限；明确 Full Flow。R25 是新风险政策，不是补旧 U 或清除旧硬停。当前恢复对象仍仅旧窗 `btc5m-live-1d6a37813fbe4b7e` 接至一次另批新窗，不自动扩到其他窗。 |
-| 作者 / 更新 | YQuant Principal；2026-12-06，Asia/Shanghai（UTC+08:00）；t_16a6afba/run4446，Pascal已批准完整声明派生容量窄修；旧决策、失败及混合模型来源保持，实际本run成功API/fallback checkpoint见Kanban |
-| 对应 SPEC | [SPEC V1.42 R25.2e.4](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-declared-capacity)冻结声明边界、跨语言同源及容量反例；R25.2e其它准入/风险不变 |
-| 对应 Design | [Design V1.52 R25.N](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r25-current-terminal-takeover)仅为已落地原能力基线；本次容量接缝/allowlist由既有T2局部续修后冻结，不能按旧固定32或旧全量allowlist实施 |
+| 作者 / 更新 | YQuant Principal；2026-12-07，Asia/Shanghai（UTC+08:00）；t_4421da0f，Pascal批准A+B1限定本地bot启动修复；历史来源保留，实际成功API/fallback checkpoint见Kanban |
+| 对应 SPEC | [SPEC V1.43](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md)：R25.2e.5冻结严格Current FINAL年龄、共享写前判定及ST25矩阵；R25.2e.4容量合同及其已验基线保留 |
+| 对应 Design | [Design V1.53](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md)为已验容量设计基线；本轮启动年龄/生产写前接缝尚未同步，本卡不改Design、不声称三层已齐、不派Implement |
 | 历史 | R25 对显式新政策优先；R24/R23 的被取代与复用边界见 R25.1。历史失败、版本、来源及非目标行为原样保留 |
 
 <a id="startup-equity-percent-r25"></a>
@@ -101,6 +101,8 @@ helper的`CTFAutoRedemptionHelper__PayoutRedemption`显式绑定原owner、flags
 <a id="r25-current-declared-capacity"></a>
 ### R25.3d Current容量仅由本次完整声明推导（2026-12-06，局部优先）
 
+**2026-12-07基线对齐：** 下列“当前两处32/真实delta/待T2→T4”仅记录2026-12-06原T1时点，不再是待实施清单。[容量独立验收](../../../data/reports/2026-12-06-btc5m-declared-token-capacity/validation.md)已给出OFFLINE_DECLARED_CAPACITY_AND_LOCAL_ARTIFACTS_PASS、开放问题0，配套Design V1.53及本地双制品/四selector已验证；不等于真实账户准入。本次仅R25.3e为新工程差量，不重建容量或旧13付款普查。
+
 Pascal已确认不把历史token上限从32改成40或其它固定常量。设D为本尝试同一已绑定、完整且按原规则无重复的S3.declared_orders的订单数；H为原归属/完整成交/终态核验后按token净额汇总、去重且非零的历史token集合。Current每槽须满足`len(H) ≤ D`；Q1的`settled_zero`与`retired_history_claims`分别有序、各自无重复且互不交叠，两数组合计恰覆盖H，故合计也须≤D。D在本小节仅是声明数量，非资金净支出D(t)；不是新增配置、独立容量开关或token白名单；声明逐项、官方终态及链份额核验全部保留，不能以数量合法代替成员归属。
 
 **静态依据而非账户证明。** 当前BOT `startup_history.rs::reconcile_account_history`只接受声明内旧hash，逐单生成单token的`ProvenHistoryOrder`；原`read_order_execution_observed`将多笔own legs核为同一订单token，完整分页/账务及Final合取后才入汇总。买卖分别checked累计，同token买卖净额为零剔除，卖超或溢出拒绝；未成交终态订单贡献零，不新增H成员。每个H成员至少对应一份声明订单，且每单至多一个token，故该数量不变量成立；无关maker腿/双outcome市场不生成第二份历史token。精确源码链及可证伪验收见SPEC R25.2e.4；这是沿既有正确性/归属前提的静态论证，不是对任意坏输入的接受保证。
@@ -110,6 +112,21 @@ Rust须消费已验证Current请求中的同一声明容量，Python须消费绑
 数量放开不放开资源：原300s、Q1≤32768 / S3≤49152 / F2≤65536 / final≤131072字节及原适用读取预算、更严限额和fail-closed全保留；大声明即使满足数量关系，超字节/时间/读取预算仍拒绝，不承诺任意规模成功。不分页扩平台、不截断/删除声明、不检查点/自动清理。旧窗身份、S3人工确认、逐token链份额与官方终态、空仓空挂单、K0/R/独立B及20%、双读/seed、未知义务STOP均不变；不恢复旧13完整付款proof，不填真实输入或清HOLD/latch。
 
 **已有与待做分开。** [Current独立验收及本地落地记录](../../../data/reports/2026-12-04-btc5m-current-takeover/validation.md)中t_05199ffd/run4429的PASS_OFFLINE_CURRENT_TAKEOVER和t_a154b15f/run4431的PASS_LOCAL_CURRENT_TAKEOVER_LANDING_ONLY保持原作用域；不是容量delta或真实账户通过。07-008的t_8db7c699/t_e122bbbc是reader诊断线，不作Current落地来源。上游t_1ad03916/run4445的50声明/40分类只是legacy投影，未执行Current。本文下方及SPEC原T1/T2“NOT_IMPLEMENTED/待Gate/新缺口”均保留其历史时点，不据此重开原能力；当前唯一新增工程缺口是声明容量接线及受影响验收。T1只冻结本条与SPEC矩阵，交既有T2→T3→独立T4；不改Design/代码/测试/pin/历史报告、不新增卡，不将计划或静态门禁写成业务PASS。
+
+<a id="r25-current-final-start"></a>
+### R25.3e 严格Current FINAL启动年龄与生产写前同判定（2026-12-07，局部优先）
+
+**来源与范围。** Pascal听取A+B1后要求“请推进修复”；只授权现有bot启动接缝的本地研发。事实来源为[重启可行性报告](../../../data/reports/2026-12-07-btc5m-restart-feasibility/report.md)及[源码与时序证据](../../../data/reports/2026-12-07-btc5m-restart-feasibility/evidence/source-and-analysis.json)。公共RPC固定块状态约75秒后不可用与启动年龄冲突是两个独立阻塞；历史第二冷读144.416秒不是controller已实报DEADLINE。托管近期状态RPC未选定/实测，本卡不联网、不选provider。RPC资格不是启动准入，更不承诺交易、结算或复盘正常。
+
+1. **只改已严格验证的Current FINAL。** 必须沿原`classify_public_run → parameters/validate_final → bind_controller`完整消费者链验证，且最终批准恰为`btc5m-manual-restart/3`（S3=/3，F2=/2，Q1=/1语义沿原链）。不能凭文件名、`loss_policy`或字段存在绕开年龄门。INTENT/半final/未知版本仍原拒绝，旧`/2`严格FINAL及其他原受120秒限制的参数化legacy不放宽；原无参数legacy行为也不另改。
+2. **接受真实且有限的年龄放宽。** 对上述Current FINAL不再额外要求controller入口与冻结起点绝对差≤120秒，改由批准的`not_before ≤ now < expires_at`、`started_at ≤ now < deadline_at`、原mode/duration上限、原读取预算/reconciliation freshness和完整身份/资金/声明绑定共同约束。它确实允许更老的启动，不能说安全强度完全不变，也不添加新TTL、字段或全局300秒年龄上限。第二读超过120但仍在原300秒等预算及有效期内只是必要正例，不是任意慢启动必定成功。
+3. **冻结时间与原三槽不动。** 首读→严格核验/唯一final→第二独立冷读→原seed保留；仍在首读完成后的原物化点按UTC毫秒向下截断冻结started_at，deadline等于该起点加原整数duration。冻结点以后准备/第二读/交接耗时消耗原期限；不把第二读结束当新起点、不重物化final或补满6h/24h。controller继续消费原`bind_controller`校正后的boot起点，保留双时钟期限与全部hard-stop。
+4. **共享一份纯controller判定。** 从现有`run_live`抽取时间/参数/严格批准绑定判定：输入既有公开配置、实际controller参数、当次UTC/boot样本及公开候选身份，输出冻结起点/校正boot；不得I/O、读凭据/账户/activation、写guard或调用child。launcher在任何production activation写及guard轮转之前，用即将发出的同一argv值调用它；controller入场仍用自身样本再执行同一函数，不能用写前成功替代TOCTOU终检，也不能两端各抄近似规则。原launcher现金/身份/freshness等检查仍须通过，它们不搬成纯函数的新职责。
+5. **副作用承诺精确限定。** 写前共享判定拒绝必须观察activation生产写=0、guard生产变更=0、controller dispatch=0；允许此前已有只读准备和本地attempt证据，不声称所有其它失败都无副作用。若时间在前置通过后到期，controller必须仍拒绝且零新增发送，但此时不能谎称此前activation/guard一定未写。原seed失败零新增发送且不安装成功baseline；不删除seed规避失败。
+
+**不变与非目标。** K0首读/三处精确同值、独立B、R向下取整、2000bps/20% sticky stop、值守/期限上限、空仓空挂单、未知义务、身份/签名/授权/gas及其他hard-stop不变。原300秒reader调用/观测预算、900秒reconciliation freshness及更严native限额保持；不全局提高120，不将订单尾查等其它120秒规则混改。Rust reader、每次latest、延后pin、缓存/并发、跨进程证据复用、删双读/seed均不在本轮，不改Hermes/平台/依赖/调度。
+
+**阶段与可证伪交接。** [SPEC V1.43](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md) R25.2e.5 / ST25-01..08给出可计算边界和错误优先级。T1仅两文档，Design V1.53只读未同步；主控先实质审计T1，再T2局部设计和主控Design Gate，随后才可T3与独立T4。不新增平行编号/平台，不自动派下游，不把本卡完成称三层一致或实现/生产PASS。建议T2优先核定两Python启动文件、原startup_equity/launcher单测及确受影响的身份测试闭包；函数名/精确allowlist/G3增长边界由T2按原消费者落实，超出限定bot接缝则STOP。账户NOT_ESTABLISHED、生产NOT_AUTHORIZED/HOLD，未准生产配置/RPC采用、账户读、activation/guard/实盘。
 
 ### R25.4 已有能力、真实缺口与风险
 
@@ -474,6 +491,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.42 | 2026-12-07 | t_4421da0f仅T1：R25.3e冻结严格Current FINAL有限年龄放宽、生产写前/原controller同一纯判定及TOCTOU边界，配SPEC V1.43/ST25；对齐已验容量基线，旧失败/来源保留。Design V1.53只读待T2，本轮未实现/业务测试/账户或生产通过。日期时区Asia/Shanghai（UTC+08:00）。 |
 | V1.41 | 2026-12-06 | t_16a6afba/run4446仅Current容量：R25.3d以已绑定完整声明推导非零去重历史token边界，配SPEC V1.42 R25.2e.4；保留旧Strict32、全部风险/资源预算及Current既有离线/本地通过。本次仅RFC/SPEC冻结，Design/实现/独立Validate待续，账户和生产HOLD不变。 |
 | V1.40 | 2026-12-04 | t_0661b7ef/run4414续接：Pascal批准comment4662收敛，撤销旧款自动归属继续义务及B-N25-01本轮必需性，非producer补齐；正常本轮交易/严格claim继续，无法解释现金在成功credit前原门停新增、无X。配SPEC V1.41 / Design V1.52严格schema与最小闭包待主控Gate；无实现/业务测试/账户/生产通过。 |
 | V1.39 | 2026-12-04 | 历史t_0661b7ef/run4413 T2仅同步状态/来源：SPEC V1.40 / Design V1.51记录B-N25-01旧窗到当次现金腿的权威producer缺口；新schema/allowlist未冻结，不能派Implement。T1已核收信任政策/K0/B/R、取消13完整proof前置及N25要求不变；无业务/账户/生产通过。 |
