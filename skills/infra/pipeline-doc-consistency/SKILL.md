@@ -60,8 +60,8 @@ Common examples:
 
 5. **Run a consistency review**
    - For non-trivial multi-doc sets, create a real reviewer Kanban task.
-   - Ask for verdict: `PASS`, `PASS_WITH_FIXES`, or `REVISE`.
-   - If `PASS_WITH_FIXES`, fix blocking items before creating Implement tasks.
+   - Require `PASS` or `REVISE`, with separate open blocker/major/minor counts. Any unresolved finding or contract conflict keeps the gate closed; do not use `PASS_WITH_FIXES` to release Implement.
+   - Separate failures of the current contract from historical or inapplicable checker findings. For each reported failure, record the predicate/anchor, file:line, baseline-versus-delta attribution and current consumer impact. A targeted delta check can pass while a generic checker remains red; report both boundaries rather than claiming whole-document ALL CLEAN or widening the task merely to make the checker green.
 
 6. **Create the first Implement task only after blockers are cleared**
    - Include precise document paths.
@@ -167,7 +167,7 @@ for p in \
 done
 ```
 
-If any forbidden token still appears **anywhere** in the other two layers — including in `--verify` exit-code rows, G1..GN governance rows, `metadata:` blocks, or one-line code captions — the docs-only card is **not done**. Either:
+Classify every residual match in all three layers before deciding closure. A clearly labelled superseded alternative or unchanged historical record is not an active-contract violation; retain it with a concrete applicability explanation. Any residual that still governs a current example, exit-code row, metadata block, pseudocode or consumer remains blocking. A new override at the top does not supersede contradictory active instructions elsewhere. For active residuals, either:
 
 - expand the card's allowlist to also patch the residual layers, or
 - file a follow-up `Docs-R<n+1>` card whose body is **explicitly scoped** to the cross-doc residual, with parents pointing at the previous Docs-R card so the chain stays linear, and with the orchestrator comment carrying the file:line evidence.
@@ -226,7 +226,7 @@ grep -c '<expected-new-version-string>' <file.md>   # confirm new content is pre
 grep -c '<expected-removed-version-string>' <file.md>  # confirm old content gone (or at least reduced by right count)
 ```
 
-If a version-history-table patch looks like it touched the wrong row, restore the file immediately (`git checkout -- path/to/file.md` in the worktree) and re-read the entire row before retrying. Do not try to patch a misapplied patch on top — that compounds the corruption.
+Before editing a long history row, preserve its exact pre-edit bytes in the current profile scratch. If the patch touches the wrong row, stop and re-read the affected region; use a targeted reverse patch to restore only this task's accidental delta from that snapshot, preserving inherited and concurrent edits. Never restore the whole file from HEAD with checkout/reset/stash/clean in a shared worktree: that can erase valid uncommitted work. If attribution is uncertain, report the conflict rather than guessing a restoration.
 
 ## Distinguish "事实归档" from "契约修订" before touching RFC/SPEC/DESIGN version numbers
 

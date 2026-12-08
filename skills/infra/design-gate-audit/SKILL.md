@@ -35,7 +35,7 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 文档中出现测试、fixture、脚本或产物路径时，不能只检查文档之间是否“写得一致”；还必须与当前工作树核对：
 
 1. 先按文件矩阵区分“复用现存路径”和“计划新建路径”，再展开文档中明确声明的相对根与缩写；只对复用项要求当前存在，对新建项核目标目录、注册点及精确允许路径，不能把尚未实施的新叶缺失误报为路径漂移。复用项的旧路径不存在而真实新路径存在时，才视为阶段阻断项，即使三层文档都还引用旧路径。
-2. 对三层文档做精确引用扫描，覆盖 file matrix、验收标准、命令示例、fixture/conftest 说明和附录。只允许同步路径，不得恢复旧目录、复制测试资产或改变测试语义。
+2. 对三层文档做精确引用扫描，覆盖 file matrix、验收标准、命令示例、fixture/conftest 说明和附录。只允许同步路径，不得恢复旧目录、复制测试资产或改变测试语义。涉及主仓与嵌套仓时，先从实际 producer 与 native consumer 的路径构造代码确定相对根，再分别列出项目根、报告根、CLI evidence-root、run 目录与最终 context 文件；不要把源码的相对根当作运行证据根，或把报告根直接传给要求 evidence 子目录的参数。若原生消费者固定路径，沿同一次冻结的启动时间核对时区日期、默认/显式参数和真实 child argv，并把跨日反例及任何相关 durable 写入前的拒绝点写入契约；移动证据或放宽终检不能修复 producer 的路径错误。
 3. 章节级静态安全扫描和 allowlist 提取都先定位真实标题与级别，再切到下一个同级或更高级标题；不要用未锚定的 `###` 子串匹配 `####`，也不要猜章节编号或用“匹配到文档末尾”的宽泛正则。解析出的表项数须与文档声明一致；空结果先核切片/表格语法，不能当作无越界或缺少契约。命中写入型命令时，要报告其章节和用途：它可能是允许的 Activation smoke，而不是 readonly acceptance 的违规。
 4. 若静态工具缺少所需正则能力，改用小型本地 Python 文本切片并让断言失败即失败；不得将工具错误或不支持的模式当作“未命中”。
 
@@ -101,6 +101,20 @@ Design 用文件级 delta 边界（某文件“净增 ≤N”“只改注册”�
 4. **一次核齐全部冷消费者与阶段计数。** 对准备首读、独立复读和启动开账分别列“证据来源 -> 跨语言载体 -> native 核验 -> 拒绝点 -> 审计绑定”；摘要一致不能替代每槽独立读取，也不等于付款证明。按当前分支列缺证、错账户/token/金额、重复归属、当前义务未清及读取超限反例。沿真实入口区分首读失败不得物化/复读、复读失败不得派发控制器、seed 失败可能已派发一次控制器但必须零新发送；不能把所有失败都断言为零控制器。运行期还须有正常本轮交易/严格 claim 继续且幂等的正例，以及“合法 claim 与额外无法解释现金同读”在成功 account_read/credit 前整次失败、零新发送的反例，防止以先入账后补停冒充失败关闭。未定义取得路径或提交顺序就是 Design finding，不留给 Implement 猜。
 5. **把能力设计与真实执行授权分开。** 任务书分别写明：允许离线设计/实现哪项读取能力、允许何种合成输入测试、何时才允许真实账户或网络读取。不得仅因未来实现会包含读取代码，就将文档阶段当成已经执行生产读取；也不得把离线研发授权解释为真实读取许可。确需新增能力或降低证据标准时，先指出超出现行契约的精确增量，再请求对应决定，不自行添加无依据的审批门。
 6. **请求决定前先用业务语言解释必要性。** 用一个简短金额例子说明“现在能确认什么、还不能确认什么、会导致哪种误记或拒绝”，再区分用户目标本身与保留的历史核对门。最后给最小范围、明确不做项及不增加能力的后果；不要先堆 typed/RPC/anchor 术语，再让用户批准。用户追问原因是未作选择，不得当作授权继续。
+
+### 2a-3. 可重复重启：审计资格与连续消费者，不增加逐轮特例
+
+用户要求后续重启无需再次改代码时，按以下顺序审计，优先复用原入口、批准、账户屏障和核验链，不把需求扩展为自动恢复平台：
+
+1. **先分准入路由，不从退出码推导安全。** 严格历史证明路由分列满足原条件的正常结束、可严格证明发生在交易动作前的有界早退，以及未知/保护停机；只有前两类可进入该严格链。若已批准独立的有限人工接管路由，另列其当前机器核验和人工确认边界，不把严格历史资格重新设为所有路由的统一前置。退出成功、存在 ended 或单个 complete 字段均不能替代对应路由必需的事实；新损益起点不等于清除真实保护锁存。
+2. **沿直接前驱追完外层与内层。** 从真实屏障/activation 所指前驱，经 Python 准备/FINAL、Rust 外层批准、内层接管及 seed，逐项定位固定历史身份比较和版本路由。仅修改一个 helper 或删除一处常量不构成可复用；动态身份必须来自已验证前驱并全链绑定，不能信任任意 CLI 字符串，也不能全局替换旧严格分支的常量。
+3. **早退必须有候选绑定的因果证明。** 核对原 run、实际候选制品/源码、配置、argv/context 与完整进程退出输出，再追该候选的真实调用顺序，证明所识别拒绝在任何交易动作可达前直接终止。错误文本加零事件、源码摘要一致或人工安全布尔都不足；缺证保留拒绝，不补造历史 seed、完整审计或零盈亏。历史事故须给出具体够证/缺证结论，不能只复述条件便声称已恢复。
+   **先证正例可达，再证它足够安全。** 从同一候选的受支持原入口，依次列出写前预防门、真实 child argv、原生拒绝点、完整退出采集、资格消费者与下一轮准入；逐个核对谓词，证明至少一个输入能同时通过前置门、触发有限早退并满足资格。若上游已拒绝所有会触发下游错误的输入，该错误即使严格发生在交易前，也不能作为可重复重启的正控。不要用直接调用 supervise/helper、改写已检 argv、伪打印器或资格 mock 绕过原入口证明可达；旧制品缺少新采集回执时，也不能借旧失败拼成新候选正例。文档阶段给源码依据与后续可执行构造，明确未运行；实现后的独立 Validate 才执行原 producer→collector→资格消费者的正控，并保留错制品、错 argv、流不完整及未知发送反控。修正时优先选择路径正确后仍可达的既有有限拒绝来源，不能为求绿关闭预防门或暗中撤销早退能力承诺。
+4. **以同一实现验证连续后继。** 要求原受支持入口与实际跨语言消费者执行离线 `A → B → C` 场景，每轮新身份/新批准，第二次绑定 B 而非祖先 A；禁止逐轮改源码、改固定 fixture 常量或用 scratch 主脚本冒充稳定入口。加入旧批准、已用 attempt、祖先身份和并发拒绝断言；fixture 可以提供不同轮次事实，但不得替换实际身份判定器求绿。
+5. **解除历史资格前置时，单独追完仍须保留的机器保护。** 先读将删除或跳过的分支，列出其中夹带的保护事实 producer、原件、身份绑定和拒绝表达式，再核新的共同检查确实读取并判定这些事实；只保留 guard/activation 身份、来源摘要或人工安全 bool，不构成保护检查。设计须冻结锁内首检、不可刷新后自比的快照及关键写入前复核。测试构造必须保持人工允许值不变、只注入已绑定的机器锁存/硬停反证，断言有副作用写入前拒绝，并覆盖具体读失败、冲突和漂移；只把人工 bool 改成拒绝值不能证明反证优先级。同时保留单纯行政标签和获批历史缺证正控：历史账务缺失不能直接当成保护 false，也不能未经契约依据一律改名为保护 Unknown，从而暗中恢复已撤销的统一历史门。若正反控在现有事实来源下无法同时成立，报告精确契约矛盾并保持 Gate 关闭，不臆造 producer 或让实现者自行选政策。
+6. **分别签收资格、运行与账务。** 新轮当前读取和新损益基准不抹除旧未知账务，也不清保护闩；离线准入通过不等于生产已启动。把已冻结待实现项与真实设计缺口分栏；尚未产出的详细设计不能因上游静态自查通过而获签收。
+
+先核定上述真实消费者闭包，再估生产/测试改动量及工时；注明环境、证据与返工条件，不把初估当精确 allowlist、行数硬上限或交付承诺，因为尚未发现的外层消费者会改变必要范围。
 
 ### 2b. 审计候选默认值与生产副作用
 
@@ -204,9 +218,9 @@ Detection (must run before creating any T3 card off a Review parent):
 2. File a `kanban_comment` on the offending Review card citing the exact MAJOR `file:line` from its findings; do **not** relabel `result` manually — that falsifies audit history. The corrected card will appear later in the chain.
 3. Apply the canonical close-loop (NOT endless reviewer re-runs with the same body):
    - Create exactly one narrowly-scoped `Design Correction` card: assignee=`yquantprincipal`, allowlist = the single affected Design file (or RFC/SPEC when cross-doc residual), `parents=[broken Review card]`. Body must quote the unresolved MAJORs by `file:line` extracted from the broken review's findings.
-   - After the correction completes, create exactly one new independent Review card (assignee must be a **different profile worker** than the broken review, not a re-spawn of the same assignees) with `parents=[correction card]`. Its only acceptance item is "the items previously flagged as MAJOR are now resolved and verdict self-consistency holds".
+   - Create exactly one fresh independent Review card with `parents=[correction card]`; it may be pre-created to wait on the real dependency. Require the full closure ledger and verdict self-consistency, not just a changed summary. The reviewer must be independent of the correction author and implementer; a fresh review of a changed candidate may use the existing reviewer profile and must produce its own evidence rather than inherit the old verdict.
 4. **先建 closure ledger，再发一次修订卡。** 对同一公开契约（例如 `source_trace`）的一个 Gate finding，不要逐轮只修一处文本差异。Orchestrator 必须先汇总 RFC、SPEC、Design、伪代码和测试矩阵的全部等价表示，形成一张修订清单：枚举值域、分隔符/序列化格式、成功与失败路径、warning/error token、trace 顺序、元数据互引与逐字断言。Principal correction 必须一次性统一该清单；独立 Review 的 body 也必须检查整张清单。这样避免“修完值域 → 再发现分隔符 → 再发现成功行”的无限窄循环。
-5. **同一审计面不得连续复用同一 reviewer profile。** 修订后的独立 Gate 必须换用与上一张失败 Gate 不同的 reviewer profile；若可用 reviewer 只有一个，应由 Orchestrator 先自行执行机械性 closure-ledger 扫描，再请求用户决定是否接受第二次同 profile 复审。不能把同一 reviewer 的多次 rerun 伪装成独立性。
+5. **以作者分离与新证据判定独立性，不以更换 profile 代替。** 正常、自洽的 REVISE 后，允许原 reviewer profile 在新卡复审已修订候选，不额外索要换人许可或修改 profile/model。若上一 verdict 本身自相矛盾，主控先机械核对完整 closure ledger，并要求新审查逐项闭合；确需额外审查者时说明具体缺口，不默认增设角色。禁止无候选变化重跑同一 body、沿用旧 PASS，或由修订作者自签通过。
 6. Two independent review passes total is legitimate when a sub-decision shifted under correction. A **third consecutive** very-narrow correction on the same Design with the same class of residual = operating on a moving target; stop and re-anchor with the user before creating further corrections.
 7. If the correction card itself crashes / times-out (clean `rc=0` exit with no `kanban_complete` or `kanban_block`, dispatcher `protocol_violation`), do not treat it as done. Annotate via `kanban_comment` and create a replacement correction card from the actual last successful planning parent — never re-use the crashed one.
 

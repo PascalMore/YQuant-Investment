@@ -1,23 +1,23 @@
-# Review-required 阻塞后的迟到 timeout 事件
+# 迟到 timeout：按当前任务与 run 恢复
 
-## 适用场景
-YQuant Full Flow 的 Implement 卡已按代码审查规则写入 handoff，并以 `review-required` 进入 `blocked`；随后 Kanban/dispatcher 又投递 `timed out; will retry` 类通知。
+## 适用范围
+实现已提交交接、进入独立验收或已经完成后，又收到 timeout、iteration-budget 或 will-retry 通知。通知只触发核验，不证明任务被重新排队。
 
-## 核心规则
-- `blocked` 的实际任务状态、当前/历史 run 状态和共享工作树实物优先于迟到通知文本。
-- 不得仅因 timeout 通知重试、unblock 或重建同一 Implement 卡；先 `kanban_show` 核验是否存在新的 run、候选变更是否稳定、是否已进入独立 Verify。
-- 若状态仍是 `blocked`、无新 run、候选 diff 稳定：把 timeout 标记为迟到 lifecycle 事件，保持 T3 冻结，继续独立 T4 Verify。
-- 若 dispatcher 实际创建新的 retry：立即审计其是否写入；在不影响已有候选的前提下冻结/阻断重复实现，并保留原始 handoff 作为证据。
+## 只读核验顺序
+1. `kanban_show(<实现卡>)`：读取当前 `task.status/current_run_id/completed_at`、runs 的 outcome/metadata、completed 与 timeout 事件时间线；字段以实际响应结构为准。
+2. `kanban_show(<既有验收卡>)`：核真实 parents、当前状态及最新裁定，区分排队、运行、PASS 与 REVISE；不要因实现完成就推导验收通过。
+3. 需要校准实物时，只检查原 allowlist 的路径过滤 diff、候选清单及既有原生回执；共享树其他 dirty 不归本卡，不为迟到通知重复跑全矩阵。
 
-## 最小核验集（只读）
-1. `kanban_show(T3)`：检查 `status`、runs、events、review-required comment。
-2. `kanban_show(T4)`：检查独立 Verify 是否已创建、是否已经开始。
-3. 仅对 T3 allowlist 做 `git status --short` / `git diff --name-only` / `git diff --check`。
-4. 读取 `binding_state.json`，确认 `enabled` 未因离线修复流程改变。
-5. 对 protected paths（例如 Gate-3 baseline 候选、prod repository、文档）做路径过滤状态检查；共享树其他 dirty 不作为 T3 越界证据。
+## 判定表
+| 当前事实 | 动作 |
+|---|---|
+| 实现 done、有效 run completed、无新 run | 记录迟到 lifecycle 事件；保持终态，沿既有验收推进，不重试、不 unblock、不建恢复卡 |
+| 实现因等待验收而 blocked、无新 run、候选稳定 | 保持既有交接与依赖；按当前受支持流程续原独立验收，不仅凭 timeout 解锁 |
+| 实际存在新 retry | 核是否为同候选的重复实现及有无写入；仅冻结重复执行，保留有效候选、原生结果和事件，不清理共享树 |
+| 当前确有未完成工作或候选漂移 | 按主技能恢复协议定位剩余缺口，不把旧 completed 交接当当前候选已通过 |
 
-## 交接原则
-独立 Verify 可以以已完成的 Design 为依赖、在任务正文中引用被 blocked 的 Implement 卡和其候选 allowlist；不要把 blocked Implement 误当作已 merged，也不要让其阻断独立的只读验证。Verify 与 Review 仍须明确：Git baseline、production activation、独立生产凭据验证是后续隔离 Gate。
-
-## 本次验证样本（2026-08-03）
-Gate-4 P0 修复中，Implement 卡 `t_13c46b56` 已因 review-required 处于 `blocked`，随后出现 timeout 通知。复核显示无新 run，5-file allowlist 稳定、binding 仍 false；因此没有重试实现，而是创建独立 T4 Verify。此为流程恢复模式，不是对任何具体卡号的长期依赖。
+## 交接与图卫生
+- 复用真实 Implement → Validate 依赖；背景来源写在 body，不为绕过阻塞而虚挂 Design 父边。
+- 同一卡 completed 后的迟到 timeout 不撤销既有证据；独立验收后来发现的真实反例仍可使整体 REVISE，二者分开裁定。
+- 只有真实缺陷需要新候选且原卡不能安全续接时才追加最小 Fix → 独立 Validate；先查已有后代并读回精确卡面，不重建规划设计。
+- 面向用户给当前阶段、已验证实物、下一真实依赖和生产边界；不把创建回执、心跳或单一 timeout 文本当成功或失败结论。

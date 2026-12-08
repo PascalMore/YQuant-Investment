@@ -71,6 +71,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 1. 原卡从未 PASS、失败证据可按轮次保留、验收语义不变且无阻塞循环限制时，优先下述「原卡 R2」；只新增必要 Fix，保留尚未运行的下游门禁。
 2. P0/安全边界变化使原验收不再适用、公开契约或验收范围改变、旧 PASS 将被混用、或已触发阻塞循环限制时，保留旧链并创建窄替代链。
 3. Review 要求修复后重新独立验证时，必须取得对新候选的 fresh 证据；fresh 指新候选上的独立运行，不必然指新卡 ID。
+4. 实现与 REVISE 验收均已 `done` 时，先查是否已有 Fix/复验后代，再核当前公开接口能否安全重开原卡；不要把“完成了验收工作”误当 PASS，也不要永久断言 done 卡不能重开。无安全续接入口且修复仍在授权范围内时，仅追加窄 Fix → 独立 Validate，保留旧 REVISE；不改平台或看板数据库来搬状态，不重建已通过的规划设计。创建后立即读回完整 body、allowlist、期限、assignee、workspace 和真实 parents，确认未截断且下游确实等待 Fix；创建成功回执本身不证明任务书与依赖已正确保存。
 
 不要把旧失败卡**原样** `kanban_unblock` 当作修复后复验卡；不改 scope 的重跑会混淆失败证据与新实现证据。失败证据已按轮次分文件隔离时，按下一节原地转复验。
 
@@ -177,7 +178,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 
 `timed_out`、`Iteration budget exhausted` 或 dispatcher reclaim **不是实现失败结论，也不是通过结论**。在创建重试或替代链前，Orchestrator 必须做一次当前树的证据校准：
 
-1. `kanban_show` 读取最后 run 的 error、heartbeat 与 metadata；核对这是否是 iteration budget、进程超时还是显式测试失败。**注意 dispatcher 竞态：timeout 通知到达时，dispatcher 可能已自动 claim 一个新 run。** 若新 run 只是对同一宽任务的 unchanged replay，先立即 `kanban_block(kind="transient")` 冻结它，再做盘点；不要让第二个 worker 在未校准候选产物和失败原因前继续修改共享树。
+1. 先用 `kanban_show` 核当前 `task.status/current_run_id/completed_at`，再读 runs 的 outcome、error、metadata 与事件时间线。若任务已 `done`、有效 run 已 `completed` 且无新 run，随后到达的 timeout 或 `retry_status=ready` 只是迟到事件，不 block/unblock、不重跑实现、不另建恢复卡；继续核既有独立验收，其 PASS/REVISE 单独裁定。只有当前确有未完成 run 或新 retry 时才进入后续恢复步骤。**注意 dispatcher 竞态：timeout 通知到达时，dispatcher 可能已自动 claim 一个新 run。** 若新 run 只是对同一宽任务的 unchanged replay，先按受支持接口冻结该重复执行，再做盘点；不要让第二个 worker 在未校准候选产物和失败原因前继续修改共享树。
 2. 对共享工作树执行只读盘点：`git status --short --untracked-files=all`、path-filtered `git diff --stat` / `git diff --check`、候选文件存在性；必要时检查 worker PID 是否仍存活。不得 reset/stash/clean。
 3. 对候选实现运行**原卡所列最小完整定向测试集合**，并保留真实计数；不要只因新文件可存在或 scoped `diff --check` 通过就放行。timeout 后已落盘的代码既不能因未交接而丢弃，也不能因文件存在就直接放行。失败须先分为冻结契约与既有静态断言冲突、候选生产代码缺陷、或测试/实现接口失配。
 4. 若测试失败，先区分：
@@ -318,6 +319,11 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 2. **复算证实 worker 正确时**：在收口 comment/result 里显式记录「worker 否决了卡面指令，独立复算证实其正确，卡面指令错误的原因」，让审计链看得到这次抗命是被验证的。
 3. **复算证实卡面正确时**：回退 worker 改动并按卡面重派，同时排查自己派卡时为何写出错误答案。
 4. 对比验证还可能揭示「旧发布值本就用了某个口径所以零漂移」——数值零漂移不等于语义已冻结，仍要把隐式口径用测试锁死，防止未来被错误"修复"。
+
+## 结构化输入反例：合法语法不等于合法对象
+
+- 先用合法正控建立真实入口的全部前提，再仅将目标 JSON 换成数组、null、字符串、数字或 bool；沿公共入口核实际首次失败点、精确拒绝类型/原因及账户读取、activation、轮换、dispatch 等阶段副作用。只覆盖语法损坏的 JSON 会漏掉解析成功后调用对象方法的裸异常。
+- 冻结契约要求固定拒因时，裸异常即使仍阻止执行，也不能视为验收通过；分别报告“未证明保护绕过”与“拒因契约不符”，不以大量既有通过用例抵消独立反例。建议在对象方法前复用现有类型校验，不以宽捕获所有 `AttributeError` 掩盖编程错误；建议尚未取得修后独立证据时不得称已验证修复。
 
 ## 守卫顺序与测试前提冲突：先证明可达性，再改测试边界
 

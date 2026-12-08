@@ -4,13 +4,407 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.54；[R25.ST启动接缝](#r25-current-final-start)局部设计待主控Design Gate；仅共享启动判定、写前接线及受影响测试/身份闭包待T3和独立T4，不放行实现。原Current、声明容量及本地落地PASS保留原范围。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
-| 本次决策 | 严格Current FINAL /3在原接受域内免额外120秒，L/C共用纯启动判定；T/D/boot期限消耗不变，旧/2与其它legacy不放宽。首读K0/百分比止损及旧窗 `btc5m-live-1d6a37813fbe4b7e` 一次另批新窗边界保留；不重建系统、不续补旧U、不清实际latch，旧材料/作者/失败原样保留。 |
-| 作者 / 更新 | YQuant Principal，t_096e8d7e，2026-12-07，Asia/Shanghai（UTC+08:00）；承接t_4421da0f及主控comment4741；原t_f218fd61/t_0661b7ef与历史作者/失败保留；实际模型按本run exact session成功API/fallback checkpoint交Kanban，不改profile |
-| 来源 RFC | [RFC V1.42 R25.3e](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r25-current-final-start)；只对严格Current FINAL有限放宽启动年龄，共享写前判定与controller终检；容量基线及K0/B/R/20%不变 |
-| 来源 SPEC | [SPEC V1.43 R25.2e.5 / ST25-01..08](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r25-current-final-start)；原S3/F2/A3/Q1、冻结期限、读取预算/freshness和原失败门保留 |
+| 状态 / 版本 | V1.59；[R26人工新轮最小差量](#r26-reusable-restart)，承接T1 t_7fc0d9be/run4480及T2 t_492c3e40；t_4c79fba6/run4482为REVISE（R26-MANUAL-GATE-01），本卡t_d48add72补真实保护读取闭包，待新的独立Design Gate。人工差量planned/NOT_RUN，旧run4479 PASS仅旧N/E范围。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
+| 本次决策 | 复用原btc5m-manual-restart/3人工有限接管，不统一要求旧Q/N/E/审计/child退出/旧规范路径；共同安全锁内首检与激活前复核独立保留。1生产＋2测试、零普通ELF/pin差量；新身份/批准/attempt/机器K0、独立B/2000bps及双读/seed/锁CAS不改 |
+| 作者 / 更新 | YQuant Principal，t_d48add72，2026-12-08，Asia/Shanghai（UTC+08:00）；仅补T1既有真实保护要求，不改业务政策；旧run4470/run4482 REVISE与历史来源/失败保留。实际模型与fallback可核范围见Kanban，不改profile |
+| 来源 RFC | [RFC V1.49 R26](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)；本次仅同步管理性版本/阶段/来源，业务语义仍为T1 V1.47；冻结本次最终RFC SHA=`8e8611ecc01169424095e7aac611076215e45ff77ac98b5c69b11312d4fed08b`，不引用修订前摘要冒充最终来源 |
+| 来源 SPEC | [SPEC V1.50 R26 / RR26-01..14](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)；业务语义仍为T1 V1.48，人工与严格历史分域、共同安全、attempt/直接后继及四层路径/资金边界保持；冻结本次最终SPEC SHA=`aa3b172880a15d5e7f65d735d466a3bd3ae5a3718fc895114321613031356e29`；Design自身最终SHA及三文档清单在Kanban登记，无摘要互相自引用 |
 | ROOT / BOT | /home/pascal/workspace/yquant-investment；BOT为其skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits |
 | 历史 | V1.44及旧候选保留，不整体合并；本窗旧宽范围和未跑矩阵不再执行 |
+
+<a id="r26-reusable-restart"></a>
+## R26：原入口可复用显式新轮的最小Design（2026-12-08）
+
+### R26.D1 结论、删减与真实基线
+
+本节承接RFC V1.49 / SPEC V1.50 R26（业务语义仍为T1 V1.47/V1.48）及[已批准评估§0](../../../data/reports/2026-12-08-btc5m-incident-takeover-assessment/report.md)。人工`startup_equity_percent_v1`、完整S3/F2/A3=/3复用原有限接管，不再统一要求旧Q/N/E、完整旧审计/child退出或旧路径追溯合规。不catch严格证明失败再降级，不补第三类kind/schema/凭证/许可，不把任意INCOMPLETE当自动安全。严格N/E的历史证明强度不变；0942在该域仍缺证、三个complete=false/PnL未知，人工新轮不能补旧账。
+
+**当前已实现，只定向回归：** 最终T规范四层路径/真实child argv写前门、动态Current五元组、`validate_live_start`、容量/参数化/RPC脱敏、双读/seed与锁CAS。旧D1的“仍接受custom/入口now日期”、旧D2的“Python/Rust仍固定OLD”、新建collector/path helper和7+7/4已不再是本次待办。当前共享工作树与旧独验t_88df1a7f/run4479均只作为其适用的旧N/E离线基线，不签收本次人工差量。
+
+继承基线ROOT HEAD=`8d43df86426412f5c255e7f5efc2e5c40f2855a6`、BOT HEAD=`618b99d74540dc2f4f219eb58137d055c4f8d701`。本卡开工RFC V1.48 / SPEC V1.49 / Design V1.58的SHA依次为`7e35cb189606cc6426eaf4b9c494d0c8104421b73007210bbbc8b6ffeae17f6f`、`44fe6193e9e43c98b1fd0f0b354c322ae759b1e2a25165fbdbe864d43b5a6fc3`、`c318de06d2cab8b1afe9efce8c5a622a67b0d38c68b28f1fdfba2f8004d63e73`，原字节留本profile scratch/t_d48add72-before；三目标开工即dirty，仅比较本卡前像，不把累计HEAD diff归本卡。旧run4470/4482 REVISE与历史FAIL保留；旧行政HOLD不是新实现主路径。修订交新的独立Gate，不复用run4482为通过，不创建Implement。
+
+**真正实施缺口是launcher三处解耦及独立保护读取：** `_main:1921–1926`强制N/E；`_prepare_startup_equity:1592–1593`强写资格；`activate:1972–1979`把共同复核挂在资格属性。旧真实latch拒绝实际藏在`_stopped_window_kind:588–591`/`_stopped_window:1235–1241`；删N/E后不会自动保留。`_read_startup_safety:1500–1550`只检S3及来源hash，Rust Current:110–113只检人工bool，不能生产真实保护事实。本修订在同一launcher新增私有有界读取/比较（D3a），并接到首检、activation/rotate/dispatch各前门；仍1生产＋2测试，不改Rust或协议。`_current_history_record:934–986`已有不依赖资格字段的真实历史解码，不增加祖先递归。以下行号为开工定位，实施以符号为准。
+
+### R26.D2 producer→consumer闭包与最小职责
+
+| 通路/真实owner（以下源码均BOT相对） | 本次差量或复用依据 | 摘要/反例消费者 |
+|---|---|---|
+| `tools/predictfun/btc5m_launch.py::_main/_read_startup_safety`及planned私有`_read_predecessor_protection/_recheck_manual_inputs` | 改：人工不调用N/E；从真实guard/activation绑定的唯一直接前驱目录读D3a五原件，独立解析保护；S3来源校验仍保留，非事实替身 | 首检冻结原字节/身份，写前重读与原冻结值比；旧缺账正控与真实latch/硬停负控 |
+| `_prepare_startup_equity`→`equity.bind_observation/materialize_final/validate_final` | 只改record资格写入；首读/Q1、唯一FINAL、第二独立读不改；整个实际reserved canonical+LF SHA绑定A3 | 无资格record、verified SHA、首读/context/safety/Q1及新候选/旧guard/activation摘要 |
+| Rust `manual_restart_1d6a::{parse,for_live,check,check_attempt}`、`current_takeover::{bind,matches_predecessor}`、`percent/observation` | 不改：外层check:366–372已只对Current匹配同一动态OLD；其它variant仍固定OLD_RUN_ID；bind:89–155已有新旧ID/声明/账户/确认/时效校验，不消费Python资格标签 | S3/A3混形、动态OLD错配、金额/时效/新ID重放，严格/2不泛化 |
+| `runtime_claims.rs::read_runtime_account_observation:934–939`→`runtime_claims/current_takeover.rs::qualify`及`startup_history.rs::reconcile_account_history:586–686` | 不改：机器当前现金/Gas、完整挂单/持仓/分页、完整已知声明及订单终态/份额/义务→原Q1 | 非空历史终态、Unknown/账差/未决或在途发送/未解释义务、重复/分页不全拒绝；人工不证明旧派彩到账 |
+| `launch.activate/rotate/dispatch`→原`control.run/run_live/validate_live_start` | 改：三接缝各调用同一D3a私有复核，独立于qualification；原publish→CAS→dispatch顺序不改，只比较本阶段预期guard/activation转移 | 激活前注入拒绝三计数0；发布后/轮转后注入按已发生写分阶段STOP，不谎报零写，不回滚/重试 |
+| `src/main.rs`→`config/controlled_live.rs::{for_native,read_live_context}`→RunContext→`bot/runtime/live.rs::seed_predict`→`manual_restart::seed_cash/OpeningCash::bind/check`→Current/Q1 | 不改：新规范路径/native终检、同一批准/账户/风险上下文到真实seed，成功才安装baseline | 第二读/seed精确K0；seed拒绝可已dispatch1，但新增RESERVE/签名/POST0、baseline未提交 |
+| `_current_history_record`→严格`_stopped_window/_qualify_predecessor`与下一轮人工入口 | 不改：原A3/Q1/首读/dispatch/旧guard/activation及record原字节SHA已锚定，不读qualification、不追祖先A | B无资格record＋B原正常终态→C只认B；旧批准/已用attempt/祖先替代拒绝 |
+
+真实producer是Rust `live_control.rs::refresh_live_risk:1630–1646`置sticky `run.loss_latched`/调用`run.stop`；`RunControl::stop:291–325`保存first-stop及detail；`live_events.rs::state_accounting:168`、`prepare_lifecycle:298–313`和`prepare_final:473–490`投影accounting/loss_latch/stop/final；Python `control.finish_live_evidence:2022–2062`把原final accounting/reason写入ended，不能发明缺失final。没有名为HOLD或other_hard_stop的原生持久化字段；它们只按D3a确有来源的stop判据解释，不读取报告标签当事实。由这些真实字节的现有schema可在launcher独立读取，故无需Rust变更；仍须后续跨语言实测。S3=/3动态身份和历史T解码复用；当前机器Unknown仍STOP，不新增隐藏writer全集证明/付款重扫。
+
+### R26.D3 三处接线与共同安全独立复核
+
+1. 只对原INTENT+`startup_equity_percent_v1`+完整S3=/3人工流程移除首次`_qualify_predecessor`、其orders比较及qualification缓存；声明仍来自已核S3，与CLI及原native完整结果比较。不先试N/E再catch降级；/2、legacy及独立严格helper不改。
+2. `_read_startup_safety`仍读`input_root/takeover_ref/attempt-reserved.json`（≤49152字节、canonical+LF），核真实来源/owner/无symlink/路径/时效/确认/账户/chain/deployment/直接前驱五元组/旧activation/声明。最多16唯一来源、每源≤1048576、合计≤4194304字节。首检保留在账户锁内、reader之前；冻结独立的S3值、完整candidate identity、完整旧guard与activation原字节，不保存会被刷新覆盖的args引用。
+3. 人工record省略**整个**`predecessor_qualification`键，不写null/空对象/伪N/E/事故kind。其余`reserved_utc/run_id/maximum_controller_invocations=1/automatic_retry=false/restart_preparation`保持原producer。先在内存构造reserved canonical+LF，对同一字节串求SHA给唯一`materialize_final`，落盘/读回必须逐字节相同；旧含真实N/E投影record不迁移/删字段重算。
+4. 原首读后、第二读后已有共同材料/候选复核继续保留，native当前Unknown/账差/义务/真实保护异常不捕获吞掉。S3只承担既有资金归属/已知入口不并发责任，机器各腿及具体反证仍由原机器链实际核验，不把缺旧退出捕获自动当当前并发，也不以确认覆盖真实并发/保护。
+5. 步骤2后立即独立调用D3a保护首检，先于首个reader；不可把S3 source_evidence_sha256列举当自动已读真实保护。`activate`在`guard._uri_matches`后、任何`superseded-activation/next-activation`写前调用D3a复核；原read1/read2后材料检查保留，并补同一保护冻结值比较，不新取基准。触发条件是完整startup_safety人工流程，非qualification存在；不新增第三账户读。
+6. 原activation发布/读回→完整CAS rotate→dispatch顺序保持；rotate删除guard前、dispatch关闭账户锁前各按D3a再核。冻结值不随`_read_startup_safety`刷新args而重置，不能刷新后自比。锁交接、create-once、majority+j及未知STOP/no retry不变。新增的是同launcher私有读取，不新增“保护已通过”持久化证书或native许可。
+
+#### R26.D3a 真实保护负面反证：唯一读取算法、错误与阶段
+
+**来源与定位（planned；落实SPEC R26.3第2–4项/RR26-09，不是新增历史资格）。** 在账户锁内，先核完整existing guard、旧activation原字节及storage_binding/deployment与S3五元组。用其run_id（原PUBLIC_ID严格语法，不用CLI另给路径、不用S3任意source列表）定位`ROOT/data/reports/*/evidence/{run_id}/started.json`。仅枚举report根直接子目录，最多4096个条目（含非目录）；超限即拒绝，不截断选首个。只读这个run的匹配，0或多于1匹配均拒绝；复核也重做唯一性判定，防后加同run副本。report主题名/日期不要求符合新canonical路径；不读取其它run内容或祖先。
+
+在唯一目录按`started.json`→`public-config.json`→`live-context.json`→`ended.json`→`events.jsonl`固定顺序读取五个**原producer**文件；started/public/events每份≤1048576，context/ended每份≤65536，五份合计≤4194304字节，events每行加EVENT_PREFIX≤65536、≤16384行。完整读至EOF，不tail/抽样/截断；launcher私有reader沿`live._read_file:817–825`的无symlink/REG/O_NOFOLLOW/O_NONBLOCK规则，在**同一个fd**补owner=当前uid、nlink=1及读取前后dev/ino/size/mtime_ns/ctime_ns一致检查，路径lstat仍同inode；不修改live_events.py。目录/所有祖先不得symlink。超限、缺文件、读错、类型错误、非原严格JSON、重复键、坏行/半行及无法稳定读均STOP；不创建/修补原件。这五文件的存在和身份可读是定位具体反证的最小输入，不要求旧完整audit回放/child捕获/付款证明。0942实际保有五文件（events为0bytes），不因无final/三false失败；若整个必要原件已丢失则是具体读取缺口，不以人工断言替代。
+
+`live.check_metadata(started,public,context)`只核原schema/公配摘要/原窗口，不调用live_paths或新规范日期；started/context的run/window/auth/account/asset与guard/S3一致，`live.candidate_digest(started)`等于guard.candidate_digest及S3.old_candidate_digest，context同digest；用`guard.validate_activation(old_activation,context,live.timestamp(started["started_at"]))`核旧activation在**历史T**的原绑定，storage_binding.deployment_id与当前S3/已核binding一致。旧候选只按保存完整identity及原公配digest绑定，不拿当前新候选源码hash要求旧候选相同。ended严格ENDED_KEYS（沿原仅允许缺incomplete_detail时在内存补null）、schema/run及exit五键类型和reason域；不以exit0、健康终态或complete=true为前置。stop取payload.reason/stop_detail，final取payload.stop_reason/stop_detail，ended取exit_facts.stop_reason/**incomplete_detail**（exit_facts无stop_detail键），三处不能误读为同名字段。
+
+逐行用`validate_live_event(EVENT_PREFIX+line, started.public_config_identity)`验证形状/原金额范围，核同run/window、event_time≥started_at且不晚于本次读取now、seq自1连续、至多一个final且final为最后一行；只建立上述有界序列/保护索引，**不调用LiveRelations.stage/check_ended/_stopped_window/_qualify_predecessor**，不要求旧订单会计全回放。ended.final_event_seq/final_accounting非null时必须对应所读final的seq/accounting，exit.stop_reason、incomplete_detail及四flags与该final一致；无final时两者必须均null（保留null，不转bool），ended.audit_complete=false/incomplete_reason为原非NONE原因。非空final_accounting使用`check_accounting`及原冻结窗口核验。存在可读却互相矛盾的原件必须拒绝，不择较宽值。
+
+**保护判定（按以下顺序；任一来源为true即否决，后续false不能清除）：**
+
+| 实际事实 | 原字段/确有producer的谓词 | 固定launcher Refused.reason |
+|---|---|---|
+| 实际LOSS_LATCH | 任一event.accounting.loss_latched或非null ended.final_accounting.loss_latched为true；或event_kind=loss_latch（原validator要求payload.latched=true）；或stop.payload.reason / final.payload.stop_reason / ended.exit_facts.stop_reason=LOSS_LATCH | `LOSS_LATCH` |
+| 实际保护HOLD（不是名为HOLD的存储字段） | 原stop/final/ended.exit原因属于下述硬停集合，或任一accounting.status=CONFLICT / accounting.reason=FACT_CONFLICT；反映原run.stop/first-stop，不是incomplete_reason或报告结论 | `RESTART_OCCUPANCY_UNKNOWN`（固定沿用原公共拒因；原保护reason/detail仅在测试断言，不拼接原始内容） |
+| other_hard_stop | 同一原stop/final中`MANUAL_STOP`且stop_detail=`TOTAL_CAP`，或ended.exit_facts.stop_reason=`MANUAL_STOP`且ended.incomplete_detail=`TOTAL_CAP`（原refresh_live_exposure:1664–1665）；原first-stop已停新增，不因换K0抹除 | `RESTART_OCCUPANCY_UNKNOWN` |
+| 保护载体无法判定 | 定位/读取/权限/预算/schema/身份/序列/交叉绑定/未知reason/detail错误；MANUAL_STOP除null或TOTAL_CAP外的detail；明确保护状态互相冲突 | `RESTART_OCCUPANCY_UNKNOWN` |
+| 首检后原件漂移 | 可完整解析且唯一匹配的五原件路径/原字节/SHA或其owner/dev/ino/nlink/size/mtime/ctime与首检冻结值不一致（含合法替换/迁移）；即使仍均false也拒绝。0/多匹配或缺必要文件先按上一行Unknown | `RESTART_APPROVAL_DRIFT`；若当前完整原件已给明确latch/硬停，先按上方保护reason拒绝 |
+
+已核真实硬停集合精确为：`SOURCE_NOT_ALLOWED INPUT_CHANGED RECONCILIATION_REQUIRED FACT_INCOMPLETE FACT_CONFLICT READ_UNAVAILABLE DATA_UNAVAILABLE AUDIT_UNAVAILABLE PARENT_LOST CONTROL_CHANNEL`，分别见live_control:1742/1757、:1191、taker:383、live_control:1636/:1361/:1646/:1699、channel.rs::ChannelFailure映射→live_control::stop；其它原REASONS若出现在stop/final/exit原因位置，且不属下述非反证集合或LOSS_LATCH/MANUAL_STOP(TOTAL_CAP)，统一按**未支持的具体保护状态**拒绝`RESTART_OCCUPANCY_UNKNOWN`，不凭枚举名字杜撰真实producer。仅消费实际stop/final/exit位置（或明确accounting冲突）；普通decision/order诊断的同名reason不自动成为sticky stop。不得由Developer另挑集合或把reason!=NONE一律算锁存。非反证集合为`NONE/DEADLINE/MANUAL_STOP(null detail)/PROCESS_FAILED/CASH_PENDING/NOT_APPLICABLE`；CASH_PENDING原WaitCash并非sticky LOSS_LATCH，当前未清义务仍由三槽拒绝；PROCESS_FAILED只是通用退出，不倒推无交易。NONE/NOT_APPLICABLE用在原validator不允许的位置仍是schema错误。ARMED、诊断HOLD、takeover_required和ended.incomplete_reason=AUDIT_UNAVAILABLE / FACT_INCOMPLETE、三complete=false本身均不命中硬停集合；缺child-exit-evidence/run-log/旧付款proof完全不读取、不参与准入。`final_accounting=null`/0事件只表示没有该项历史机器反证，**不输出loss_latched=false、零PnL、历史已安全或N/E**；允许继续仅因既有当轮有限S3＋当前三槽，非新增事故资格。当前native Unknown独立保留，不能被此负面扫描放行。
+
+**冻结/复核及唯一顺序。** 首检按guard→S3/来源/时效/声明→当前完整candidate→旧activation→上述五原件及保护判定；将S3深拷贝、guard完整值、activation原字节、candidate完整identity及五原件路径/原字节/SHA/文件身份保存到不可被args刷新覆盖的私有局部冻结值。它不是typed安全证明，不加attempt/S3字段、不注册新许可、不影响reserved原SHA。read1/read2后复用同一冻结值；activation/rotate/dispatch各前门都重读、重判、比较，不用前次复核结果替代本次读：
+
+| 接缝（均同一账户锁持有时） | guard预期 / activation预期 | 失败副作用上界 |
+|---|---|---|
+| 锁内首检，首个reader前 | 原完整existing / 原old_bytes | 首读/attempt/新activation/rotate/dispatch均0 |
+| activate内，任何superseded/next-activation文件及os.replace前 | 原完整existing / 原old_bytes | 可已有双读及attempt；新activation发布/rotate/dispatch0 |
+| rotate内，barrier-before-rotation与delete_one前 | 原完整existing / 本次activate已发布并读回的**精确new_activation_bytes** | 新activation可能已发布1；guard删除/dispatch0，STOP不回滚 |
+| dispatch内，lock.close及control.run前 | 按原rotate后预期absent（read_barrier不能继续硬比旧值） / 同一new_activation_bytes | 可已发布1、guard已删除1；dispatch0，STOP不重新插入/清除guard、不重试 |
+
+每门先直接DB读本阶段guard预期（错误=`BARRIER_DRIFT`，读取未知沿原guard拒因）→用当前now重读S3/原来源/时效/声明并比首检值→当前完整candidate比首检→activation原字节比本阶段预期（`ACTIVATION_DRIFT`）→重新定位/读取五原件、按上表判定再与**首检**冻结值比较。`_read_startup_safety`始终传首检冻结的existing/old_bytes来核S3旧身份，不能传rotate后的absent或新activation；实际stage guard/activation另行比对。stage预期只因本次已确认写而转换，不能重采外部值作新基线。原S3错误沿`RESTART_APPROVAL_DRIFT/EXPIRED`和`DECLARED_ORDERS_MISMATCH`；保护读取异常统一映射上表，不抛裸异常/路径/endpoint。先完成有限解析/身份校验，解析失败固定Unknown；全套有效后先latch、再硬停、再字节漂移判定。首检时即机器latch或激活前注入时均在三种写前拒绝；发布后新漂移不得谎称发布0。没有无限重读/重试，锁只约束已知协作入口，不声称全局无外部writer或读取间隙绝对无竞态。
+
+```text
+# 仅Design伪代码；私有局部，不是持久化凭证/新业务schema
+frozen = first_manual_inputs_under_lock(existing, old_bytes, S3, actual_candidate)
+# 内部包含read_predecessor_protection；有反证/具体读失败立即Refused
+observe_then_materialize_final_then_verify()  # 原两槽；材料复核比同一frozen
+recheck_manual_inputs(frozen, guard=existing, activation=old_bytes)
+publish_and_readback_original_activation_once()
+new_activation_bytes = exact_bytes_just_published  # 不是重采外部基线
+recheck_manual_inputs(frozen, guard=existing, activation=new_activation_bytes)
+rotate_original_guard_once()
+recheck_manual_inputs(frozen, guard=absent, activation=new_activation_bytes)
+close_lock_and_dispatch_original_controller_once()  # 原seed第三槽/发送门不改
+```
+
+### R26.D4 严格历史证明与0942边界
+
+严格N只接受完整原回放/HEALTHY；E仍仅`CONTROL_CHANNEL_BEFORE_NATIVE_CONTEXT_READ`、投影`PRE_NATIVE_CONTROL_CHANNEL_EXIT`。正确canonical argv/真实PIPE之后缺procfs导致原`require_control_pipe` metadata失败，经main `?`在context读/交易前退出；真实ELF/候选/源码/collector、精确流字节/hash/EOF及退出五键合取不放宽，stderr＋0events不是充分证明。下面V1.57历史档案保留严格E字段/固定输出、因果和原producer正控；其中旧统一Q+N/E、资格强写及旧实施清单已退役，不得用来约束本次人工路径。
+
+0942的旧非规范路径、缺真实child argv/完整退出捕获仍不能取得N/E，三complete=false/PnL未知不改。人工/3只是**不因这些旧缺口单独拒绝**，仍需当轮有效S3/新批准/真实机器事实及共同门，不白名单0942、不补旧seed/退出回执/零PnL、不搬原件。当前账户NOT_ESTABLISHED，无真实启动结论。
+
+### R26.D5 record/直接后继、资金与路径复用
+
+无资格B的`restart_preparation`仍含intent/context/safety/Q1摘要、source_evidence_sha256、first_read_sha256、candidate最小binding、旧guard canonical SHA及旧activation SHA；整个record原字节SHA等于A3.verified_evidence_sha256。`_current_history_record`用历史T校验A3/F2/Q1、首读、真实dispatch及保存guard/activation，不读qualification；旧含资格和新无资格record各按其原SHA兼容。B由原producer正常结束后，严格N查询也只核B本轮记录/终态，不追A的N/E；C人工新轮只绑定当前guard/activation的B。
+
+每轮新run/window/authorization/attempt/有限确认及批准，attempt_id=run_id；旧批准/已用attempt、换ID重用批准、祖先或并发均原拒绝，不加registry，不逐轮改源码。已发生只读及已预留attempt保留，不删后再试。K0仍当轮首读实测，第二独立读及seed精确相等；`R=floor(K0_atoms × bps / 10000 / 10^12) × 10^12`沿原checked整数算法。当前2000bps，B独立默认`66872000000000000002 atoms`，0<B≤K0、0<R≤K0，不加R≤B/不取min/不继承旧U或填0；本轮净PnL≤−R含等号触sticky LOSS_LATCH，20%是触线不是最终损失封顶。原mode/duration/bps/B边界/旧claim消费不重做、不热调/续期/重取K0。
+
+新轮四层仍PROJECT_ROOT→`data/reports/{date}-btc5m-controlled-paper` report_root→CLI `evidence_root=report_root/evidence`→`evidence_root/{run_id}/live-context.json`；date仅最终冻结T转Asia/Shanghai UTC+08，不是入口now/交接时钟。复用`live_paths/live_child_arguments`和Rust终检，真实child `--controlled-live-manifest`同源规范绝对路径，attempt/activation/guard durable写前拒绝。已知形状错reader0；仅T后可判日期错允许首读1及新只读准备文件、attempt/activation/guard/dispatch0。旧前驱不追溯新路径合规，不搬旧证据。
+
+### R26.D6 精确文件/候选/pin闭包与G3
+
+后续allowlist严格为下列**1个生产＋2个既有colocated测试**；本卡仅文档，不授权代码写。无新leaf/CLI/schema/config，不叠加以下任何历史7+7/4或R25清单。
+
+| BOT相对路径 | 开工行数 / 当前缺口 | 最小职责/测试 |
+|---|---|---|
+| `tools/predictfun/btc5m_launch.py` | 2061；D1三处焊接及原保护位于资格链 | D3解耦＋D3a私有有界五原件reader/冻结比较，接_main/activate/rotate/dispatch；约120–280行修改或新增，仅规模估算，非硬预算；不改live_events/guard/control |
+| `tools/predictfun/tests/test_btc5m_launch.py` | 2070；缺无资格分阶段门断言 | 复用native_main，加`test_rr26_manual_common_rechecks`覆盖真实首检及三个写前接缝、发布后阶段计数；spy调用原材料函数/identity，不整体mock；约70–160行 |
+| `tools/predictfun/tests/test_btc5m_reusable_restart.py` | 445；旧正例只有E→N→C且保护只改人工bool | 原环境/桥参数化独立人工A overlay，RR26-13/04/14及新`test_rr26_manual_machine_protection`（RR26-09）消费机器原件；约200–360行 |
+
+**不改：** control.public_identity的LIVE_PATHS:82/107及公共paths已测到这3文件，无新身份成员，control无需改（2391行不增长）。equity已动态Current并严格FINAL；pre_send_exit_recovery严格E/collector不变；local_signer reader/argv不变。Rust manual_restart外层/current_takeover/percent/observation、runtime_claims/current_takeover/startup_history、main/controlled_live/live seed及原ignored probe所需字段/消费者已存在，均无业务/测试delta；其余容量/参数化/脱敏/guard/events仅只读定向复用。
+
+**普通制品/pin零变化。** 本卡sha256sum只读测得原`PROJECT_ROOT/data/reports/2026-12-08-btc5m-reusable-restart/evidence/artifacts/restart-v1/polymarket-toolkits` SHA=`660e28a8d3ad83d6dbc60092f96fdf931ad05921f6a4e4a283a736dd936455db`、同目录`btc5m_reconcile` SHA=`9e7f0bcb10ceb7327bbc1063928081ab830e5bae31448522b656f0a831dd6350`，旧`evidence/artifacts.json` SHA=`d37bcc7890cf362becd47b45bf11685ce802a3afce96e77a9515b6d0e963ef5d`。control.LIVE_BINARY/LIVE_BINARY_SHA256与local_signer.RECONCILE_BINARY/RECONCILE_SHA256四赋值不动；Rust depfile/Cargo不改，不因Python源变化重build普通ELF。E的REUSABLE_RELEASE(S)/CAUSAL_SOURCES保留：`_reusable_exit_window:1039–1040`/`_reusable_bound:434–437`实测producer_sources严格只含control及pre_send_exit_recovery，二者均不改，manifest也不绑定launcher源，旧E信任锚无需刷新。
+
+**候选仍变化：** public_identity.files内launcher/两测试真实SHA会变，完整identity/新run candidate_digest会变；binary SHA相同不等于整体候选相同。后续新候选清单唯一写路径为`PROJECT_ROOT/data/reports/2026-12-08-btc5m-reusable-restart/evidence/manual-v1/candidate.sha256`，沿已有清单格式绑定三修改源、原control/recovery/equity/local_signer、原Rust depfile/Cargo源及两普通ELF/manifest、实际native test binary SHA；不自引用，不覆盖旧清单/manifest/事故原件，不成为新运行时协议/许可/pin。本T2不产出此Implement制品。native test binary可同源复用，否则只离线编译测试ELF，非新普通live/reader。
+
+G3：launcher/test_launch位于1201–2400受控区，owner分别为原锁内启动/交接和入口fixture，本次局部接线必须独立Gate及Validate；无新增恢复算法/服务。若实际到2401，先停扩张，由Principal明确拆分模块/迁移顺序/验证再Gate，不夹带大拆分；≥3600无具体豁免禁止增长。下次实质扩展出现新恢复协议/多owner即触发拆分评估。行数估算不是压安全预算，不沿用旧8–14小时最低投入；新实现＋独验条件性粗估3–6有效工程小时，排除排队/隔离依赖/账户/授权，非承诺。
+
+### R26.D7 RR26最小可执行矩阵
+
+全部后续planned/NOT_RUN。仅I/O使用synthetic transport、fake Mongo/公开activation、dummy secret、可控时钟；原CLI parser/_main、材料/资格/批准/身份/金额/FINAL/control及Rust outer/Current/Q1/seed不整体mock。允许测试桥拦普通交易child调用真实native test consumer，但不手拼账务/终态成功；无真实DB/RPC/venue、无真实或模拟交易，新增RESERVE/签名/POST/撤单/兑付计数0。
+
+| SPEC ID | 精确pytest入口（除说明外均在test_btc5m_reusable_restart.py） | 必需断言 |
+|---|---|---|
+| RR26-01 | 既有`test_rr26_paths_original_entry`、`test_rr26_calendar_current_original_entry` | 原parser→最终T→control真实argv/native终检；默认/显式/跨日/错误最早阶段分计数，不重写路径 |
+| RR26-02 | 既有`test_rr26_normal_original_consumers` | 显式原严格N查询NORMAL_COMPLETE，再原入口三槽，不能仅因新人工路由成功就声称N |
+| RR26-03 | 既有`test_rr26_early_exit_and_0942` | 原普通ELF无procfs真实E→原资格→正常procfs后继三槽；真实0942只读严格反例非人工合成账户 |
+| RR26-04 | 新`test_rr26_manual_two_successors_same_code` | 同候选先RR26-13人工A→B；B原native stop/prepare_final/flush_events→supervise/LiveEventStore/finish产生正常终态，再原入口B→C；两轮新批准/身份/attempt/双读/seed/K0，C只认B，不追A资格 |
+| RR26-05 | 既有`test_rr26_identity_drift` | Python及Rust observe/verify/seed错账户/chain/部署/OLD candidate/activation/声明逐项拒绝 |
+| RR26-06 | 既有`test_rr26_replay_and_expiry`＋新连续轮replay/ancestor反例 | 过期含等号、已用attempt、换ID重用批准、祖先替代均拒绝，无第二次交接/重采基准 |
+| RR26-07 | 既有`test_rr26_causal_evidence_required` | 真实E正控有限副本逐项破坏；严格源/ELF/argv/流/退出合取不因人工解耦放宽 |
+| RR26-08 | 既有`test_rr26_unknown_send_and_obligations`＋RR26-14 | 当前Unknown/账差/分页/未决及在途义务、已知入口并发，确认不能覆盖；记录原native拒因 |
+| RR26-09 | 既有`test_rr26_protective_stop_not_restarted`＋新`test_rr26_manual_machine_protection`＋RR26-13标签正控 | 旧bool测试仅旧范围；新S3两bool及全部允许值/原字节保持不变，仅直接前驱原件出现loss_latched/loss_latch/stop/final/exit LOSS_LATCH或D3a硬停/TOTAL_CAP则原_main拒绝，固定reason及激活/轮转/dispatch0；诊断标签/不完整账本身仍正控 |
+| RR26-10 | 既有`test_rr26_cas_and_write_unknown` | 原锁/完整CAS expected/读回未知，最多一次接受，未知STOP/no retry |
+| RR26-11 | 既有`test_rr26_equity_and_seed`＋新连续轮K0断言 | 原独立B/R精度/2000bps/期限，第二读或seed现金±1atom、身份/facts漂移拒绝；seed拒绝可已dispatch1 |
+| RR26-12 | 既有`test_rr26_audit_and_effect_stages` | 原RPC完整值脱敏、固定reason，旧证据/PnL不变，各阶段分别核副作用 |
+| RR26-13 | 新`test_rr26_manual_0942_shape_original_consumers` | 独立A保有五原件且身份可核，旧非规范主题路径、0事件、PROCESS_FAILED/AUDIT_UNAVAILABLE、三complete=false/final_accounting=null/PnL未知、无child捕获/付款proof且无N/E；D3a真实扫描不强改null，实际三槽到seed；ARMED/诊断HOLD/takeover_required正控 |
+| RR26-14 | 新`test_rr26_manual_pre_activation_drift`及`test_btc5m_launch.py::test_rr26_manual_common_rechecks` | 除原共同材料逐项漂移外，五原件每份缺失/不可读/错身份/预算/冲突/首检后漂移均按D3a reason拒绝；首检、双读后、激活前、发布后rotate前、rotate后dispatch前各实测；精确分阶段计数，不把后两阶段谎报成发布0 |
+
+RR26-13不修改/搬/复制真实0942作为新可用证据。仅独立synthetic overlay按公开形状造A、合成账户/候选/旧activation/guard及完整**非空**声明；旧路径故意不规范、捕获保持缺失。S3/确认/时效本轮全新，只引自己的有限操作者来源，不补A complete。先独立原严格消费者证明A不能N/E；人工_main直接选原/3，不先试资格。public_identity真测字节，B真实reserved→verified SHA→FINAL/首读/第二读/seed receipt同源，新路径/实际controller_argv正确。标签对照只提供有限合成诊断值，不改真实保护。
+
+RR26-09新增机器反控不改名冒充旧bool测试：各自独立fixture保持S3原字节（含`old_loss_latched=false/other_hard_stop=false`、来源hash及确认）完全不变，账户transport仍为空仓/现金/Gas/非空声明合格；机器五原件不必列入S3自选来源也必须被实际reader发现。用原原件schema的有限合成副本独立注入：(a) event.accounting.loss_latched=true、(b) loss_latch事件、(c) stop LOSS_LATCH、(d) final/ended accounting或stop_reason LOSS_LATCH、(e) D3a已核硬停集合每一原因、(f) MANUAL_STOP/TOTAL_CAP。原件之间绑定/字段/金额一致，先用原metadata/event/accounting validator核fixture不是坏schema；负控原件明确SYNTHETIC，不声称实际账户或原Rust曾产生该保护状态。原_main必须进入独立reader并固定拒绝，无N/E helper调用、无保护validator mock；首检反证时独立保护reader实际调用≥1，native账户reader/activation发布/guard删除/dispatch均0。各保护单源或同源多位置一致均拒绝，后续false不能清除先前true。RR26-13逐一保留诊断HOLD/ARMED/takeover_required及ended三false/旧audit缺失正控，以非保护标签不影响原_main到seed；不伪造native负控producer已实测。
+
+RR26-04复用run_successor原桥：实际`n25_entry_native_probe:129–135`原stop/prepare_final/flush_events生成B的BTC5M_EVENT，原supervise/LiveEventStore/finish保存B ended。打印器只搬运已真实产生的事件，不手写RunFinalized/ended/HEALTHY，不能用bootstrap_normal手拼终态代替本B。原check_ended及独立严格N查询须在B本轮成功；B record无资格、原字节SHA吻合A3，C只填B五元组；B/C各observe/verify/seed一次（共6回执）、K0不同、源码身份集合全程不变。新测试须可单独运行，独立overlay，不依赖旧E测试顺序/持久fixture碰巧已有C。
+
+RR26-14在真实首检返回后、第二读完成进入activate前、activate发布读回后进入rotate前、rotate成功后进入dispatch前各单次改有限副本；spy只观测/注入，不替换validator。冻结仍为首检副本，核`_read_startup_safety`刷新args后不能自比放行；不硬写总调用=2。对五原件每个分别测缺失/不可读/owner/symlink/nlink/超限/坏JSON/身份错配，及同run双目录、event坏序/未知原因、ended与final冲突，固定`RESTART_OCCUPANCY_UNKNOWN`。保持合法非保护值但变字节/mtime/inode/增加或删除唯一匹配则固定`RESTART_APPROVAL_DRIFT`（缺失导致无法读取优先Unknown）；新增合法latch或硬停按D3a优先reason，不只断言任意异常。首检后漂移分别验证双读后的检查，且另有仅activate最后门注入证明其实际调用；rotate/dispatch前也各测合法不漂移正控和单次漂移拒绝，符合D3a阶段计数。当前Unknown仍用原native verify transport反控，不能把旧final=null改叫当前Unknown；原共同材料/时效/guard/candidate/activation逐项沿旧reason断言。
+
+### R26.D8 最小环境、完整selector及命中证据
+
+后续先核已知禁网bwrap规范树前提：clearenv、不给真实HOME/keyring/.env/DB/socket；只读BOT/解释器/普通ELF/公开release及身份所需非敏感Git对象，不挂Git credentials/config/hooks。把worker scratch公开data/reports及activation overlay到**编译期PROJECT_ROOT同一绝对路径**，不是CLI传scratch根。RR26_CANONICAL_OVERLAY=1只是fixture标记，不替代隔离；新独立场景各新overlay。W为执行者scratch，target/日志仅W；隔离或离线依赖不可用则block，不联网/安装/改权限/skip。本T2不执行以下业务命令。
+
+原native probe不改：同源test binary有Cargo/depfile/源码/SHA及selector证据可复用，否则仅离线构建测试ELF；普通ELF保持原pin。所有命令在上述隔离内、cwd=BOT：
+
+```text
+cargo test --locked --offline --target-dir W/native-target --lib --no-run --message-format=json
+# compiler-artifact唯一kind=lib/profile.test=true/executable非空为NATIVE，记录SHA及输入。
+NATIVE --ignored --exact bot::runtime::live_control::startup_history::startup_equity::current_takeover::n25_entry_native_probe --list
+# --list唯一命中；Python NativeBridge实际再以--ignored --exact及--nocapture执行同一selector。
+# 显式R25_NATIVE_TEST_BINARY=NATIVE；R25_LIVE_BINARY/R25_RECONCILE_BINARY为原restart-v1两普通ELF。
+# 所有pytest显式RR26_CANONICAL_OVERLAY=1；每条另加独立--junitxml=W/对应子集.xml。
+# 人工新五入口：正常/proc，各场景fixture绑定独立全新公开overlay，不依赖旧E顺序；机器反证不是旧bool测试改名。
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_reusable_restart.py::test_rr26_manual_0942_shape_original_consumers tools/predictfun/tests/test_btc5m_reusable_restart.py::test_rr26_manual_two_successors_same_code tools/predictfun/tests/test_btc5m_reusable_restart.py::test_rr26_manual_pre_activation_drift tools/predictfun/tests/test_btc5m_reusable_restart.py::test_rr26_manual_machine_protection tools/predictfun/tests/test_btc5m_launch.py::test_rr26_manual_common_rechecks
+# 严格E回归第一阶段：另一个全新E公开overlay，无/proc；只运行此nodeid，原普通ELF生成E。
+RR26_NO_PROCFS=1 ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_reusable_restart.py::test_rr26_early_exit_and_0942
+# 严格E回归第二阶段：同一E公开overlay/正常/proc，unset RR26_NO_PROCFS；按原文件顺序E→B→C及反控。
+# 新人工节点仍各用自己的独立overlay，不能覆盖此E链的storage/fixture或借其已完成状态求绿。
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_reusable_restart.py
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_startup_equity.py -k 'st25 or actual_public_identity_and_ordinary_binaries'
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_launch.py::test_main_rpc_audit_redacted_only_at_persistence tools/predictfun/tests/test_btc5m_declared_capacity.py::test_cap25_selectors_tamper_before_owned_secret
+```
+
+RR26-03/07不是省略环境先决条件后直接全文件跑：先RR26_NO_PROCFS=1、**无/proc**禁网overlay中原_main→run_live→受核普通ELF/真实collector形成E；再同公开overlay正常/proc环境核原严格资格并新身份后继三槽。可沿用run4479原E回执但必须逐项核普通ELF/control/recovery/manifest/因果源/输入/隔离仍适用，补跑本次改动launcher及新test源的受影响产生/消费者路径；旧PASS不代RR26-13/04/14。缺旧synthetic overlay或适用性证据即按原入口重跑，不补事故capture。E产生前驱可用本次人工有效S3，不追加祖先N前置，E自身证明不变。详细旧E两阶段夹具见下列历史D8，只复用严格E技术前提，不复活旧统一资格/新制品/行政HOLD。
+
+记录实际cwd/argv/native exit/候选SHA/JUnit完整参数化nodeid，按nodeid去重，不把多轮适用结果合并写成一次全套成功。新增五入口各≥1实际非skip命中；RR26-09机器位置/硬停每原因、RR26-14每原件/阶段参数独立命中；RR26-13 observe/verify/seed各1实际回执，RR26-04 B/C共6回执；四selector篡改实际4项。ignored完整selector必须--list唯一命中且实际调用exit0、有seed Q1/baseline回执，零命中/skip/相邻单测/仅早拒不算全链成功。
+
+副作用分阶段：首读拒绝无FINAL/第二读；第二读/激活前复核拒绝允许只读及本地attempt已发生，但新activation发布/guard轮转/dispatch0；发布后rotate前拒绝可activation1但guard删除/dispatch0，rotate后dispatch前拒绝可activation1/guard删除1但dispatch0；controller终检拒绝可dispatch1、交易child0；seed拒绝可dispatch1/child1与只读，必须baseline未提交及新增RESERVE/签名/POST/撤单/兑付0。CAS/写未知不声称零写，不回滚/自动重试。旧账/证据不改，SYNTHETIC工程证据不表示真实账户/durability通过。
+
+### R26.D9 顺序、回滚与阶段交接
+
+先两colocated测试RR26-13/14及RR26-09机器反证定向RED（旧资格门/漏共同复核或未读机器保护，非fixture错误）→同一launcher完成D3解耦＋D3a原件reader/各写前接缝→人工A→B→C及机器反证/分阶段漂移GREEN→受影响严格N/E/路径/身份/金额/保护/锁CAS回归→冻结候选清单及同源native证据→独立Validate。本卡只文档/静态，不运行build/业务测试/账户reader/启动器，不创建Implement；run4482 REVISE保留，由现有新独立Design Gate t_34c97b47审核本修订，主控再决定放行实现。旧run4470 REVISE及旧PASS归属保持。
+
+回退仅授权源码/测试最小反向patch及离线复验，不Git reset/stash/clean，不删除attempt/旧证据，不回滚生产activation/guard/latch、不换ID/重用批准规避失败。真实RPC固定块可用性/原故障运维未被本次证明解决。当前账户NOT_ESTABLISHED；工程PASS、当次准入、实际启动分别裁定，研发不等于生产启动许可。最终三文档SHA在Kanban登记，无摘要互相自引用；全文脚本既有锚点误判/历史表格残余如实记录，不称ALL CLEAN。
+
+**V1.59修订记录（2026-12-08，Asia/Shanghai UTC+08）**：t_d48add72针对run4482唯一MAJOR R26-MANUAL-GATE-01补D1/D2/D3a/D6/D7及伪代码/入口：真实sticky producer、guard绑定直接前驱五原件有界负面读取、固定reason/冻结值和三个写前阶段、S3不变机器反控；0942同形无final正控及同代码A→B→C不变。不建第三类资格/新凭证、不恢复N/E/完整旧账/退出捕获前置，1生产＋2测试、零Rust/普通ELF/pin差量；RFC V1.49/SPEC V1.50仅管理性同步。planned/NOT_RUN，交新独立Gate，非自签PASS。
+
+**V1.58历史修订记录（2026-12-08，Asia/Shanghai UTC+08）**：t_492c3e40承接T1 t_7fc0d9be/run4480，校准D1/D2现树与行政状态，冻结人工三点解耦/共同两阶段复核/无资格record及直接B后继、1生产＋2测试/零普通制品pin差量，补RR26-13/04/14完整原消费者正反控。后由run4482指出保护读取缺口，本次V1.59修订；该版不曾取得新业务/生产PASS。
+
+<details>
+<summary>V1.57 D3–D9历史设计原文（非本次实施清单；保留严格E技术细节及历史决策）</summary>
+
+> 以下原文记录当时统一Q+N/E、旧7+7/4范围及阶段状态，已由上方V1.59 D1–D9逐项校准；其旧“待新增/待实现/行政HOLD”不再是当前待办。严格E的原证据字段/固定输出/因果及无procfs技术前提仍由现行SPEC要求保留，0942仍只在严格域缺证；不能用本档案反向否决已满足共同条件的人工/3。
+
+### V1.57历史 D3 四层路径、最终T与写前接线
+
+单一规则沿SPEC R26.2：`PROJECT_ROOT=/home/pascal/workspace/yquant-investment`；BOT仅源码根；`report_root=PROJECT_ROOT/data/reports/{date}-btc5m-controlled-paper`；CLI `evidence_root=report_root/evidence`；native `context=evidence_root/run_id/live-context.json`。`date`只取最终冻结T转UTC+08日期。D=T+duration，T沿原毫秒截断；T/D不因第二读、交接或午夜重算。
+
+纯路径计算归D2现有recovery叶，接口`live_paths(project_root, started_at, run_id, supplied_evidence_root)`返回规范report/evidence/context三绝对Path；不读时钟/文件/账户或创建目录。launcher先做输入的层级/主项目祖先/日期文法与原相对路径、无符号链接、无覆盖检查，拒绝少/多`evidence`、BOT误根、custom/scratch与symlink（即使最终指同处）。T未冻结只延期**日期相等**比较，不先接受错误形状，也不以入口now日期替代T。
+
+写序最小调整如下，不引入新CLI或第三个账户读：
+
+1. `_main`在加载凭据、账户读、reader child、创建本次attempt前做上述可判定检查。默认输入根可临时按入口UTC+08日定位**既有S3操作者资料**；显式规范形状日期留待T终核。保留`input_root`与最终`evidence_root`两个局部变量，不能覆盖前者后从新根重读错S3。
+2. 原账户锁下，activation原字节+guard完整读回→D4的Q及N/E；CLI OLD只是期望值，不是前驱来源。`_read_startup_safety`仍读`input_root/takeover_ref/attempt-reserved.json`及其原有有限操作者sources，逐字节/owner/路径/摘要核验；这份**已存在输入S3**不是本次attempt的消费记录，不改写它。
+3. 首槽的`account-read-config.json`与`reconciliation-pass-1.json`改在该已存在S3目录内排他创建；仍同父目录/原文件名/原报告根，符合`local_signer:562–585`和Rust `observation:30–35`。首槽是原只读观察，不先mkdir `launch-attempts/run`、不写本轮reserved、不发布activation/guard。文件已存在即拒绝，不清理后重读。只保存新产生的只读准备证据，不搬任何历史材料。
+4. 首读完整校验后，**在内存**构造原record/reserved canonical bytes，追加D4资格投影；取得原物化点同一个时钟样本冻结T，调用一次`materialize_final`，以其A3.started_at为T终核路径与实际command所用root。此时即以计划的最终config绝对路径、FINAL字节/原参数及原controller parser，在内存构造同源controller/child argv，核最终evidence_root与真实manifest值；纯构造不得读尚不存在的FINAL文件。此处路径/argv终核早于步骤5的attempt预留，不是等步骤6才第一次核真实command。显式日期错即拒绝，内存record/final不落盘。默认若入口到T跨日，final根随T到新日期；S3/首读留原input_root，不能重采样或改T迎合显式日期。
+5. 终核通过后才排他创建最终`evidence_root/launch-attempts/run_id`，保存reserved、唯一FINAL及首读原字节的当次证据副本（hash必须相同；这不是复制旧run伪造规范历史），再按原规则执行独立第二读。`args.config/reconciliation`指最终attempt目录；S3来源仍保留input_root局部定位。首读copy缺失/漂移或final/reserved读回不一致即STOP，不生成另一个FINAL。
+6. 原`launch`在任何新activation、guard/CAS前，用真实`controller_arguments`→原parser→现有`validate_live_start`；同一次纯child argv构造器取最终root/context及固定live制品，做路径/时间/候选/metadata终核。最后锁内再核OLD activation/guard、S3/资格文件与candidate均未漂移，才沿原activate→rotate→dispatch。controller仍收到`control.run(command, ..., evidence_root=final_root)`，不是新增launcher manifest CLI。
+7. `control.run_live`把现有`2139–2153`child command构造抽成纯helper并前移至`arm_live_guard/LiveEventStore`前，调用同一纯路径规则核其实际root及command；检查后的同一列表用于popen，不重建/改路径。launcher使用该helper检查将被原controller派发的命令。保留Rust固定`live_manifest_path/read_live_context`终检、所有no-symlink和排他创建；不放宽native接受custom根。
+
+默认/显式等价均传同一规范绝对evidence_root。示例：入口`2026-12-08T15:59:59.999Z`、T=`2026-12-08T16:00:00.000Z`→`2026-12-09-btc5m-controlled-paper/evidence`；显式12-08根拒绝。T=`15:59:59.999Z`、交接过`16:00:00Z`→仍12-08根。少尾部`/evidence`两种情形都拒绝。路径错误`LIVE_CONTEXT_PATH`非零退出；业务durable写（本次attempt预留、activation、guard）全0、controller dispatch/交易child/交易动作全0。已知错误还须reader/账户读0；仅最终T才可判日期错允许原首槽1次及其新只读准备文件，但旧证据与输入S3字节不变，不能宣传“零一切I/O”。
+
+### V1.57历史 D4 有界Q/N/E、候选因果与0942结论
+
+**共同Q和正常N。** 锁内原真实activation/guard读回给出唯一直接前驱OLD；其身份/部署/账户/asset/有效期及process已结束、无signal/forced_cleanup、无LOSS_LATCH/other_hard_stop/HOLD/未知占用均核清。按原`_stopped_window`的**该直接run**定位（现有`reports/*/evidence/run/started.json`和同run attempt索引，唯一命中才读，不递归追祖先/读所有事件历史），校验metadata/candidate/activation摘要及完整声明。N只接受原完整回放/`check_ended`/正常谓词得到的`HEALTHY`，不能借exit0/单一complete字段、CASH_PENDING/其它恢复分类冒充。既有历史恢复仍走其旧分支。Current新路由不得因旧run字符串等于1d6a而跳过Q或直接信任S3人工布尔。
+
+**正常Current的真实seed记录接缝也必须修改（同一launcher文件内）。** 现`_stopped_window:974`无条件取`seed["declared_orders"]`，但`_prepare_startup_equity:1408–1416`实际record只有`restart_preparation`，不会产生顶层declared_orders/committed_budget_atoms。因此不能原样调用它后声称A→B→C可用。对已完整判别的Current /3旧公配，先按原`validate_final(public, now=None)`在其历史T核形状/原内外绑定，不拿今天now把历史批准过期误当历史无效；摘要由started绑定的原公配作锚。声明取该已锚A3完整有序declared_orders，核真实dispatch/metadata，record的canonical+LF SHA必须等于原A3.verified_evidence_sha256，且其restart_preparation的candidate/old activation/首读摘要逐项与原A3/原件一致；再复用原事件回放/check_ended/HEALTHY判断和新增已知accepted订单的原声明合并规则。旧Strict/legacy record原解码与历史例外保持。旧B仅保留为旧公配/账务锚，不冒充旧K0或强制新B=旧B。E在已完整判别的失败元数据分支进入纯E谓词，必须早于旧`HISTORY_IDENTITY`的audit_complete门；未知INCOMPLETE不降级到N。此接缝与D3写序均计入launcher估算，RR26-02/04须真实消费此record形状。
+
+**E只实现一个有证因果族`CONTROL_CHANNEL_BEFORE_NATIVE_CONTEXT_READ`，投影`PRE_NATIVE_CONTROL_CHANNEL_EXIT`，不是任意PROCESS_FAILED处理器。** 原`LIVE_CONTEXT_PATH_BEFORE_NATIVE_ADMISSION`被本次纠偏取代：其正例会被D3受支持producer的写前门先阻断，不能保留为另一现行方案。在现有recovery文件内追加纯函数`qualify_reusable_pre_send(evidence_bytes, artifact_facts, *, predecessor, activation_bytes, now)`；由launcher有界读取后调用，返回`{kind, predecessor, source_sha256}`内部投影或原`Rejected`。不I/O/执行binary、不修改原件、不返回可交易bool。具体合取/错误顺序：
+
+- 先完整Q；元数据/公配各≤原1MiB，context/dispatch/seed/退出回执各≤64KiB，run-log≤64KiB；只读当前前驱的已知文件，唯一定位，owner/regular/no-symlink沿原读法。E原events必须确为0字节，ended形状/原退出事实必须匹配PROCESS_FAILED/AUDIT_UNAVAILABLE、三个complete=false、takeover_required=true、final=null；任何seed成功/发送/风险/后续继续迹象拒绝。空事件是必要交叉核验，不是证明来源。
+- 原started、公配、context、dispatch、attempt及原activation/guard的run/window/auth/deployment/account/candidate摘要一致，声明与原seed/派发有序相同；不得以早退清空既有声明。公配排除批准摘要与全文件摘要按原算法分别校验，不能互换。E无需把旧K0/B拟合新余额。context取**实际canonical位置**原字节（绝非错路径），即使native在读它之前终止，父进程已按原规则保存，仍可用于Q/摘要核验；公配/activation亦无需删除或损坏。旧公配在其历史T验证、旧activation按原历史窗口绑定，当前新批准有效期另核，不能因保存早退就要求旧complete=true或用当前now重判旧批准。
+- **绑定真正制品/源码族而非摘要自声明：** `artifact_facts`必须来自实际固定制品（regular/no-symlink/原只读权限/实际hash），与started.candidate_identity、dispatch和退出回执同一binary SHA相等；并核现有release `artifacts.json`的depfile源映射与经独立Gate接受的manifest SHA。build manifest每份≤128KiB、≤128输入、源码总≤4MiB，至少含main、controlled_live、Cargo.toml/lock的既有来源绑定；缺少的Cargo信息用该release已保存的候选清单核对，不从本次S3自声明。验证构建证据不是启动时重build/扫描全链。新release由原固定制品发布一次更新pin/manifest锚；日后run变化不更新它、不注册run白名单。
+- 因果族仅支持经本Design与独立测试核过的`main`/`controlled_live`控制流版本，源码hash须等于release来源及受支持族；Python producer源亦须属于同一受核collector/argv构造版本，和原started.files记录一致。当前使用者不能把任意main文本/hash放入S3变成新族；未知候选或不能读回被核源码则拒绝。旧release只作为已保存来源，不从当前dirty HEAD推断旧ELF。受支持族随软件release而非run维护；无自动接受新源码。
+- **真实argv/输出完整性必须有producer证据。** 原controller新增`run目录/child-exit-evidence.json`，≤65536字节、原create-once/canonical+LF，严格键集：`schema_version="btc5m-child-exit-evidence/1"`、`run_id`、`attempt_id`、`candidate_identity`（原完整公开身份）、`child_argv`（真实popen同一列表，仅RPC值恒`[REDACTED]`）、`context_sha256`、`public_config_file_sha256`、`stdout`、`stderr`、`exit_facts`。两个stream严格键为`bytes/sha256/eof/overflow`；exit_facts沿ended原五键，不扩events/guard schema。run_id=attempt_id；argv逐项与该受核producer+dispatch+metadata重构值一致，包含固定binary/config/controlled flags/同run时间/有序声明/实际manifest，不能只有一个expected_path字符串。
+- 在原`supervise`的每个真实`os.read`数据块、丢弃/裁剪/脱敏之前，由该recovery纯leaf `ChildExitCapture`分别累加字节数/hash并记录EOF；计量不保留敏感原文，任一流超64KiB、读取/计量异常、未EOF、强清理或写回执失败均不得形成可接受E。controller原生命周期只调用collector并排他落盘，不改变策略/停止原因/交易权限；失败旧ended照原生成，缺回执只能以后拒绝，不能伪补。其资格所需字段不是操作者“safe=true”：必须由同候选真实producer的流数据、原始native退出与受核源码绑定，同时通过以下确定值校验。
+- 此族E要求stdout为0字节/SHA256=`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`，stderr为**恰40字节**`Error: CONTROLLED_MODE: CONTROL_CHANNEL\n`，SHA256=`d35cce7ddc631ae3164b823d1b59046b56ebed41650c51f9ecef06922a2619ad`；两流eof=true/overflow=false。exit_facts五键精确为`{launcher_exit:1,child_returncode:1,child_signal:null,forced_cleanup:false,stop_reason:"PROCESS_FAILED"}`，与ended一致；ended须`final_event_seq/final_accounting=null`、`incomplete_reason="AUDIT_UNAVAILABLE"`、`incomplete_detail=null`及上述三complete=false/takeover_required=true。原run-log等于原redact/append完整投影`[stderr] Error: CONTROLLED_MODE: CONTROL_CHANNEL\n\n`（50字节，SHA256=`04ea1ff988e7fbf6d7cd15431090548902b85e89e1d0823fd0f089e2c2c74c12`）。任何额外输出（含tracing）、truncate/损坏/receipt与原件冲突均拒绝。以上长度/hash是固定字符串静态计算、待真实release正控复核，不是本卡native回执；不符时STOP，不为求绿放宽匹配。`stderr+0事件`即使同文本，缺受核producer回执/真实argv/build锚仍不能E。
+
+**因果证明与可达性（静态源，不是本卡执行）。** `src/main.rs:147–186`先检查完整live group/venue/mode/command，`:212–215`传播`for_native/read_live_context(...)?`。`controlled_live.rs:455–462,496–499`按编译期PROJECT_ROOT/最终T/run核canonical manifest，**通过后**`:500`调用`require_control_pipe:466–474`。该函数在Unix对`/proc/self/fd/0`做metadata，失败`:471`或非FIFO`:474`只返回`CONTROLLED_MODE: CONTROL_CHANNEL`；整个受支持源中的该错误只有此函数两处，不接受晚期同名文本。原`control.run_live:2159–2162`确实以`stdin=PIPE`派发同已核argv；但PIPE不保证进程mount namespace有procfs。在不挂载`/proc`的离线环境，metadata仍失败，错误经`:500 ?`及main `?`直接以anyhow Error/exit1结束，早于`:501–504`的activation/context读取、main后续public/config/credentials及`:359–371` run安装/`bot::run`，因而交易动作不可达。这是D3后可达的真实native分支，不改路径/argv/pipe、不加native注入点。固定输出不能区分metadata失败的errno或非FIFO细因，资格不声称已确定这些更细事实；它只结合受核源/ELF/真实producer证明该函数终止阶段。缺procfs正控明确选择metadata失败，非FIFO不另立族或另设正例。
+
+**Q/保存兼容与逐接缝闭包。** 仅native看不到procfs不影响父进程保存的canonical context/公配/activation；原`run_live:2080–2184`先终检/arm、保存started/context再supervise，receipt由该原监督器退出drain后排他落盘；`finish_live_evidence:1993–2022`按原规则形成PROCESS_FAILED/AUDIT_UNAVAILABLE，`LiveEventStore.finish/close:866–937`不写保护guard，`arm_live_guard:231–256`本来也已保存该run的ARMED身份。ARMED/执行失败不是自动LOSS_LATCH/HOLD豁免：Q仍独立拒绝任何真实保护/未知/占用。此E早于native run安装，没有RunFinalized事件；原0字节events、三complete=false/未知PnL与E不是互斥。随后`launch._stopped_window`必须在原audit_complete拒绝前识别该完整失败分支→有界读原始回执/argv/context/公配/ended/release→纯recovery资格→原新attempt的predecessor_qualification/verified SHA→S3→F2/A3→第二read→真实seed。重用D5全动态OLD和新批准，不替换Q，不由后继操作者声明“环境安全”。这里只修准入证据，不增加生产procfs探测/修复服务；后继环境未恢复可以再次同样早退，不承诺每次能交易。
+
+**0942实际裁定：`EVIDENCE_INSUFFICIENT / HISTORY_REQUIRES_TAKEOVER`，不把它包装成可重启。** [事故报告](../../../data/reports/2026-12-08-btc5m-approved-supervised-start-0942/report.md)、[恢复评估](../../../data/reports/2026-12-08-btc5m-approved-supervised-start-0942/recovery-assessment.md)和原evidence只读：started SHA=`ccef6dbe1c9729bc97c589df0e12c4aca604020a22fb6681868bfb8b33530d38`；ended SHA=`2f99173305efcc79b2ac4bdf7fb606b1e06814a05d0924add16eee96dd95a23e`；run-log SHA=`d5eea03648f57cf59e5637ee4af0ee159eac5abe2ff335eb9a113456cc7680a4`，52字节；events空。实际ELF SHA=`c75796c1f14cb3ef774f0b43be60867362014054dea50b0161195066376a2736`与started/dispatch及容量release manifest一致；已核`artifacts.json` SHA=`1df87ec30b73f4462ccf5c92296b0867943a33992153194ed01d7cdf2ba80025`，其中main=`7d9e9b28c687a01357bd735d3a7f9c00d98d88a00582cd2dcb0f593718379088`、controlled_live=`e946ece11ca7687c3e9ba7c66b2a4c362ea20a9b551044d83a3043bfa00eeed6`与实际源/started相符。源码/固定制品因果族可核，不把未证部分一笔抹掉。
+
+但保存的`launch-dispatch.json`只有controller_argv，**没有真实popen child_argv回执**；可从精确controller源码推导其应构造的argv，不能充当历史测得的exec argv。尤其`control.append_run_log:1974–1990`会截断单行、满预算静默丢弃并吞写错，52字节/`discarded=1`不能证明stdout/stderr完整；没有流原始计数/hash/EOF或等效的当时完整退出捕获。不能今天新造D4回执给0942补齐。即使另找到当时已存在的两项原件，也只允许另行审计历史因果：其LIVE_CONTEXT_PATH不属于本次唯一CONTROL_CHANNEL族，不能静默放宽本E合同。09:48保存guard/activation一致仅说明当时快照，不是当前Q/账户准入。三个complete仍false、旧PnL未知、旧NO-GO和原件不变；新实现即使通过全部离线测试也不自动让0942获准。
+
+### V1.57历史 D5 最小承载、双端动态OLD与防重放
+
+不新增批准版本/CLI。仅完整Current S3=`btc5m-restart-safety-facts/3`、F2=`btc5m-startup-observation/2`、A3=`btc5m-manual-restart/3`扩展合法动态前驱；沿既有严格键集及Q1/原摘要。`/2`、无新政策、未知/半final/混形不能落到宽松路由。原人工ownership/known entrances/operator_confirmation仍是其本义，不代替Q/N/E。
+
+| 最小域/格式 | 来源与消费者绑定 |
+|---|---|
+| OLD五键：`old_run_id/old_risk_window_id/old_authorization_ref/old_candidate_digest/old_activation_sha256` | 实际guard/activation→Q/N/E→S3→F2→A3.current_takeover_evidence及A3外层；五者逐项相同；合法ID/64hex严格校验，不从任意CLI old_run建立可信来源 |
+| BIND五键：`run_id/risk_window_id/authorization_ref/attempt_id/candidate_identity` | 每轮新身份，attempt_id=run_id；三个新ID分别不同于OLD对应值，候选最小承载仍`{binary_sha256}`。原public_identity完整files/binary、两种公配SHA、原candidate_digest另照原始算法核真实字节 |
+| 资格投影（只加到本次原attempt-reserved record） | `predecessor_qualification={kind:"NORMAL_COMPLETE"或"PRE_NATIVE_CONTROL_CHANNEL_EXIT",predecessor:{OLD五键},source_sha256:{PROJECT_ROOT相对路径:实际SHA}}`；source路径无..、绝对路径或重复，≤16个证据定位（构建源集合压为已有release manifest摘要），沿≤4MiB输入/各文件原界限；不是供操作者提交的accept布尔。record仍≤65536字节 |
+| 原verified/equity | `verified_evidence_sha256`绑定上述真实record字节；Q/N/E来源到写前再读回。A3仍完整携带S3/有序完整声明/参数/K0/R/B/T/D/候选/有效期和原Q1摘要，不新增native“忽略资格”字段 |
+
+Python `_scope`改为显式从已完整判别的Current schema路由决定是否要求OLD_RUN常量；所有OLD字段仍严格检查。`validate_safety`/`validate_final`/`bind_observation`/`materialize_final`各调用必须同路由，不让FINAL有A3 /3而内层S3 /2混过。launcher Current准备阶段必须调用Q/N/E，移除现`_auto_prepare`针对固定旧run才执行的分支条件，但不改变legacy路径；FINAL直接提交也必须核同一record/OLD/guard与防重放，不能用先前资格缓存跳过。
+
+Rust Current `bind`删去的只是`old_run_id==OLD_RUN_ID`，保留全部语法/内外OLD相等/账户asset/声明/时间/新旧ID不同。增加私有`matches_predecessor(old_run, old_window, old_authorization, old_digest, old_activation)`，只读bind已核的opaque safety。外层`RestartApproval.check`：`RiskBasis::StartupEquity{settlements:Current,..}`必须通过该匹配；其它variant仍`old_run_id==OLD_RUN_ID`。不是“只要是StartupEquity就放开”，Strict /2不能借此通过。`for_live→check_attempt/check_declaration→RiskBasis.check`、reader final与实际seed均走同一对象，现金±1atom/身份/过期仍失败，不安装baseline/clearance、不发送。
+
+每轮锁内当前前驱与原CAS expected完全相同；完成A→B后guard/activation指B，B→C只认B。提供A祖先、重用B已消费批准/attempt、换run却沿B授权、过期或同attempt再交均按原reason拒绝，无自动换ID/续期/回滚。原attempt create-once及guard持久化屏障共同防重放；已durable接受/预留即视为已花费，后续失败不得删除证据再试。不新增全局ID registry；使用原输入身份/已存attempt/批准对象的一次性约束，不声称证明所有历史任意字符串永不相同。
+
+K0为当轮首读实测正cash_atoms，第二冷读及seed精确相等；R沿原checked整数百分比向下至6位USDT小数，当前2000bps、R>0、原金额/时长上限。B独立，当前默认`"66.872000000000000002"`，不从K0/R推导B、不加R≤B、不取min。新净PnL从新K0起算；旧账不补、旧U不填0/继承/净额抵销。已有保护LOSS_LATCH/HOLD/other_hard_stop即拒绝，资格不授予清除权限。旧claim/迟到现金仍走原Current/现金一致性门，完整声明不因直接前驱空事件丢掉更早已知义务。
+
+### V1.57历史 D6 稳定原入口与分阶段拒绝
+
+下列是**实现及独立离线验收后、另获生产批准才可执行**的操作模板，本Design未运行，不构成现在的启动命令。无新run源码常量、无scratch主脚本；每轮只重新提交原配置/有界S3资料/身份与明确批准。公共INTENT从既有BTC5m公开配置沿用所有非本次字段，`controlled_run`仅五键：`budget_usdt`、`duration_seconds`、`operations_mode`、`loss_policy="startup_equity_percent_v1"`、`max_loss_bps=2000`；无人工K0、无max_loss_usd占位、无预填A3。模式/时长/B按原配置机制和本轮批准，不改CLI语义。
+
+操作者在规范`input_root/takeover_ref/attempt-reserved.json`提供**完整原S3键集**：D5 OLD五键，加`schema_version/takeover_ref/account_identity/deployment_id/asset/declared_orders/not_before/expires_at/known_entrances_not_concurrent/old_loss_latched/other_hard_stop/occupancy_known_clear/funds_ownership_confirmed/source_evidence_sha256/operator_confirmation`。account仍原venue/chain/mode/trading/signer五键，asset为USDT/18/56，operator_confirmation为`subject/confirmed_at/scope`（原scope固定字符串）；sources为同目录已有操作者记录的`[{path,sha256}]`，原≤16/4MiB边界，不以复制旧审计充数。S3只表达人工责任，OLD/Q及N/E由原入口独立核原件。批准时间必须为本轮真实有效区间，不使用本例自动生成授权。
+
+```bash
+# cwd=BOT；变量均来自本轮获批输入，不是本卡赋予的生产值。
+# INPUT_ROOT 是 PROJECT_ROOT/data/reports/${INPUT_DATE}-btc5m-controlled-paper/evidence。
+# INPUT 是该主题内本轮公开startup-intent.json；ORDER_ARGS包含完整有序声明。
+ORDER_ARGS=(--declared-order "$ORDER_1" --declared-order "$ORDER_2")
+# 上行仅展示重复参数写法；实际须放入已核的全部声明，不能照抄为两单。
+/home/pascal/workspace/yquant-investment/.venv/bin/python tools/predictfun/btc5m_launch.py \
+  --config "$INPUT" --auto-prepare --rpc-url "$APPROVED_RPC_URL" \
+  --run-id "$NEW_RUN" --deployment-id "$DEPLOYMENT" \
+  --risk-window-id "$NEW_WINDOW" --authorization-ref "$NEW_AUTH" \
+  --old-run "$GUARD_RUN" --old-risk-window "$GUARD_WINDOW" \
+  --old-authorization-ref "$GUARD_AUTH" --old-digest "$GUARD_DIGEST" \
+  --takeover-ref "$NEW_SAFETY_REF" "${ORDER_ARGS[@]}"
+# 默认不传--evidence-root；显式等价时在同一调用末尾加 --evidence-root "$INPUT_ROOT"。
+# 原RPC值绝不写入日志/文档；审计恒为[REDACTED]，不示例认证URL。
+```
+
+`NEW_*`与`NEW_SAFETY_REF`每轮重新批准，`GUARD_*`来自本轮锁内真实读回的期望值，不填上轮祖先常量；实际不符即拒绝。B结束后，用同一入口/同一已验代码重新准备C的INTENT/S3/新身份，OLD填B，无源码改动。输入位于何日由操作者资料定位，最终run根仍以T为准；显式根跨日错误拒绝、默认可随T选根。不能通过把历史0942目录作为evidence_root或复制其文件“修复”它。
+
+| 最早失败阶段 | 对外非零reason族/动作 | 必须如实核的副作用 |
+|---|---|---|
+| 输入路径形状；或T后日期/实际manifest终核 | launcher固定`LIVE_CONTEXT_PATH`；controller沿`CONTROLLED_MODE/context/LIVE_CONTEXT_PATH`；native原错误保持 | 新attempt/activation/guard/dispatch/交易child/交易动作0；前者reader0，后者允许原首槽与新只读准备记录，不动旧字节 |
+| Q/前驱/证据不足、未知因果/完整输出 | 身份/摘要漂移固定`HISTORY_IDENTITY`；定位缺失/非唯一固定`HISTORY_MISSING_OR_AMBIGUOUS`；E缺回执/argv/完整输出或非受支持因果固定`HISTORY_REQUIRES_TAKEOVER`，沿原reason结构，不输出任意路径/URL | 不发布activation、不轮转guard、dispatch0；人工只能补真实缺证/另批原处置，不允许safe=true重试 |
+| 批准/有效期/已用attempt、漂移 | 原`RESTART_APPROVAL_DRIFT/EXPIRED/REPLAYED`，声明沿`DECLARED_ORDERS_MISMATCH`；混形不降legacy | 失败后不消费第二次；如此前已预留则保留已用记录；旧guard/activation不回滚 |
+| LOSS_LATCH/HOLD/硬停、当前占用/未知发送 | 原`RESTART_OCCUPANCY_UNKNOWN`及guard/HISTORY/SUBMISSION_UNKNOWN族，原拒绝为准 | 不清闩、不自动解除HOLD、不换新ID绕过；不进入交易 |
+| 第二读/写前最后核验 | 原facts/cash/gas/source/freshness及共享启动reason | attempt可能已预留，reader已执行；activation/guard新增变更0、dispatch0；不重采样修补FINAL |
+| controller自身C终检/TOCTOU拒绝 | 原controller结构化reason；无自动重试 | dispatch=1，交易child=0；activation/guard可能已改，不谎报零副作用、不回滚 |
+| 实际native seed拒绝 | 原`CASH_BUDGET_MISMATCH/RESTART_APPROVAL_*`或原Current/refusal | dispatch=1、交易child可为1、原生只读观察可已发生；新RESERVE/签名/POST/撤单/兑付0，无baseline提交；不称dispatch0 |
+| CAS竞争/写确认未知 | 原`BARRIER_ROTATION`、`BARRIER_DRIFT`；未分类driver/写异常沿`STOPPED_NO_RETRY/LAUNCH_PREPARATION_FAILED` | 最多一个接收；未知写结果不得标未发生，不自动覆盖/删除/重试 |
+
+公开reason为固定词汇，必须保留原`{status:"REFUSED_NO_RETRY",reason:固定码}`或原`STOPPED_NO_RETRY`结构/RPC脱敏，不把任意exception/stderr原文输出给用户。批准漂移/过期/重放分别为`RESTART_APPROVAL_DRIFT`、`RESTART_APPROVAL_EXPIRED`、`RESTART_APPROVAL_REPLAYED`；真实guard/activation不符沿`UNEXPECTED_BARRIER/ACTIVATION_DRIFT/BARRIER_DRIFT`，不替换为新成功状态。缺证的细项只写固定类别（candidate/argv/output/predecessor）的受限本次离线验收/诊断结论，CLI不新增任意文本/绕过flag或兼容unknown分支。
+
+### V1.57历史 D7 精确实现提案allowlist、估算与G3
+
+本次文档写路径**仅RFC/SPEC/Design三独立文件的R26受影响正文及版本互引/追加记录**；下表仍是主控Design Gate冻结的后续7生产+7测试/4制品最小实现提案，不是本卡代码写权限，不自行扩权。相比上游5文件初估，新增control为真实argv/流回执producer及live身份，local_signer只为链接了Rust /3的reader换pin；真实必要原因已在本卡comment4767报告。若主控不接受这两处，不能只改5文件却宣称消费者闭包成立。所有路径相对BOT，不叠加下方任何历史ST/CAP/N清单。
+
+| 生产文件（7个，均既有） | 实测当前行数 | 预估修改/新增行（非净增） | 职责/总行数停止阈值 |
+|---|---:|---:|---|
+| `tools/predictfun/btc5m_launch.py` | 1834 | 140–230 | 路径/输入root与最终root分离、锁内资格、写序及record；≤2100 |
+| `tools/predictfun/btc5m_pre_send_exit_recovery.py` | 341 | 200–280 | 保留旧qualify，追加纯E/纯路径与流计量leaf；≤650 |
+| `tools/predictfun/btc5m_startup_equity.py` | 493 | 15–35 | 仅Current scope动态化；≤540 |
+| `src/service/predict_fun/account/manual_restart_1d6a.rs` | 659 | 15–30 | 外层Current OLD对齐、Strict不放开；≤720 |
+| `src/service/predict_fun/account/manual_restart_1d6a/current_takeover.rs` | 179 | 10–25 | 内层动态OLD/私有匹配；≤220 |
+| `tools/predictfun/btc5m_control.py` | 2363 | 25–35 | 原child构造抽函数/写前复用，collector小接线、live两pin与identity缺项；总≤2400，净增≤37 |
+| `tools/predictfun/local_signer.py` | 824 | 2–6 | 仅RECONCILE_BINARY/RECONCILE_SHA256两个Assign；其余字节不变，≤830 |
+
+生产估算合计407–641行修改/新增，**不是必须写满或净增**；测试另计下表470–810行。剩余实现+独立离线验证初估8–14工程小时，排除排队/主控Gate、缺证、网络/账户/生产许可；取代5文件/170–310及4–8小时的粗估，不作为验收门槛或工期保证。T3先去掉可复用/重复代码，不为凑文件数忽略外层consumer。
+
+| 测试文件（7个，最后一项新建） | 实测当前行数 | 预估修改/新增行 | 唯一职责/总行数停止阈值 |
+|---|---:|---:|---|
+| `tools/predictfun/tests/test_btc5m_launch.py` | 1886 | 40–90 | 原native_main fixture接新路径/计数边界，不抹继承dirty；≤2100 |
+| `tools/predictfun/tests/test_btc5m_startup_equity.py` | 951 | 60–100 | 原三槽helper最小参数化run/OLD/现金/场景，真实当前身份清单；≤1100 |
+| `tools/predictfun/tests/test_btc5m_pre_send_exit_recovery.py` | 611 | 60–100 | E计量/严格反例与旧qualify保留；≤800 |
+| `src/service/predict_fun/account/manual_restart_1d6a/tests.rs` | 476 | 35–60 | 外层check/seed动态OLD及/2拒绝；≤560 |
+| `src/service/predict_fun/account/manual_restart_1d6a/current_takeover/tests.rs` | 176 | 30–60 | 内外OLD漂移/新ID重放；≤250 |
+| `src/bot/runtime/live_control/tests/startup_history/startup_equity/current_takeover.rs` | 555 | 45–80 | 原ignored probe可接不同轮现金/前驱并跑真实seed，不改生产入口；≤680 |
+| `tools/predictfun/tests/test_btc5m_reusable_restart.py` | 0 | 200–320 | RR26矩阵/同一代码A→B→C、真实producer与原native消费者联通；≤450 |
+
+**G3定向核定。** launcher1834/control2363及test_launch1886为1201–2400受控文件：owner分别是原锁内启动交接、controller生命周期、该入口fixture，不把资格算法/collector堆进它们。最小leaf已经是341行recovery模块，纯E/计量/路径归这里；先固定原parser/child argv回归→抽原child构造并移写前→接纯leaf→再接动态资格/双端匹配→定向复验，避免循环import（recovery只依赖live/stdlib，不反向import control/launch）。新矩阵归小测试叶，不扩951行startup helper为新平台。
+
+本提案**不授权**任何文件达到2401。control若不能在≤2400内完成，或其它文件超表中阈值，先STOP交主控，本次不夹带大拆分。若确需架构例外，最小后续拆分边界已确定为`tools/predictfun/btc5m_live_start.py`仅承载现有纯启动/child路径构造（control facade不变），顺序为冻结原ST25/RR26时序/错误次序→迁移纯规则、消除反向import→补入真实identity→重跑相同legacy/Current/argv/seed闭包；该新文件/迁移**不在本次allowlist**，须明确修订Design/Gate，不能把治理决定留给实现者。≥3600无豁免不得扩张。Rust文件与其余测试均≤1200，不作无关重构；本长篇历史Design为文档，不借其长度豁免Python G3。
+
+`control.public_identity`现LIVE_PATHS缺Current leaf/percent/observation等被编入ELF的细项；仅将**本次改动且当前缺失**的`src/service/predict_fun/account/manual_restart_1d6a/current_takeover.rs`及新`tools/predictfun/tests/test_btc5m_reusable_restart.py`纳入LIVE_PATHS，原其余缺项由普通制品depfile绑定，不借机全量重整身份列表。原顶层manual/equity/recovery及旧测试已在files；新unit/native测试与startup测试按最终候选SHA清单单独绑定，不虚报为runtime成员。若最小producer实际又依赖新文件，必须先报告，不让遗漏身份成员的测试通过。
+
+两普通制品须由同一最终Rust源码/锁定依赖在隔网scratch target各构建一次，排他保存到**新的**root相对`data/reports/2026-12-08-btc5m-reusable-restart/evidence/artifacts/restart-v1/{polymarket-toolkits,btc5m_reconcile}`；同主题`evidence/artifacts.json`记录两ELF SHA/depfile输入，`evidence/candidate.sha256`绑定源码与Cargo.toml/lock。此为交付制品位置，不是run evidence_root或生产运行新持久化层；主控Gate须明确包括这些本地制品写路径。不覆盖capacity-v1或0942原件。四selector赋值仅绑定真实新制品；路径/hash未知前不能填假常量或用test binary替代。资格叶的release manifest锚以同一已核制品来源为准，不能让操作者sources任意指定信任锚。
+
+### V1.57历史 D8 RR26最小离线验收与真实selector前提
+
+以下全是后续计划，**本T2未运行任何业务/native测试、build或启动**。独立Validate必须在最终同候选上实际执行；旧容量/脱敏/ST25只定向回归，不机械重跑全矩阵。存储/时钟/secret/transport仅用原mock/synthetic，资格/严格parser/materialize/shared_start/native Current/read/seed不得整体mock；不接真实账户/RPC/DB，不执行真实或模拟venue交易。不同run/OLD/现金为参数而非逐run改源码/fixture常量。
+
+| SPEC ID | 精确新增pytest入口（均在新`test_btc5m_reusable_restart.py`）/原消费者 | 必需观测 |
+|---|---|---|
+| RR26-01 | `test_rr26_paths_original_entry`，原_main→control纯child构造/真实parser→native context拒绝接缝 | 四层/默认显式/少多层/BOT/custom/symlink；入口→T及T→交接两种跨日；真实popen argv值和冻结T/D；分别核reader/attempt/activation/guard/dispatch/交易计数 |
+| RR26-02 | `test_rr26_normal_original_consumers`，原_stopped_window正常回放→三槽 | 非1d6a的HEALTHY真实资格→Python S3/A3→Rust外层/Current→seed；旧账字节不变 |
+| RR26-03 | `test_rr26_early_exit_and_0942`，原launcher→run_live/普通ELF/supervise→原资格→原入口三槽 | 下述无procfs完整正控必须先真实产出E、原始流/exit/EOF回执及保存原件；恢复正常procfs隔离环境后新身份三槽实际消费；0942缺证/非本族拒绝，ELF/源/argv实绑，不补capture/complete |
+| RR26-04 | `test_rr26_two_successors_same_code`，同一进程测试集固定实现A→B→C | B/C至少两个不同run/window/auth、独立S3/首读/FINAL/第二读/seed；守卫依次指B/C，各次K0不同；没有源码/历史fixture常量突变；第二次祖先A拒绝 |
+| RR26-05 | `test_rr26_identity_drift`，Python及Rust原outer/Current/seed | 账户/chain/mode/地址/deployment、OLD candidate/activation、新candidate/公配/有序声明逐项漂移拒绝，不能仅断言任意异常 |
+| RR26-06 | `test_rr26_replay_and_expiry`，原锁/attempt/CAS及native check_attempt | 等号过期、已用批准/attempt、改新ID沿旧批准、祖先均拒绝；保护/旧字节不变 |
+| RR26-07 | `test_rr26_causal_evidence_required`，复用RR26-03实际生成E→原资格消费者及后继三槽 | 先核完整正控可E并走新轮；stderr+0事件、假printer/错ELF/源码/release/argv、缺receipt、额外输出、截断/溢出/无EOF、signal/forced cleanup/未知分支逐项坏时拒绝，不能只测人工拼receipt |
+| RR26-08 | `test_rr26_unknown_send_and_obligations`，原Current三槽/seed | 即使同名stderr仍拒已发送/风险事件/未知发送；当前挂单/持仓/义务/身份不明不放过，完整声明不丢 |
+| RR26-09 | `test_rr26_protective_stop_not_restarted`，原healthy分类/锁内门 | exit0但终态坏，LOSS_LATCH/other_hard_stop/HOLD拒绝；不因换K0/ID复位 |
+| RR26-10 | `test_rr26_cas_and_write_unknown`，原guard mock/fake activation→真实launch顺序 | 竞争最多一次接受；锁/完整CAS expected/前驱字节漂移/读回未知保留STOP；不回滚/重试 |
+| RR26-11 | `test_rr26_equity_and_seed`，首读/第二读/实际seed+原参数/期限 | 每轮新实测K0/独立B/原R精度/2000bps；现金±1atom、声明/identity/facts/期限漂移拒绝；seed可已dispatch1但新增发送0 |
+| RR26-12 | `test_rr26_audit_and_effect_stages`，controller原supervise/finish/脱敏 | D6各阶段分别计数，旧ended/events/PnL不变；新receipt仅受信producer生成，敏感URL不进入argv审计/输出；稳定原入口可用、不依赖scratch主脚本 |
+
+Rust增加`rr26_`前缀的outer/current colocated用例，至少`rr26_current_outer_dynamic_predecessor`、`rr26_strict_keeps_fixed_predecessor`、`rr26_current_inner_old_tuple_drift`；原native桥完整selector仍为`bot::runtime::live_control::startup_history::startup_equity::current_takeover::n25_entry_native_probe`（ignored），修改只使其按收到的本轮数据运行原消费者。桥每次重启冷trader/context，不能复用上轮receipt/clearance；记录observe/verify/seed三槽回执、真实拒因及baseline/RESERVE/签名/POST计数。A→B→C若只到Python或只有一轮seed、被skip/零命中，RR26-04不通过。
+
+执行前提定向核实：ROOT `.venv/bin/python`本卡实查Python3.12.13、bwrap/unshare/cargo路径存在；仅工具存在不证明沙箱/离线依赖可用。本卡不安装、不改权限、不试网络。后续沿既有bwrap公开挂载/clearenv/禁网只写worker scratch，正式BOT源码和锁定依赖只读，禁止skills/.env、真实keyring/HOME/DB、宿主运行socket；TMPDIR/CARGO_TARGET_DIR在执行者scratch。若隔离或依赖不可用，必需验收block，不退回联网/不skip。不得只`unshare -n`后仍挂载真实凭据。
+
+最小命令形状（**全部在上述隔离前缀内**，cwd=BOT，W为执行者scratch；不是本卡已执行命令）：
+
+```text
+cargo test --locked --offline --target-dir W/native-target --lib --no-run --message-format=json
+# 从真实compiler-artifact选择kind=lib、profile.test=true、executable非空的唯一binary=NATIVE。
+NATIVE --list
+NATIVE rr26_ --nocapture
+# Python会用实际NATIVE调用以下完整selector；先--list核该项唯一存在：
+NATIVE --ignored --exact bot::runtime::live_control::startup_history::startup_equity::current_takeover::n25_entry_native_probe --list
+cargo build --release --locked --offline --target-dir W/release-target --bin polymarket-toolkits --bin btc5m_reconcile
+# 绑定R25_NATIVE_TEST_BINARY=NATIVE；R25_LIVE_BINARY/R25_RECONCILE_BINARY为本人新普通release，非测试ELF。
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_reusable_restart.py
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_startup_equity.py -k 'st25 or actual_public_identity_and_ordinary_binaries'
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_pre_send_exit_recovery.py
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_launch.py::test_main_rpc_audit_redacted_only_at_persistence
+ROOT/.venv/bin/python -B -m pytest --noconftest -p no:cacheprovider -q tools/predictfun/tests/test_btc5m_declared_capacity.py::test_cap25_selectors_tamper_before_owned_secret
+```
+
+**RR26-03/07完整正控构造（已冻结，非留给Implement选族）：**
+
+1. 固定D7同release普通`polymarket-toolkits` ELF、其reader、源码/depfile/候选清单/四pin和新producer；两测试复用同一参数化fixture，不能用cfg(test) ELF作E来源。沿原test_launch的secret/transport/clock/存储隔离接缝准备有效Current /3公配、另批run/window/auth、完整声明和真实通过原资格消费者的有限N前驱资料；Q、身份、严格解析、物化、路径和资格不mock。前置首读/第二读沿原native桥synthetic只读回执，不绕过原消费者。秘密loader只供dummy环境，不读取真实秘密。
+2. 在bwrap私有mount/user/network namespace内运行原launcher `_main`及其原dispatch→`control.run/run_live`；禁网、clearenv（不带RUST_LOG/RUST_BACKTRACE）、不挂真实HOME/keyring/.env/socket，不挂载`/proc`，不存在`/proc/self/fd/0`。只读挂载明确的BOT源码/两普通ELF/release清单/解释器及其运行库、/usr/bin/git和身份所需非敏感HEAD/ref/object元数据（不挂Git config/credentials/hooks），隔离可写树全在worker scratch；以bind mount把scratch的公开activation/guard及`PROJECT_ROOT/data/reports`挂到**编译期同一绝对路径**，保持mode/owner/regular/no-symlink。绝非把scratch路径塞进evidence_root/manifest，不复制事故目录。producer做真实candidate hash/public_identity和全D3终核，实际popen对象仍是受核普通ELF且stdin/stdout/stderr=PIPE；不替换popen为printer，不改已检command，不直接调用supervise制造错manifest。保留原两个账户锁/屏障；dummy与synthetic只在原允许的secret/transport/测试存储接缝，不替代资格或identity。
+3. 父进程可照常读写上述真实public资料，缺procfs不影响D3路径字符串相等或原metadata/public/activation验证。普通ELF在`read_live_context→require_control_pipe`因metadata缺失原生退出1。原supervise必须同时真实drain双流并记录EOF/完整hash/byte count；deadline应足够，若超时/signal/清理或输出不精确则该正控失败，不能放宽。`finish_live_evidence`先原样保存ended，**之后**从该原件有界读回五键exit_facts（其stop_reason把supervisor的None规范成PROCESS_FAILED），核child原生return/signal/cleanup相同后，由run_live排他写小回执；不得直接复制带elapsed_secs等附加键的raw facts或把receipt写在ended失败前。collector/写错只造成缺证，不修补ended或保护状态。核context/公配/dispatch/attempt/guard身份同一，events0/没有native seed/交易动作，旧三complete仍false/PnL未知。
+4. 再在正常挂载procfs的同规格禁网隔离环境读取**同一scratch保存原件**，不重写旧run/context/ended/回执或修改release/pin/源码；用原launcher `_stopped_window`→纯recovery而非直调手拼资格，断言kind精确为`PRE_NATIVE_CONTROL_CHANNEL_EXIT`，并由新一轮原入口及新批准/新K0完成首读→FINAL/A3→第二reader→原native桥真实seed。后继普通live派发的native消费者仍使用既有测试桥拦在seed，发送sentinel为0；此正常路径不执行普通live交易。旧公配在历史T验证、当前授权在当前T验证。Q或义务/资金漂移仍拒绝；不能mock资格通绿或把旧失败ended改HEALTHY。
+5. RR26-07由上述已实际生成完整正控取有限副本逐项破坏，保持其它项合法，再经原消费者拒绝；伪printer即使一模一样输出也因ELF/release/producer锚拒绝。RR26-04的A→B→C固定同候选，每步新批准/实测K0，允许A为本族E、B为原桥生成N，C绑定B；不逐run改源/fixture常量/信任锚。两测试的完整E正例和RR26-04三槽均必需非零命中。namespace不可用、无法在固定绝对路径作公开overlay或离线依赖缺失时必需验收block，不能改argv/开网/skip/给native加旁路。
+
+上述是E的真实原controller/普通ELF执行边界，与后继正常路径的原controller→native test consumer接缝分开；全部业务发送合成且sentinel禁止，不接venue。四pin负控复用原选择器篡改测试，仅在scratch有限副本变更，候选原件不动；旧Strict回归和脱敏/路径计数用原test_launch/test_recovery定向nodeid。不得为绿灯删旧fixed-hash断言；仅把确属当前候选断言换成实捕新清单，历史断言/证据保持其适用范围。
+
+每条命令保存原生exit、实际argv/cwd、binary/depfile/源码SHA、JUnit完整nodeid（执行时为上述pytest各加本轮独立`--junitxml=W/rr26-对应子集.xml`）；按`test_rr26_`完整nodeid去重核12个入口实际各≥1命中，参数化反例逐项覆盖；四selector篡改nodeid必须实际4项、RPC完整值脱敏必须命中所列原入口，Rust`rr26_`与ignored桥均须明确非零命中/成功回执。所列capacity文件只读复用1个nodeid，不加入修改allowlist/重开容量矩阵。tests exit0但0项/skip/仅--list不算执行。普通release身份与test binary分别记录，不能把cfg(test)桥当生产制品。T3自测不代独立Validate。离线成功仅OFFLINE/SYNTHETIC，不表示当前Q、0942资格或生产成功。
+
+### V1.57历史 D9 Gate交接、上游指针与停止/回退
+
+本次t_c837f5cf只编辑三层文档的R26受影响正文/互引/版本记录并静态核源码/路径/因果/输出字符串及文档质量；无业务测试/原生执行/构建、账户/网络/DB、真实配置/activation/guard变更。本卡不自签Design Gate或Implement解锁。需要真实证据不足、额外文件或受限命令不可执行时遵守动作级STOP/block，不换工具/形式重放。
+
+现行版本为RFC V1.46 / SPEC V1.47 / Design V1.57，来源SHA以元数据为准。旧V1.45/V1.46/V1.56主控同步和run4470=REVISE保留时点与失败，不全文改写历史。本次取代不可达的唯一E族及旧投影，冻结CONTROL_CHANNEL因果/真实回执规范化顺序/无procfs正控；D3写前门、Q/N、D5动态OLD/新批准/资金、7生产+7测试/4制品不扩。容量/RPC脱敏/参数化/双读seed/锁CAS的已签收适用性复用；不能据作者自检改判旧Gate。fresh独立Gate t_ff810844按最终SHA复核本修订，原Implement t_a2de048d保持blocked、业务Validate t_88df1a7f保持原链，由主控另行冻结正文，不自行解锁。
+
+**短closure ledger（仅静态设计闭合，不是业务通过）：** A＝D3四层/最终T/同源argv与D5风险资金保护保持；B＝D4的`:497路径通过→:500管道metadata失败→main ?直接退出`给受支持producer可达源；C＝D4/D8明确run_live→普通ELF→supervise计量→ended读回/小回执→原_stopped_window/纯资格→新attempt SHA→S3/F2/A3/第二read/seed，Q与保存原件兼容；D＝D8固定无procfs原producer完整正控及逐项反控、同候选A→B→C，不另选错误族；E＝三层现行互引/词表/投影/receipt/RR矩阵同步。**仍开放：** fresh独立Design Gate尚未签收；**未实现planned/NOT_RUN：** D2/D3/D4/D5差量、release/collector、全部RR26及普通ELF实际输出/三槽验证。其它run4470已闭合且本修订不影响的项目复用适用性，不重做历史全审。0942的缺证与不属本族保持拒绝，账户NOT_ESTABLISHED、生产NOT_AUTHORIZED/HOLD。
+
+T3经Gate才按D7实施、保存前像到本人scratch并定向RED→GREEN，独立T4验最终同候选。任何E缺证（含0942）、LOSS_LATCH/HOLD、当前资金/义务或写结果未知均保留原失败/STOP，绝非自动恢复。回退限已授权源码/测试的最小反向patch与离线复验，不Git reset/stash/clean，不回退/删除activation/guard/attempt或新建批准重试。Gate如不接受新增回执/两selector文件，最小后果是本能力范围未闭合、Implement继续HOLD，而非删验收后放行。
+
+本版本修订记录：**V1.55（2026-12-08）**新增D1–D9承接R26、四层路径/最终T写前门、严格E及0942缺证、Python/Rust外层/内层/seed动态前驱、原入口/阶段副作用、精确7生产+7测试提案与G3/离线验收；只读RFC/SPEC，保留V1.54以下全部历史记录，旧FAIL不变PASS。
+
+
+主控版本同步记录：V1.56（2026-12-08，Asia/Shanghai UTC+08）仅承接用户已知情确认的7文件范围及上游状态/版本/SHA同步；V1.55详细算法与历史记录保留，待独立Design Gate，不是实现或实盘PASS。
+
+本版本修订记录：**V1.57（2026-12-08，Asia/Shanghai UTC+08）**t_c837f5cf仅R26-GATE-01；配RFC V1.46 / SPEC V1.47，冻结CONTROL_CHANNEL_BEFORE_NATIVE_CONTEXT_READ / PRE_NATIVE_CONTROL_CHANNEL_EXIT，保留D3门，补原producer可达因果、真实固定流/exit规范化回执及RR26-03/07完整正控。7+7/4不扩，0942缺证拒绝，run4470 REVISE保留；fresh独立Gate及实现/业务均planned，不放行生产。
+
+</details>
 
 <a id="startup-equity-percent-r25"></a>
 ## R25：启动资金百分比止损与原运行参数的最小接线（2026-12-03）
@@ -2792,6 +3186,11 @@ controller 仅在 `read_live_context` 已验伴随记录后，从原固定 attem
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.59 | 2026-12-08 | t_d48add72补R26-MANUAL-GATE-01：D3a直接前驱五原件独立负面扫描、真实latch/first-stop/TOTAL_CAP producer与固定拒因，冻结首检字节/身份并在activation/rotate/dispatch前复核；D6/D7及测试入口/副作用矩阵一致，S3不变机器反证与0942同形无N/E正控并存。1生产＋2测试/零Rust与普通制品pin差量，RFC V1.49/SPEC V1.50管理性同步；planned/NOT_RUN，待新独立Gate t_34c97b47，账户NOT_ESTABLISHED/生产NOT_AUTHORIZED / HOLD。 |
+| V1.58 | 2026-12-08 | t_492c3e40人工新轮T2：承接RFC V1.48/SPEC V1.49（T1业务不变），校准D1/D2现树及旧行政HOLD，冻结launcher三接缝解耦、独立共同复核、无资格record/直接B后继；1生产＋2colocated测试、普通制品/pin零改但完整候选身份变化。RR26-13/04/14及严格历史受影响回归/完整native selector/隔离计数已设计，业务NOT_RUN；旧D3–D9明确历史归档，旧FAIL/0942三false/PnL未知保留。待独立Design Gate，账户NOT_ESTABLISHED，不授权生产。 |
+| V1.57 | 2026-12-08 | t_c837f5cf仅R26-GATE-01：同步RFC V1.46 / SPEC V1.47，取代不可达E族及旧投影，冻结路径通过后的CONTROL_CHANNEL真实因果、完整流/exit规范化回执、原producer/普通ELF无procfs正控→原资格→新轮三槽与反控。D3门/Q/N/动态OLD/资金保护和7+7/4不扩；0942缺证且非本族拒绝，run4470 REVISE保留，fresh独立Gate与实现/业务planned。 |
+| V1.56 | 2026-12-08 | 主控同步RFC V1.45/SPEC V1.46来源版本/SHA与用户知情范围决定；保留V1.55详细算法及0942缺证拒绝，7生产+7测试闭包不变。独立Design Gate尚待签收、Implement行政HOLD，无业务或生产执行。 |
+| V1.55 | 2026-12-08 | t_b9d409bf：仅Design承接RFC V1.44 / SPEC V1.45 R26，R26.D1–D9冻结四层路径/最终T与durable写前真实argv、Q/N/有界E及真实collector因果、Python/外层Rust/Current/seed动态直接前驱、原Current正常record解码、同代码A→B→C与RR26-01..12、7生产+7测试最小提案/G3/双制品四selector。0942严格E缺真实child argv及完整退出捕获，保持原失败/账务未知；旧严格分支与历史均保留。本T2仅文档静态，待独立主控Design Gate；Implement t_a2de048d行政HOLD，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED/HOLD。 |
 | V1.54 | 2026-12-07 | t_096e8d7e启动接缝局部Design：承接RFC V1.42 R25.3e / SPEC V1.43 R25.2e.5，冻结ST.1..7的validate_live_start纯接口/错误次序、真实argv写前L与controller自身C终检、冻结T/D/boot、5路径最小allowlist/真实身份及G3、ST25-01..08原consumer/隔离执行。容量及旧Current证据保留原范围，不重建Rust/切pin或重开旧账；仅文档静态自查，待主控Design Gate/T3/独立T4，账户NOT_ESTABLISHED、生产NOT_AUTHORIZED/HOLD。 |
 | V1.53 | 2026-12-06 | t_f218fd61容量局部Design：配RFC V1.41 / SPEC V1.42 R25.2e.4，冻结CAP.1..6的单订单/单token不变量、同S3双端声明数量门、精确最小源码/测试allowlist、D+1分层及CAP25原消费者/资源负例、隔离命令、双普通release/四selector闭包。原Current已验基线与旧失败保留，不重做N25或改Strict32；T2自查不代主控Design Gate/T3/独立T4或账户/生产PASS，HOLD保持。 |
 | V1.52 | 2026-12-04 | t_0661b7ef/run4414续接：按Pascal批准comment4662收敛，旧继续运行义务退役而非补齐producer；配RFC V1.40 / SPEC V1.41冻结S3/F2/A3/Q1、三槽当前资格、精确allowlist/cfg(test)/G3/N25，保留正常本轮claim/原守恒与失败门，当前必需设计open=0待主控Gate。无业务构建/测试/账户/生产通过；新接管NOT_IMPLEMENTED，账户NOT_ESTABLISHED，生产NOT_AUTHORIZED/HOLD。 |
