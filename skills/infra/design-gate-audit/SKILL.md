@@ -7,7 +7,7 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 
 在 Full Flow 的 T2 Design 完成、T3 Implement 创建之前使用。本 skill 的目标是确认 Design 不只是“文件存在”，而是真正可由不同实现者无歧义地实现、可由测试者证伪，且没有越过阶段或生产边界。
 
-后续新任务的实现后验收统一为 Implement → 独立 Validate（`yquantreviewer`）→ 主控 Closeout；本文 Review 指规划阶段 Design Gate 审查时仍保留原名，不等同于额外的实现后阶段。旧卡按原契约执行，tester 仅用于旧链兼容或必要测试专项。
+后续新任务的实现后验收统一为 Implement → 独立 Validate（`yquantreviewer`）→ 主控 Closeout；本文 Review 指规划阶段 Design Gate 审查时仍保留原名，不等同于额外的实现后阶段。必要测试专项也由独立于实现者的 `yquantreviewer` 承担；退役 tester 的历史证据保留，不向其派发新任务。
 
 ## 触发条件
 
@@ -43,7 +43,7 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 
 ### 1b. 生产副作用的 Activation 交接
 
-Design Gate 的放行只允许进入离线 Implement；它绝不是生产上线许可。若 Design 涉及真实 DDL/DML、外部写入、真实 smoke 或 canary，必须将它们保留为独立 Validate PASS 之后的独立 Activation 卡：用户须对精确动作、allow-list 范围、影响与停止规则明确授权；Activation 必须 dry-run 在前，apply 与 readonly verify 分离，且失败不重试有副作用步骤。凭据只能经冻结脚本做最小存在性 preflight，任何日志/metadata 不得含值。详见 `references/production-activation-transition.md`。
+Design Gate PASS 只证明该候选满足进入离线 Implement 的技术前置，不自行扩大用户授权。先核当前批准范围：若明确仅限文档修订与 Gate，则签收后请求离线实现授权，不自动派发；若离线实现已在授权内，则复用既有任务图推进，不重复索要同一批准。它绝不是生产上线许可。若 Design 涉及真实 DDL/DML、外部写入、真实 smoke 或 canary，必须将它们保留为独立 Validate PASS 之后的独立 Activation 卡：用户须对精确动作、allow-list 范围、影响与停止规则明确授权；Activation 必须 dry-run 在前，apply 与 readonly verify 分离，且失败不重试有副作用步骤。凭据只能经冻结脚本做最小存在性 preflight，任何日志/metadata 不得含值。详见 `references/production-activation-transition.md`。
 
 ### 2. 审计契约可计算性
 
@@ -115,6 +115,22 @@ Design 用文件级 delta 边界（某文件“净增 ≤N”“只改注册”�
 6. **分别签收资格、运行与账务。** 新轮当前读取和新损益基准不抹除旧未知账务，也不清保护闩；离线准入通过不等于生产已启动。把已冻结待实现项与真实设计缺口分栏；尚未产出的详细设计不能因上游静态自查通过而获签收。
 
 先核定上述真实消费者闭包，再估生产/测试改动量及工时；注明环境、证据与返工条件，不把初估当精确 allowlist、行数硬上限或交付承诺，因为尚未发现的外层消费者会改变必要范围。
+
+### 2a-4. 来源证明、摘要与测试接缝
+
+恢复、重放或“旧状态可证明”类设计，先核来源权威与样本实际能表达的场景，再核摘要、代际和测试接缝：
+
+1. **布尔索引不是 provenance。** 只有 `run_pinned` / `sha_match` 一类布尔、没有 digest 的“已核来源”索引是结论，不是可复算证据。先枚举索引全部条目，再逐条冻结权威运行记录中的字段、路径映射、比较操作数与通过谓词；每项明确属于“参与机器证明”还是“仅索引、不参与放行”。测试文件和顶层汇总布尔也必须归类，不能只覆盖生产文件却声称全表已核。参与证明的缺项/冲突/未识别必须 fail-closed；仅索引项不得进入授权谓词。不得让布尔升级为 native 核验，也不得用当前候选的 repo head、二进制或文件 digest 顶替旧候选，因为来源登记与旧运行实际使用的字节不是同一事实。
+2. **测试接缝必须在被测目标内可达。** 库里的 `#[cfg(test)]` 构造器不会编进 `src/bin` 目标的 test build；唯一成功路径若构造凭据或网络客户端，就无法从 bin 自身测试离线到达。若 Design 同时承诺“生产零 delta”和“bin 原路径被测试”，必须改写其中一项：显式给出最小提取/注入 delta 并列入文件清单，或把断言范围收窄到接缝真正到达的位置。测试里重写一行等价的 attach 不算原路径覆盖。提取共用核验函数时，先按真实调用顺序列出入参何时取得、完整读取主体及返回类型，再冻结生产 wrapper 与测试入口：不要把尚未产生的链读结果作为前置入参，不要为测试增加第二次历史读取或移动原并发读取、qualify、stage、commit 的顺序。来源核验留在生产必经 wrapper，组件层可直接注入未验证原始约束，但必须执行同一完整业务判定主体；明确其不覆盖的来源门，不能将绕过来源门的组件成功称为全入口成功。
+3. **修复不得自证旧故障。** 当修复改变的正是另一场景 fixture 的来源行为（例如修好后合法输入不再产生旧拒绝），两者不能共用一个 fixture：恢复/例外路径需要独立冻结、按旧身份 digest 绑定的历史输入，修复路径则证明新的接受行为。禁止由修复后的流伪造旧拒绝、手写拒绝帧或人工安全表。
+4. **恢复夹具必须按直接前驱分代。** 为 B→C 测试准备 activation、guard、确认记录和完整声明时，逐字段证明它们绑定 B；B 启动时保存的 superseded activation 通常属于 A，不能仅因位于 B 目录便当作 B 的身份。声明还必须覆盖 B 新产生的全部未决 hash。原归档字节保持不变；若后继确认尚不存在，在获准的隔离测试边界内用原构造器生成明确标记 TEST_FIXTURE 的输入，再由原入口和校验器消费。读取/验证确认的函数不是确认事实的 producer；不得声称从旧 reservation 自动算出新人工授权，也不得用缺证即 HOLD 代替必需的可达正控。隔离输入不证明真实账户、授权或生产恢复。将 TEST_FIXTURE 标识放在隔离目录、外层 manifest 或测试元数据中；若被测对象要求精确键集或已参与摘要，不得向其添加标记字段，否则测试的将是另一个 wire 对象。原构造器只能生成格式与绑定，不能生成现实同意；无生成接缝时先报告设计缺口，不把读取器当 producer 或承诺尚未证明可达的正控。
+5. **摘要域逐字节分开核验。** 旧 candidate、guard、公配等摘要的 canonical/no-LF 规则必须追到实际函数体；新 canonical-LF 域不得套用到旧记录。把输入对象、编码、排序、转义及末尾换行写成单义规则，并要求跨语言向量覆盖旧/新两域。来源表若要求“每条索引都比冻结摘要”，其量词必须与映射全集相符；非语义测试条目若仅登记，应明确收窄规则，不能用“已核相等”或布尔填补未定义映射。
+
+6. **固定归档的覆盖分层必须先核样本，再获裁决。** 先从完整 accepted 历史按实际分类规则提取唯一未决集合，区分历史声明数、事件数、attempt 数和唯一未决对象数；同一对象的多条观测不算多个未决，单份样本也不能证明 producer 永远只产生一个。若固定原件不能表达必需的多对象正控，先报告“样本绑定与验收场景不相容”，不增造历史、不扩声明冒充未决，也不为求覆盖新建通用历史生产平台。
+   - **分开生产规则与测试证据层。** 需要改层级时，明确列出撤除的全入口承诺、保留的安全性质与未覆盖入口，取得对应验收变更授权；组件/跨语言测试不是原归档端到端覆盖的等价替代，允许合成 guard/确认也不自动授权合成历史。
+   - **真实归档层保留完整入口与负控。** 用原分类器导出样本实际集合，经原入口和真实消费者验证，保留完整合法历史声明及其它历史对象的原核验；缺项、凭空增加、重复、错来源等入口负控不得全部下沉到组件层。
+   - **多对象隔离层测试原始输入，不预填已核成功事实。** 在获准隔离范围内构造明确的测试用约束与外部响应，调用实际逐项核验及集合判定，覆盖 exact 集合、缺/多/重复、一项 Unknown 导致整次拒绝、摘要及跨槽绑定；不 mock 被测核验成功，不把手填成功载体当来源证明。冻结每层的输入生成/验证接缝、实际函数、断言、覆盖止点和未覆盖来源入口；接缝不可达就报具体缺口，不留给 Implement 绕过。
+   - **批准后一次同步所有生效表示。** 在既有文档、矩阵和独立 Gate 中替换冲突旧条款，明确覆盖变更不降低生产全部未决 exact 核清规则；保留其它未闭合 finding，并将静态设计与后续实测分栏。使用 `references/design-gate-checklist.md` 的样本与层级表记录边界。
 
 ### 2b. 审计候选默认值与生产副作用
 
@@ -223,6 +239,15 @@ Detection (must run before creating any T3 card off a Review parent):
 5. **以作者分离与新证据判定独立性，不以更换 profile 代替。** 正常、自洽的 REVISE 后，允许原 reviewer profile 在新卡复审已修订候选，不额外索要换人许可或修改 profile/model。若上一 verdict 本身自相矛盾，主控先机械核对完整 closure ledger，并要求新审查逐项闭合；确需额外审查者时说明具体缺口，不默认增设角色。禁止无候选变化重跑同一 body、沿用旧 PASS，或由修订作者自签通过。
 6. Two independent review passes total is legitimate when a sub-decision shifted under correction. A **third consecutive** very-narrow correction on the same Design with the same class of residual = operating on a moving target; stop and re-anchor with the user before creating further corrections.
 7. If the correction card itself crashes / times-out (clean `rc=0` exit with no `kanban_complete` or `kanban_block`, dispatcher `protocol_violation`), do not treat it as done. Annotate via `kanban_comment` and create a replacement correction card from the actual last successful planning parent — never re-use the crashed one.
+
+### REVISE with cited findings (orchestrator-side)
+
+A `REVISE` carrying `file:line` evidence is a claim, not a fact. Both unread directions are expensive: forwarding a mis-read finding burns a full correction cycle, and dismissing one you never opened launders a real defect downstream.
+
+1. **Open every cited artifact before acting.** Read the exact source lines, evidence JSON and run records the finding names, and confirm the quoted behavior actually holds there. If a cited “already verified sources” index turns out to hold only booleans, that is itself the finding — say so explicitly instead of inheriting the citation.
+2. **Record the verification on the verdict card.** One comment: what you opened, what it actually says, whether each finding holds, and the follow-up card ids. Later readers must be able to tell a confirmed gate from a contested one without replaying the session.
+3. **Close it in one pass.** Create exactly one correction card with `parents=[verdict card]`, quoting the whole closure ledger (each finding, its minimal closure, every affected section and matrix row) so the author cannot fix one occurrence and miss its equivalents; pre-create the re-review with `parents=[correction card]`. Do not relabel the verdict and do not start a parallel repair graph.
+4. **Reassess any effort estimate you already gave.** A pre-gate range is conditional on the consumer closure and test seams being feasible. After `REVISE`, identify which assumption changed and separate remaining design work from implementation and independent validation. If repeated findings invalidate the scope baseline, explicitly retire the old range and defer a replacement until the design closes; do not keep adding a small fixed surcharge to an unbounded estimate.
 
 ### Goal-judge failure containment for narrow document gates
 

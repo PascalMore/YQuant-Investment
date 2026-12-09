@@ -37,7 +37,7 @@ Hermes profile 下不得保留本技能副本。`yquant` 和各 worker 通过 YQ
 
 ## 正式委派方式
 
-Orchestrator 必须通过 `kanban_create` 创建任务：
+Orchestrator 优先通过 `kanban_create` 创建任务；工具未暴露必需参数时，可使用受支持的 `hermes kanban create`，按下方[接口缺参流程](#creation-interface-gap)操作。下面为工具调用的字段示例，重试上限仍须在实际创建接口设置：
 
 ```python
 kanban_create(
@@ -91,9 +91,24 @@ Intake / Closeout 由主控承担，不另建默认 worker。后续新任务只�
 - 在同一 Intake 内按依赖顺序调用工具：先创建上游、读取返回真实 `task_id`，再创建下游并传该真实 id。创建后 `kanban_show` 读回 exact task 的 parents；禁止占位 parent、幽灵 parent、未定义 id 或靠 worker 自我 block 修链。
 - T1/T2 是上图符号，不是可直接传入的 id。普通执行依赖可预建；契约要求先由主控审核或独立 Design Gate 放行时，先满足该前置再创建受约束阶段，不能让 dispatcher 自动 promote 越过审核。完整创建回执、截断响应取 id、防重与 exact-task 读回按 [SKILL P-27](../SKILL.md#real-parent-ids) 执行。
 - RFC/SPEC、Design：60m/1；Implement：75m/1；Validate（`yquantreviewer`）：60m/1。2026-11-16 批准退役 tester，不再派发；必要测试专项归独立 reviewer，不增加默认阶段。旧卡保留原契约、依赖、runs 与作者，由主控逐卡核实后迁移或历史归档，不自动取消未完成验收。参数是任务预算，不修改运行 profile 配置。
-- `kanban_create` 的墙钟参数使用当前工具 schema 的 `max_runtime_seconds`（60m 对应 3600，75m 对应 4500）；重试上限按实际支持的创建接口设置。若当前工具不暴露该参数，写明需主控核实实际值，不得谎称 body 文本已配置调度器。
+- `kanban_create` 的墙钟参数使用当前工具 schema 的 `max_runtime_seconds`（60m 对应 3600，75m 对应 4500）；重试上限按实际支持的创建接口设置。工具缺参时先按下方流程核对 CLI；若仍无受支持设置入口，保留实际配置缺口，不得谎称 body 文本已配置调度器。
 - 卡面授权与 runtime 许可须同时满足；按[动作级拒绝恢复](../SKILL.md#action-scoped-refusal)停止被拒动作及依赖分支。可选动作记 `NOT_EXECUTED/OMITTED` 后只继续独立已授权工作，不自动整卡停工/主控接管；必需验收、环境或必要授权不足则 block，同卡必需项未齐不 done。不覆盖工具停止/等待、人类拒绝或 hardline/deny，不换工具/路径等价重放，不自行启动 gateway。
 - Kanban 是唯一状态源；不强制 state/body 镜像或全文 handoff；小任务 Kanban 结论＋必要日志，复杂任务一份验收报告＋原始证据。
+
+### 创建接口缺参：使用受支持 CLI <a id="creation-interface-gap"></a>
+
+仅用于工具 schema 未暴露必需字段的接口差异，不用于绕过安全拒绝或审批：
+
+1. 先读 `hermes kanban create --help`，确认当前版本支持 `--max-runtime`、`--max-retries`、`--workspace`、`--parent`、`--idempotency-key` 和 `--json`。若某动作已被拒绝，不改用 CLI 等价重放。
+2. 将既有阶段参数显式落到创建命令，例如 `hermes kanban create '<title>' --assignee <profile> --workspace 'dir:<absolute-project>' --parent <real-parent-id> --max-runtime 60m --max-retries 1 --idempotency-key <stable-key> --completion-contract local-only --body '<body>' --json`。按实际阶段选预算；使用 argv 或可靠 shell quoting 保留多行正文，不创建任务正文镜像，也不改 profile/dispatcher 配置。重试值 `1` 表示首个失败即熔断，不是允许一次自动重试。
+3. 从原生成功回执取得精确 id；核回执中的 `max_runtime_seconds`、`max_retries`、workspace、assignee，再 `kanban_show` 读回该目标的 parents、正文和实际状态。创建回执的 ready 不证明已经运行；只有 claim/spawn/run 证据才报告 running。回执不全先取完整结果，不重复创建。
+4. 若流程依赖完成通知，执行 `hermes kanban notify-list <task-id>` 核对现有订阅；有正确订阅则原样复用，不因 CLI 返回未显示 subscription 就再次订阅。缺失时先读 `hermes kanban notify-subscribe --help`，仅在已授权的同一会话通知范围内设置，沿用已核实的 platform/chat/profile/delivery-mode，并再次 `notify-list` 读回；不得默认切换收件人或扩大外部发送范围。
+
+## 评论与通知的命令形态
+
+- 优先用 `kanban_comment` 工具写结论。用 CLI 时正文是位置参数：`hermes kanban comment <task_id> "<text>"`；该子命令没有 `--body`，带它会以 exit 2 打印 usage 且不写入。写完核对返回的 comment id。
+- 多段正文放进同一个位置参数，不要拆成多条评论制造碎片记录。
+- `kanban_show --json` 的 comments 数组可能不带 id（返回 null），按作者与正文内容确认写入结果，不要以 id 判定成功。
 
 ## 任务正文模板
 

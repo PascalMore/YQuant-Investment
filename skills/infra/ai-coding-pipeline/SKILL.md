@@ -99,7 +99,7 @@ sanity-check 关注的是「数据流入业务逻辑之前的最后一道闸门�
 - 不再维护 `~/.hermes/profiles/*/skills/infra/yquant-ai-coding-pipeline/` 运行态副本；长期修改只落到项目源目录，worker 通过 `workspace_path` 发现项目源 skill。
 - 运行态 profile 的模型、fallback、toolsets 等易变配置仍以 `~/.hermes/profiles/<profile>/config.yaml` 为准，项目内只保存路由语义、阶段门禁和可复用 skill 逻辑。
 - 当前入口 profile 是 orchestrator，负责 Intake、解析目标工作目录、创建 Kanban 任务、校验阶段门禁和 Closeout。
-- 阶段执行必须通过 `kanban_create` 创建真实任务，并设置 `assignee` 为对应 Hermes profile。
+- 阶段执行必须通过 `kanban_create` 或受支持的 `hermes kanban create` 创建真实任务，并设置 `assignee` 为对应 Hermes profile；工具 schema 未暴露必需调度参数时，按[编排参考的接口缺参流程](references/hermes-kanban-orchestration.md#creation-interface-gap)核实 CLI，不以 body 文本代替实际配置，也不修改平台来补参数。
 - `kanban_create(skills=[...])` 只能引用目标 assignee profile 可见的 **canonical/project skill**。orchestrator 的 profile-local 改动不会自动注入 worker；必要短规则须实际写入 Kanban body，并指向 worker 可见的 canonical 源，不复制长文或强制注入私有 skill。不可见 skill 可能使 worker 初始化时报 `Unknown skill(s)` 并立即 crash，连 `agent.turn_context` 都不会进入。
 - 不要用 `delegate_task` 承担正式流水线阶段；`delegate_task` 只适合短推理子任务，且默认继承父 profile 的模型，不能按单次调用切到 `yquantprincipal` / `yquantdeveloper` 等 profile。
 **历史教训（2026-06-28 应龙 RFC-16-001 案例）**：`delegate_task` **不在 Kanban DB 创建 task 记录**，会导致后续阶段 `parents=[前阶段 task_id]` 无法设置，pipeline 自动串联中断。所有流水线阶段必须用 `kanban_create` 派任务，每个阶段设置 `parents`，dispatcher 才能自动 promote。
@@ -304,6 +304,16 @@ Orchestrator 创建任务后必须向用户说明目标项目、任务图、任�
 原 Quick 需求按本表去往 Light 或 Full；旧链不自动重排。详见 [阶段参考](references/pipeline.md)。
 
 Full / Light 均使用真实 parent links 自动衔接，不以主控持续在线或通知回调代替依赖。
+
+## 工程量评估口径（用户问“多大 / 多久”时）
+
+只从已冻结的 Design 取数，不凭印象或改动文件数拍脑袋：
+
+1. **数 Design 的文件矩阵，不靠猜 diff。** 按 Change Matrix / 文件清单统计唯一路径，并按角色分类：生产代码、独立测试、仅在生产文件内改测试区、显式“不改”。同一路径在多张表出现只计一次。
+2. **分项给区间，不给单点。** 按契约层（文档修订）、核心实现、接线/消费者改造、集成与独立验证、构建与收口分别给小时区间，最后给总区间并附一个风险区间（含悲观假设）。单点估算会被当成承诺。
+3. **把“设计尚未闭合”单列。** Gate 或审查仍有 open finding 时，估算只覆盖已冻结部分，另外给出闭合设计本身可能追加的工作量，不把它悄悄摊进实现估算。
+4. **写明会推翻估算的假设与触发条件**：是否 0 新增源码文件、是否复用既有执行引擎与夹具，以及行长治理门槛、跨语言测试接缝缺失、需要新的离线注入点等提升项。
+5. 估算不是承诺，也不构成下调验收范围的理由。
 
 ## 生产部署/上线/模式切换：最小范围
 只修改已明确的配置常量时不自动升成大工程；按契约明确程度选择 Light 或 Full，仍保留独立 Validate 和项目要求的授权。小型明确本地写入沿用当前 Implement 执行后立即读回/定向核验，不默认新增 preflight/token/Activation 卡。

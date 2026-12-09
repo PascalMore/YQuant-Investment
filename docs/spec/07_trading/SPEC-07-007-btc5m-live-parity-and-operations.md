@@ -4,21 +4,201 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.50；[R26 人工新轮与严格历史资格解耦](#r26-reusable-restart)，配RFC V1.49 / Design V1.59；T1业务不变，本次仅保护Design Correction来源/阶段同步。run4479旧N/E离线PASS不覆盖人工差量planned/NOT_RUN；账户NOT_ESTABLISHED，生产NOT_AUTHORIZED / HOLD |
-| 本次决策 | Pascal 2026-12-08已批准评估§0收敛：复用btc5m-manual-restart/3有限人工接管，旧审计/child退出/旧路径/N/E不再是人工统一前置；当前机器安全、身份/批准/锁CAS、双读/seed、K0/B/2000bps及原发送门保留，不新增事故资格协议 |
-| 作者 / 更新 | YQuant Principal，T1 t_7fc0d9be/run4480；T2 t_492c3e40；本次t_d48add72仅管理性同步；2026-12-08，Asia/Shanghai（UTC+08:00）；历史失败/来源保留，最终SHA及模型可核范围见Kanban交接 |
-| 来源 RFC | [RFC V1.49 R26](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)：T1 V1.47业务语义不变，人工/3与N/E分域、共同复核及变更ledger、独立K0/直接前驱和最小验收；R25资金/期限基线复用 |
-| 对应 Design | [Design V1.59 R26.D1–D9](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)补R26.3既有保护要求的D3a独立原件读取/分阶段复核及RR26-09/13/14精确构造；t_4c79fba6/run4482为REVISE，本次待新的独立Design Gate，通过前不得创建Implement。最终三文档SHA在Kanban |
-| 历史 | 本次取代所有人工/3必须先Q+N/E及旧固定run/单次后继限制，不改变N/E严格意义、旧/2与legacy、历史FAIL/NO-GO或原资金风险门；旧7+7/4及工量仅历史 |
+| 状态 / 版本 | V1.56（R27已批准局部delta）；来源RFC V1.55，配Design V1.64，DELTA_DOCS_READY_FOR_INDEPENDENT_GATE。run4500仅修前V1.54/V1.55/V1.63静态PASS，resumed10仍INCOMPLETE_NOT_FOR_RELEASE。当前非独立Gate/实现/业务PASS；账户NOT_ESTABLISHED、生产NOT_AUTHORIZED / HOLD |
+| 本次决策 | Pascal批准232827审计消费修正及未知订单闭合/受限接管；选择严格UNKNOWN观测对、不改producer发送语义；原机器事实、锁CAS、双读/seed和原风险门合取，不恢复人工统一N/E，不清Unknown或规避403 |
+| 作者 / 更新 | YQuant Principal，t_9390954d，2026-12-09，Asia/Shanghai（UTC+08:00）；依Pascal comment4867批准，同步失败原子性实施边界、有限release和新制品闭包；原断言、生产终态/exact/Unknown及A/R25/R26政策不改。旧SHA/阻断历史保留，静态命令/最终SHA见Kanban |
+| 来源 RFC | [RFC V1.55 R27.4a](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-unknown-takeover)：原已审业务及L1/L2分层不变；两项已批准最小离线delta及保留义务 |
+| 对应 Design | [Design V1.64 R27](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-unknown-takeover)D3b.1/D5/D5.1/D6.4：恢复槽清理、24路径及有限release/双制品闭包；F3/P1/A4与S3/Q1/总v2不扩，待新的独立局部Gate |
+| 历史 | run4489 PASS_OFFLINE_MANUAL_RESTART仅其候选；305 fresh+181适用旧结果不是486全跑，不覆盖R27。旧planned/REVISE保留各时点，既有人工/3实现不重建；N/E、旧/2与legacy、历史FAIL/NO-GO及风险边界不变 |
+
+<a id="r27-unknown-takeover"></a>
+## R27：重复UNKNOWN事件及受限接管可执行合同（2026-12-09，T1）
+
+### R27.1 适用、来源与不可外推事实
+
+本节原来源为T1 RFC V1.50；原T1.x派生自[RFC V1.52 R27.3a](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-unknown-takeover)，只补B的旧约束→当前native核验→写前绑定及兼容，不改A事件wire或重做A设计，不新增恢复平台、CLI、DB或事故资格。恢复专用请求/结果的必要严格表示差量见R27.3d，并非全链换代。原T1.x时Design V1.60未同步合同；修前Design V1.63已冻结精确键/版本/接缝及Pascal批准的L1/L2测试边界并获run4500静态Gate。当前Design V1.64仅承接R27.4a已批准delta，待新的独立局部Gate后由主控续原Implement，不以旧Gate当当前delta或业务通过。R25/R26现行资金、人工/3与严格N/E分域、完整声明、锁/屏障/CAS、双读/FINAL/seed/发送许可全部保留，旧/2与legacy不随之放宽。
+
+事实来源：[事故报告及原件索引](../../../data/reports/2026-12-08-btc5m-controlled-paper/live-stop-232827.md)、[固定源码离线重放](../../../data/reports/2026-12-08-btc5m-controlled-paper/evidence/btc5m-live-20261208-232827-takeover/offline-stop-replay.json)、[run源码SHA复核](../../../data/reports/2026-12-08-btc5m-controlled-paper/evidence/232827-root-cause-reviewed-source-pins.json)和[旧保护拒绝](../../../data/reports/2026-12-08-btc5m-controlled-paper/evidence/predecessor-gate-check-20261208T223248574145Z.json)。ROOT HEAD=`0be0ff62b303b5b7884e0d10139cc0d1fb379b3d`、BOT HEAD=`1dc3383c48d718dceb300f433abd8fea7c321970`；定向producer/consumer相对`618b99d74540dc2f4f219eb58137d055c4f8d701`无差分。静态源码现有能力不等于本轮实测通过。
+
+| 范围 | 冻结事实 / 状态 |
+|---|---|
+| 旧流 | run=`btc5m-live-20261208-232827`，accepted=87；seq88 schema PASS、relations REFUSED/OUTPUT_INVALID；三complete=false、takeover_required=true、final_accounting=null。旧原件不补帧、不改ended、不造FINAL |
+| 已知风险 | attempt3/hash=`0x45c5c72b98369eed7e392d60a99ff5685b04eab5d13c825038cb187d3bf20ddf`；reserve=`998300000000000000` atoms=0.9983 USDT，不是亏损/已成交。旧attempt1/2为NOT_SUBMITTED/CLOSED，不代替attempt3闭合 |
+| 证据局限 | stop-output公开token已脱敏，replay从同attempt/hash已接受seq87恢复唯一公开值。只证明固定输入下同一拒绝，不是原始未脱敏流封存、完整审计或机器当前终态；新正控必须用原producer完整新流 |
+| 外部问题 | POST /orders实际HTTP403 jurisdiction；认证GET 200不证明POST scope/JWT/交易资格；历史实际出口未证。不得认定缺key，不切proxy/VPN/账户/key/endpoint规避，不用再次下单测403 |
+| 当前未知 | 停后订单接受/成交/晚到执行、现金/持仓/挂单/盈亏、当前guard/资格均未由本T1查询；最后完整对账早于跨发送边界，不能推零成交/空仓/账户安全 |
+
+假设仅为所引原件/源码pin与本卡输入适用；独立Gate须核最终文档身份。A事件防复发、B当前旧风险承接、C发布/启动各有单独结论，任一通过不自动推导其余通过。
+
+### R27.2 A：只放行一个严格的UNKNOWN诊断观测对
+
+**决策与接口不变。** 当前Rust `LiveCandidateGuard::with_send_permit`投影首次SEND_PERMIT，POST失败后`emit_order_result`经`prepare_order`再投影实际handle；`LiveRelations._apply`当前只允许MAY_HAVE_SUBMITTED→SUBMITTED/CLOSED。保留producer两条不同诊断和既有一次性发送许可；不按phase丢弃POST诊断、不增加producer缓存、不直接给transitions加无条件自循环。仅consumer增加下列合取，仍经`validate_live_event`、`LiveRelations.stage`、原store耐久读回提交及supervisor/reader，不允许test-only替代关系层。
+
+| 条件 | 精确谓词 / 拒绝边界 |
+|---|---|
+| 顺序与资格 | 前一条该attempt的order已接受且为MAY_HAVE_SUBMITTED/UNKNOWN、reason=NONE、diagnostic.stage=SEND_PERMIT/detail=NONE；已由原PREPARED耐久ACK及FINAL_SEND eligible链建立资格。后条为MAY_HAVE_SUBMITTED/UNKNOWN、reason=FACT_INCOMPLETE、stage=POST/detail=SUBMISSION_UNKNOWN。每attempt只允许这一对一次；第三次同phase、反序、无diagnostic或任意其它stage/detail均不获此例外 |
+| 身份绑定 | envelope run_id/risk_window_id/market_id/token及payload candidate_id/attempt_id/signed_hash完全相同；hash非空，venue_order_id两条均null。旧hash不能绑定第二attempt，不能换market/token/account/路由。账户/chain/side沿原冻结context及candidate/签名约束核验，不凭事件缺失字段假造绑定 |
+| 经济绑定 | request_gross_atoms/max_cash_atoms/min_net_shares_atoms/expires_at/removal_locked_until完全相同；保留原bound、reservation worst上界和ACK检查。相同phase不能补缺失约束、改1 atom、延长expiry或解除removal lock |
+| 单调与无副作用 | 两条accounting对象逐字段相同（含mark_time、status、reserved及null未知），既有attempt remaining、execution/applied/watermark不变，send_observed保持true，phase/submission不降级。仅诊断观测与seq前进；不再次ACK/签名/POST/reserve/release，不创造execution/现金/PnL/完整性 |
+| 时钟与流 | 原schema/大小/严格JSON、seq连续、run/window、非FINAL门不变；后条event_time/diagnostic.checked_at及checked_elapsed_ms不早于前条，tick_started_elapsed_ms相同，其余age字段仍经原schema核验，不自行推新时钟含义。按该attempt最近order比，不要求两帧在全流紧邻，但期间不得有execution、reserve/release、stop/latch或账务变更 |
+| stop优先 | 只有未stop、未loss_latched、未FINAL且尚未观察该attempt execution时可接第二条。stop后UNKNOWN同态帧仍拒绝；已有用于清算/终态的合法execution/FINAL路径保持原规则，不以本节阻断原有尾查。拒绝必须原子：无staged index提交、无事件耐久append或经济变化 |
+
+**可观察结果：** 合法第二条被保存为新增诊断，非“重复经济操作”；UNKNOWN不因HTTP403/timeout改为NOT_SUBMITTED/REJECTED_FINAL、reserve不释放。真实producer随后按原有界停止/尾查路径返回，supervisor不能因该合法帧误报OUTPUT_INVALID；如仍无机器终态，ended必须保持相应complete=false、takeover_required=true、final_accounting不得伪造。非本观测对继续走原关系校验，字段/绑定冲突仍为原失败码。本条不授予未知订单重发或运行继续新增风险。
+
+### R27.3 B：原人工/3路径的最小机器证据
+
+当前`btc5m_launch.py::_read_predecessor_protection`独立读取直接前驱五原件，`OUTPUT_INVALID`不在允许reason内，保存实测为RESTART_OCCUPANCY_UNKNOWN；`_read_startup_safety`/`_recheck_manual_inputs`及native双读/seed已有，但不能越过此停点。R27不把OUTPUT_INVALID加进allowlist，不改S3布尔事实源；只允许**已识别同形事件缺陷的原人工/3受限分支先做锁内只读核清，仍无production activation/guard轮换/dispatch或发送资格**。读取产生的本地证据与attempt时点见R27.3e，不泛称全阶段零写。其它OUTPUT_INVALID、未决身份或真正硬停保持原拒绝。
+
+**同形识别的必要合取：** 直接前驱身份/原件摘要及事故producer/consumer来源可核；旧ended/stop-output均归因OUTPUT_INVALID；保存前缀按其schema/原关系完整接受且无其它损坏，最后已接受order与紧接被拒seq的stop-output仅构成R27.2全部谓词的SEND_PERMIT→POST对，而非任意Unknown或任意OUTPUT_INVALID。仅允许上述已记录的唯一公开token从同attempt/hash末条恢复作诊断比较，任何其它缺字段/恢复/冲突均拒绝，不拼改原件或将恢复帧写入事件索引。若当前投影不能完成该合取，列为B识别能力缺口并HOLD，不以人工勾选或schema PASS顶替。该分类只证明可只读取证，不证明完整审计、订单闭合或账户安全；具体原字段消费接缝由T2核定，不硬编码232827/run号或87/88。
+
+| 最小证据 | 来源及必须成立的内容 |
+|---|---|
+| 有限旧风险清单 | 原started/public/context/ended/events五原件及本次stop-output，保持owner/regular/no-symlink/size/不可变快照和原总预算；直接前驱run/window/authorization/candidate/deployment/account、accepted seq87/hash及约束绑定，声明包含所有已知未决hash，不能只挑有利一单。stop-output只作同形诊断因果佐证，脱敏恢复局限显式保留，不能充当已接受第88帧或终态 |
+| 真实保护反证 | 原件扫描和当前机器事实独立于S3；LOSS_LATCH、CONFLICT/FACT_CONFLICT、账差、外来/其它未决风险一票拒绝。对本窗旧UNKNOWN不“忽略”，而保留待证清单，只有下行机器终态才能满足当前安全谓词；不能用人工false消去 |
+| 精确订单终态 | 原native `startup_history::reconcile_account_history`对完整声明中的精确hash构造BoundOrder并调用`read_order_execution_observed`；既有hash/账户/market/token/side/amount/expiry校验保留，新增与旧accepted约束的比较见R27.3a–b。前后累计Q与全分页matches、现金/费用/份额逐atoms相符，原固定块settled/closed、Closure::Final及CheckTriple完整，不接受空列表或read exit0代替 |
+| 当前义务与现金 | 原账户快照对挂单/在途、持仓、待取消/claim/现金义务完整解释，未知或非零待履行义务不准入；已结算零兑付/已兑付历史只按既有Current规则证明可退休。当前collateral/gas、K0/B/亏损率与完整声明经原双读/FINAL/seed，现金差1 atom、尾读漂移、未说明资金变化均原门拒绝 |
+| 本次承接绑定 | 既有S3/F2/A3/Q1来源/有效期/操作者有限确认、此次新身份与attempt、首读/次读/seed、原activation/guard快照和CAS一致；记录此次机器观察时间/来源和原件摘要。人工确认只补允许的历史归属/承接，不决定成交、现金或机器安全 |
+
+原reader从`GET /orders/{hash}`获得合约订单后建BoundOrder，再按原前后读/全分页/固定块判定终态；目前所读路径没有“订单not-found即未提交”的合法分支。若403订单未建档或接口不可读，**HOLD / 能力缺口**：最小所缺是能在同账户/原hash/签名约束下权威证明不再可成交、无晚到执行且所有经济义务已结清的事实来源及原reader可消费映射，不是全链扫描或新凭证系统。本T1不宣称已存在该能力、不新增未证NOT_SUBMITTED规则；Design不能把未证分支包装为仅补测试。缺此证只阻塞该not-found B分支及依赖它的生产准入，不反复冻结R27.3a–e已明确的存在订单正路径合同，也不妨碍A离线防复发修复。
+
+### R27.3a 必要输入：旧已接受约束，不是重建完整签名订单
+
+下表路径均相对BOT；existing只表示已静态核到，R27业务均unverified。旧约束来源为完整关系接受的PREPARED及SEND_PERMIT，不从被拒POST帧、当前REST值或人工新表倒填。同hash的旧字段必须前后一致；账务水位/已知执行也冻结。本受核controlled BUY的G/C/M/expiry应有原非空合法值，缺失HOLD；metadata原允许的removal null另见表。恢复范围是由原前缀得到的**全部已知未决hash集合**，须非空、无重复、恰被恢复输入覆盖，且为完整declared_orders的子集；声明其余hash仍走原完整历史核验。遗漏一单、凭空添加风险绑定、删声明、错attempt或重用hash均拒绝。该集合不是新增容量来源，仍服从原D、来源/字节/页数/时间上限。
+
+| 必要事实 / 原符号来源 | 可精确核与只能按原约束核的区别 | 实际消费点 / 拒绝条件 / 分类 |
+|---|---|---|
+| 前驱与来源：`_read_predecessor_protection`五原件、stop-output、旧activation/guard；`LiveRelations.stage/_apply`接受前缀 | run/window/authorization/candidate/deployment/accepted seq、原件字节SHA、attempt/hash精确绑定；同形识别不等于终态 | launcher首检/各写前复核；native恢复输入绑定同前驱、新run/attempt/candidate及完整声明。错来源/漂移/其它OUTPUT_INVALID拒绝；保护读取existing，恢复提取/输入delta |
+| hash/market/token：原order envelope及payload `signed_hash`、`candidate_id/attempt_id`；`live_events::prepare_order`与`live_control::with_send_permit` | 这些原字段逐项精确相等；condition/market pair/route只在原冻结context/公开候选或官方market及部署绑定可证时比较，事件无condition字段不能假称有 | `startup_history`构建BoundOrder时核旧输入；原`fills.rs::BoundOrder::validate:979–1020`继续核REST前后。错hash/market/token/可证route/condition拒绝；已有核验+旧输入比较delta |
+| account/chain/side：原started/context账户、asset/deployment、受核producer `LiveCandidateGuard::check_locked`（`live_control.rs:658–678`） | account/chain精确同冻结身份；受控proven BUY的side来源为原producer约束，不是order wire含side。REST maker/signer沿现有trading_address检查，另核context signer身份；不发明wire的account/chain/side/签名字节 | 原native identity/Current `check_identity`及旧绑定比较；旧producer不支持该推导、来源不符或身份变化拒绝。现有hash校验不是“不验证身份”；恢复来源绑定delta |
+| 数量现金：order `request_gross_atoms/max_cash_atoms`；`controlled::prove_buy_bound/to_venue_bound` | 受核controlled BUY的G=request_gross等于原signed taker数量，C=max_cash等于其signed maker现金（share-fee BUY原`controlled_buy_max_cash`恒等）；不是其它side的通用映射。REST requested/maker须等于G/C，当前累计Q只须0≤Q≤G；实际gross_cash/fee/net_cash必须已知、逐atoms核且不得越原C现金上界 | 原startup边界对BoundOrder和ExecutionSnapshot核，不改共享成交算法。错1 atom、缺值/溢出/超界拒绝；非本原producer语义不推导；旧约束输入/比较delta |
+| 净份额：order `min_net_shares_atoms`，原`minimum_net_shares`/`prove_buy_bound` | M是原全量G的净份额下限，不是实际成交量，也不含可唯一反解的签名费率。保留原费用/份额规则，不能要求零成交或部分成交也收到全量M，不能把净份额一律等于M；全成交Q=G须net_inventory≥M。部分成交只在原已证对应数量/费用约束足够时判定，不从当前market费率补写旧feeRateBps | native核旧M与实际累计Q/已证费用及net_inventory；原约束不能支持所需判定则该分支HOLD，不改通用终态。至少真实存在订单的零成交闭合（Q/现金/费用/净份额均0）和全量闭合可按原事实执行正控；并非本事故已满足。约束核验delta |
+| expiry/removal：order `expires_at/removal_locked_until`，原bound expiration及metadata | expires_at非空则按原UTC/秒精度精确核REST expiration，不延长/以已过期代闭合；removal是可空的场馆移除锁事实，不是signed salt/nonce。原SEND_PERMIT为null就保留null，不能补成0、expired或“无义务”；若旧已知非空，须由原可核metadata/终态证据核其无冲突及无待履行义务，缺证HOLD | startup限定比较及原closure；removal null不阻止有充分终态证明的存在订单，但不提供独立闭合能力。既有expiry核验+旧值绑定delta，不能核的非空metadata是局部分支能力缺口 |
+| 当前执行：`history_execution::read_order_execution_observed`、`CheckTriple`、`HistoryRead{totals,legs}` | 前后Q、全分页、固定块回执settled/closed及已知gross_cash/collateral_fee/share_fee/net_cash/net_inventory真实核；EconomicLeg仍保留，不声称所有事实消失。当前REST重建bound的自洽不等于已核旧风险约束 | 原startup/Current资格边界；缓存命中也必须证明同一旧约束已核，不可只凭history_proven的token/side/net_inventory跳过。算法existing/unverified，恢复绑定/缓存隔离delta |
+
+未记录的salt/nonce/完整签名字节/签名feeRateBps不列为已有输入，也不以人工申报补足。hash仍是原身份锚，旧风险约束仍须机器显式比较，两者不互相替代。更细原签名字段只有原不可变来源确实存在且原合同需要时才消费，不把完整签名订单重建变成正常路径新前置。
+
+### R27.3b native判定：原终态算法之上的有限恢复断言
+
+仅对R27.3同形分类且原人工/3共同首检成立的请求，在原startup/Current边界执行：核输入真实来源及集合完整性→对每hash复用原BoundOrder/`read_order_execution_observed`→R27.3a旧精确值/边界比较→`CheckTriple::complete`→原账户完整历史/持仓/挂单、无未决/待取消/待claim/现金义务及Current退休规则。任何一步不成立不发恢复成功结果；不能先发“核验中/部分成功”供写端消费。旧前缀若已有已知累计执行水位，当前终态不得低于该水位，已知费用/现金腿必须能由原完整记录逐atoms解释；Unknown仍是未知，不补0。零成交也必须有存在订单及原FINAL/settled/closed证明；不将“没查到”转成零成交。一个hash闭合不能覆盖另一个Unknown。
+
+共享`fills/history_execution.rs`同时用于live/history，本轮优先不修改其判定语义；不得为恢复把Unproven、未完整页或无权威闭合提升FINAL。原BoundOrder验证及market/receipt的身份检查继续；新增只是旧输入比较与在startup限定范围形成结果。OBSERVE/FINAL/seed必须各在原冷读范围重新核验，不能把旧进程cache、人工结果或首槽复制当独立读取。成功的必要内容是全部旧风险约束已核、原精确hash终态已证、当前账户义务合格及同一次业务范围绑定，而不是某个check=true来自输入。
+
+### R27.3c 最小成功绑定与摘要覆盖（不是全snapshot传输合同）
+
+**内部核清与外部传输分开。** native内部须对每hash保有可用于比较及摘要的实际bound/终态/经济事实；向launcher/FINAL/seed交接可以只有严格版本化结果、被核输入摘要及已证业务事实摘要，无需每层重复完整ExecutionSnapshot、matches/回执。摘要只能在R27.3b全部完成后由机器产生；人工bool、人工预填摘要、只hash声明/source list、旧Q1摘要均不能替代。
+
+摘要沿原canonical LF与SHA-256语义：严格JSON、UTF-8规范序列化加单个LF、atoms保留原十进制字符串及null/布尔类型，不容重复键/额外键或非规范别名。T2须冻结新域的精确canonical对象、顺序和读写端测试，不能把原public_config/candidate/guard摘要（其既有不含LF规则）改义；旧candidate唯一为SHA256(canonical_no_LF({candidate_identity,public_config_identity}))，旧guard同无LF，新I/S/E/R的H(X)只对规范对象加一个LF再hash一次，raw文件SHA保持原bytes。双域跨语言向量覆盖Unicode/非BMP转义、null/布尔/atoms及重复键/NaN/双LF/重复hash拒绝；新业务域需包含其版本以免跨域误认。
+
+1. **被核输入域**至少覆盖：严格表示/判定语义版本、旧直接前驱及原件/来源SHA、接受边界与全部未决hash→attempt/旧身份/经济约束的确定映射、冻结context身份/部署、完整声明exact顺序及本次新run/window/authorization/attempt/candidate、有限人工确认/S3来源与有效期。输入字节必须由native实际取得并验证同摘要；仅带无法读取的路径/hash即缺输入。可复用原S3来源/哈希，不要求另建材料平台或重复所有旧原件。
+2. **已证业务事实域**至少覆盖每hash实际核到的身份/BoundOrder精确值、旧约束比较所用值、最终Q/前后Q及accounting覆盖、pages_complete/accounting_complete/Closure::Final、已知现金/费用/净份额atoms、终态与义务核验结果，以及原Current账户事实/Q1摘要。事实必须源于此次机器读取，不允许只hash一串“全通过”。所有hash集合与输入exact一致，缺一/多一/重复拒绝；规范化排序不得掩盖重复或改变声明exact顺序。可用一个有界聚合摘要承诺这些规范化事实，外传明细不是门禁。
+3. **观测证据与稳定业务值分域。** 首/次/seed各自真实块、观察时间、来源及读代数沿原projection/证据文件SHA保留并绑定相应结果；不得伪造成三槽相同。双槽/seed应相等的是同输入和稳定业务事实摘要（含同一最终Q/经济结论/Q1），不是含fresh时间的整个文件SHA。若把块/时间纳入额外观测摘要，不能拿它直接作跨槽全等；既有时限/新鲜度/固定块区间检查原样保留，不能为凑全等冻结旧时间。
+4. **传递闭合。** 恢复结果须绑定同输入域、业务事实域、原Q1及所在观测回执；首读结果沿首读文件SHA/attempt的verified_evidence_sha256及唯一FINAL批准绑定。次槽/seed实际复核同恢复输入及预期业务事实，不仅回显首槽SHA；Python完整verify后才可比较、物化或进入后续门。读端不能把无恢复结果的旧聚合成功误当新恢复成功，写端不能只消费人工safe或裸read exit0。
+5. **上限不扩。** 使用原单份/合计来源、frame/公配/Current facts、页数/声明容量及时间预算；新有界结果若装不下即原资源拒绝，不提高上限、不截断未决集合/摘要域、不另开无界侧车。原本地证据足够保存实际观测事实即可，不要求旧事件补帧、旧FINAL重算或全层存相同快照。
+
+### R27.3d 最小表示与旧/新端兼容（T2冻结布局，不预设全链版本）
+
+静态依据：Rust `observation.rs::from_frame:41–45`限定kind/intent_sha256/safety_facts_sha256/safety_facts/binding五键；`manual_restart_1d6a/current_takeover.rs::bind`严格S3及binding；`btc5m_startup_equity.py::_keys/_validate_current_facts/_verify_current_preparation:430–491`严格Q1与preparation；A3来自BASE/CURRENT_NEW_KEYS严格集合。`btc5m_reconcile.rs::project:468–542`及`runtime_claims/current_takeover.rs:77–98`只投影原聚合成功，不含旧约束核验保证。故现有摘要仅可复用作链的一部分，**没有恢复专用输入和严格可判的机器结果时不充分**；但不充分不意味着必须逐hash全明细贯穿每层。
+
+本次语义决定为：仅在同形恢复分支加入必要的有界**显式版本化请求、成功结果及FINAL承接表示**，直接消费者共同识别；具体schema名称/版本数字/键布局及哪些已有对象需要新分支交T2冻结。优先原S3来源机制传旧约束，原Q1保持既有字段/业务语义，以恢复结果绑定Q1摘要；不预设S3/F2/A3/Q1及总v2一律升级。若T2证明某严格载体不可避，逐项给最小键差量/版本与直接读写端；不得在原版本加optional键或改Q1既有hash含义，更不能把新增恢复输入当所有人工/3的必需材料。
+
+| 直接边界 / 分类 | 必须的最小承诺 | 兼容/拒绝要求 |
+|---|---|---|
+| launcher提取→`bind_observation`/native `RestartObservation::from_frame` / delta | 恢复输入实际可达native且绑定旧来源/新尝试；原F2无此输入，需严格可区分恢复请求 | 旧native遇新请求非零拒绝；新请求缺旧输入或少hash拒绝。不准发旧请求然后靠新launcher解释为恢复成功 |
+| startup/Current→`capture`/`btc5m_reconcile`→Python `verify_preparation` / delta | 机器完成核清后给R27.3c结果/摘要；保留原Q1核验，优先不改Q1 | 旧消费端拒未知结果形状；新恢复消费端拒旧成功、未核输入/错版本/额外键/错摘要；不得捕获失败改走旧/3或legacy |
+| `materialize_final/validate_final`→Rust percent/Current/OpeningCash与seed / delta | 唯一FINAL必须带或严格绑定同一恢复输入和预期业务结果；native seed能实际取得输入并冷核，不只验证launcher签收 | 旧端拒新恢复FINAL；新端明确选择旧合法FINAL时维持原政策，新恢复FINAL缺任何恢复绑定即拒绝。不得无版本给旧A3塞字段 |
+| launcher `_restart_fresh/preflight/_recheck_manual_inputs`、`activate/rotate/dispatch`、`btc5m_control.py::parameters`→`btc5m_startup_equity.py::bind_controller`及后继Current历史解码 / 直接消费 | 全路径消费同输入/首读/FINAL/次读/预期结果绑定；后继只承接直接前驱正常记录，不索祖先事故材料 | 若形状/摘要变化触及这些端，只更新必要分支；不能跳过原声明/批准/保护/路径/锁与CAS检查。旧合法历史按原版本只读，旧未知不补绿 |
+| 正常新轮、原已支持人工/3、严格N/E、旧/2/legacy / existing | 无R27同形恢复请求时走原显式路由，原支持正例仍可达、原拒绝保持 | 不强索事故专用材料，不把旧拒绝转成新恢复、不因新解析失败自动回退。无完整新请求的OUTPUT_INVALID照旧拒绝 |
+| shared history_execution / existing/unverified | 复用原live/history完整核验，恢复比较放startup/Current限定层 | 不扩通用FINAL、not-found或错误降级政策；共享原正反例回归 |
+| 制品/pin / 未来直接影响 | native生产输入若实际改变，reader及共享非test live ELF按真实依赖重建/独验，`local_signer.RECONCILE_BINARY/RECONCILE_SHA256`及直接live pin/候选身份同步核定 | A仅consumer/test不预设生产ELF变化；B不能改native却沿旧制品签新保证。本T1.x不构建/不改pin，无全量制品升级授权 |
+
+### R27.3e 原消费时点与可观察副作用
+
+| 原边界 / 实际符号 | 写前必须消费的最小断言与绑定 | 此时可能已有 / 失败后禁止 |
+|---|---|---|
+| 锁内首检 `_main/_read_startup_safety/_read_predecessor_protection` | 同形R27.2全合取、共同材料/候选/前驱、完整未决集合及原件不可变；真实保护优先 | 本地锁元数据可有；本次launch-attempt尚无。反证/分类失败则reader0、attempt0、activation/rotate/dispatch/发送0 |
+| 首槽OBSERVE `_prepare_startup_equity/_restart_fresh/verify_preparation` | native实际核R27.3a–b及恢复输入/结果版本、Q1/回执摘要、完整声明和当前义务；首读后重核原件/保护 | 输入takeover目录已有材料；首读config/projection可落本地。失败不物化唯一FINAL、不落新launch-attempt、不activation/rotate/dispatch；并非零文件写 |
+| 首读成功 `materialize_final`→attempt→次槽FINAL | 首读已证结果/输入和K0物化唯一批准并绑定verified_evidence；次槽独立核同旧约束/当前终态与业务事实/Q1，原现金及时间检查全留 | FINAL先内存生成，其后attempt-reserved/首读副本/FINAL公配可create-once落盘；次槽失败保留失败attempt，不删记录，不activation/rotate/dispatch |
+| activation发布前 `activate` | 双槽恢复结果已完整verify，输入/业务事实/Q1/批准与首读record同源；重核原件/保护、锁、预期旧activation/guard、候选/时效/新鲜度 | 两读及attempt本地证据可有；此处失败activation/rotate/dispatch0。原发布结果不明沿屏障STOP，不回滚掩记录 |
+| guard轮换前 `rotate/recheck_written` | 仍核同已验证结果及冻结输入、原件/保护/批准/候选/账户事实的新鲜度与无漂移；预期已发布的新activation及旧guard/CAS范围 | activation可已发布；失败rotate/dispatch0。CAS未知/部分写如实记，不声称此前零写或重试 |
+| dispatch前 `dispatch/recheck_written` | 同一锁及已核恢复链仍有效，预期新activation/轮换结果，批准未过期、无新保护/漂移；不增加第三reconcile | activation/guard可已改变；失败dispatch0，保留此前事实。成功才按原方式交同锁给controller |
+| native seed/OpeningCash→第一笔FINAL_SEND | 真实Current冷读重核同旧输入/全部hash终态/业务结果及Q1、K0/B/R/模式期限；原context/批准/候选/发送许可门均成立 | dispatch可已1；seed失败不得提交baseline/新增reserve/签名/POST。FINAL_SEND仍原门，不用恢复结果代替发送安全校验、不重发旧Unknown |
+
+上述“账户事实无漂移”消费原两读/seed事实及原写前时效/本地绑定，不要求每个写门新做账户查询；发现新事实/过期/冲突立即原门拒绝，不刷新基准自比。机器结果不能由本地重hash修补，读取与失败attempt证据只用于审计，不授生产写/发送。not-found/403/404、空matches/挂单/仓位、余额或仅expiry全部Unknown/HOLD；外部权威否定来源未建，不添加人工申报余额方案或NOT_SUBMITTED。存在订单合同可实施不表示232827当前可恢复，地区403独立，不换proxy/VPN/key/endpoint/账户规避、不实盘再试。
+
+### R27.4 B/C：只读求证到写前合取的拒绝顺序
+
+1. 原账户独占锁、guard majority读、activation/候选/新身份/批准/路径及独立共同安全检查先行。可识别的同形审计缺陷只授予本次原native双读取证入口；不授N/E、不创建“事故合格”状态，不先清guard、不写保护false。
+2. 若因该缺陷不能立即得出occupancy_known_clear，保留待证hash清单与旧OUTPUT_INVALID/三complete=false。仅进入原只读机器链；任何其它真实硬停先拒绝，不为采样吞掉反证。两槽必须对同声明/账户独立取得R27.3全部当前事实，保留原时限/失败/漂移判据。
+3. B证据不全、查无订单/权限/网络失败、机器冲突或S3/F2/A3/Q1/恢复专用输入及结果过期/变更，拒绝为原Unknown/事实不足语义；attempt副作用按R27.3e原入口时点保留真实失败记录。每个边界拒绝后禁止该边界及后续写，不把rotate/dispatch前失败说成此前activation必为0，不声称全阶段零写；Design落实逐边界副作用。
+4. B两槽/原FINAL、资金物化和批准均成立后，仍在原activation发布、guard CAS轮换和dispatch各写前重核独立保护/原件摘要/锁/批准/候选/账户事实；seed与第一笔FINAL_SEND沿原同源绑定，不清真实LOSS_LATCH，不放松未知POST或现金门。部分写/结果未知沿原屏障停机，不换身份重试。
+5. 旧审计缺陷不改名为正常N/E，旧events仍87/OUTPUT_INVALID，新观察只是当前承接证明；直接后继按R26现有记录消费，不递归要求所有祖先取得N/E。新run的PnL从本次实测K0独立起算，旧reserve不能作为新亏损或可用额度抵销。
+6. C另需最终候选独立Validate、发布源码/普通ELF/reader pin与候选一致、当前账户合格和Pascal另次明确启动确认。资格与历史实际出口独立待核；官方地区限制未解决即HOLD，不以换出口/身份或真实再下单试探。本卡不发布、不查询、不启动。
+
+### R27.4a 失败原子性、有限release及最终制品的局部实施合同
+
+本节承接RFC R27.4a与Pascal comment4867；源事实为resumed10两`missing_row`整次拒绝却留`history_proven`，以及当前普通ELF产E后被固定旧release拒绝。原RED/native101与旧Gate PASS的修前范围不改，以下为未来实施/独验要求，本卡动态NOT_RUN。
+
+- **原子性后置条件：** 恢复冷槽入口先将传入约束与原F3/A4恢复绑定exact比较，继续核完整D；局部history成功不等于Current/账户槽成功。所有恢复槽Err（含来源复核、chain/余额/解释、资格、后续settlement/stage及取消）退出后，成功receipt/P1和本槽partial `history_proven`/pending cleared history均不得残留，runtime order/baseline不建立；不能只补missing_row早拒就宣称所有晚失败闭合。Design D3b.1在既有允许源码内限定清理owner/生存期，保留全部原五断言与历史正常/R18 cache，不搬join/stage/commit、不改共享history_execution，不清既有已commit正常runtime状态。
+- **有限选择：** 前驱started的`candidate_identity.binary_sha256`是查表键，表项同时固定manifest相对路径及其raw SHA；未知/缺失/冲突直接fail-closed，不能从operator/S3/CLI接受路径或摘要。旧binary `660e28a8d3ad83d6dbc60092f96fdf931ad05921f6a4e4a283a736dd936455db`对应旧manifest及`d37bcc7890cf362becd47b45bf11685ce802a3afce96e77a9515b6d0e963ef5d`原登记保留；新项只能是最终recovery-v2普通live实测SHA。launcher与recovery重复消费者均重选/重验同项，不信调用方“已核”bool。
+- **原身份/因果不减：** 固定路径、安全stat/owner/nlink、mode=0500、rawSHA、实际depfile全输入/Cargo/producer摘要、child argv/退出回执/stdio/attempt/activation及唯一CONTROL_CHANNEL早退因果继续。重复资格中的A3-only判断在原接缝显式复用既有A3/A4严格FINAL/历史record校验，不以只加版本集合跳过恢复绑定。合法旧release在原材料/身份前提满足时仍按原分支可达；安装源/producer已漂移、缺材料的旧例仍拒绝，不能因“兼容”删原核验或填造旧材料。N/E、无恢复、人工/3、旧/2/legacy及A4显式直接后继各按原合同，不把新release登记当通用历史成功。
+- **闭包：** 唯一新ELF及真实`.d`目录=`data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts/recovery-v2/`；manifest=`data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts-recovery-v2.json`，精确布局/构建与pin的无环冻结顺序见Design D5.1。reader/live同最终non-test源码，双pin/source/public-config/attempt/A4须一体核；旧recovery-v1、旧manifest及所有失败证据不可覆盖，不用旧ELF或测试常量求绿。
+- **范围与不豁免：** 未来Implement仅Design D5精确24路径（原22＋已特准`tools/predictfun/tests/test_btc5m_live_events.py`＋必要`tools/predictfun/btc5m_pre_send_exit_recovery.py`）；本卡只改三文档。G3阈值/职责不变，触2401先报具体拆分/范围差异，不削断言挤行。D6.4扩RR27-09/11/12与RR26既有E→N/后继验收，L1完整_main负控和同Q1/S漂移raw专项不取消。
+
+resumed9 Current14/L1九参数与resumed10 L2正控仅逐项适用复用；1013=904 PASS/107 FAIL/2 NOT_RUN为多轮合并账本，不是当前独验。兼容fixture/规范路径前提与C最终闭包仍实质未完成，新release正控不自动消除95项依赖失败。敏感loader唯一FROZEN_NOT_RUN；精确legacy `test_m123_rotation_client_explicitly_disables_driver_retries`必需NOT_RUN不豁免；已拒动作不重放。文档修订完成≠实现/独验/账户/生产完成，原Implement保持blocked等待新的独立局部Gate与主控核对，最终Validate不替换。
+
+### R27.5 最小验收矩阵（未来Implement/独立Validate；历史开发自测仅按候选适用性复用）
+
+正控必须驱动既有真实Rust broker/adapter/permit producer的HTTP403形状或timeout故障，使用离线隔离transport而非真实账户；保存未拼改的新完整原流、native exit及候选SHA，再经Python原supervise/store/耐久读回/LiveRelations。只跑`validate_live_event`、手写两条JSON或把第二条丢弃均不满足A。既有`test_native_adapter_rejection_details_are_strict_valid_projections`当前只schema校验，Rust timeout用例只有signs/posts/Unknown/reserve断言，均不能替代本矩阵。
+
+**本轮用户批准测试合同（RFC R27.3b；Design D6.1–3为唯一详细构造）。** 撤除“同一232827归档导出多个未决并走完整入口正控”，不是等价覆盖、不是producer最多一项的普遍结论。L1固定原87 accepted的事故单hash，I.sources=7份只读归档＋1份TEST_FIXTURE 232827 activation；0942祖先activation仅历史对照。原helper内联构造/原验证器处理guard/activation及新S3有限operator确认，不由reader计算真实确认、不改旧时间/原件SHA。H取已核原公配历史数组，A取完整accepted首次非空hash序列，完整D为H原序＋A首次未出现项（非法/重复/冲突输入先拒绝、保留hash字节）；生产入口与native重导并exact比，保留H全量历史核验、事故hash及所有U，不能只查一单或凭空加项。7语义path冻结digest/blob双核，2包装器只登记、3测试path仅合法digest存在性记录；source_pins布尔不证明，缺失/冲突/未识别fail-closed。
+
+L2允许明确测试用未验证原始约束及raw synthetic外部响应，经同一生产核验/集合/Current/capture与跨语言摘要消费者测多未决；不预填成功I/P1、不mock history_execution/Current成功。L2止于真实组件判定/验证与seed摘要消费者，不覆盖_main/归档producer/来源权威/真实activation/各写前/CAS/dispatch或完整seed；逐项缺多重复、一项Unknown整次拒绝、跨槽/摘要断言均保留，L1入口负控不能全下沉。资源上限/锁/majority/owner-stat/完整声明/机器Unknown-latch-账差拒绝及A/兼容风险政策不改；全部动态NOT_RUN、synthetic不是现实事实或授权。
+
+| 编号 | 最小输入 / 路径 | 必须观察的判定 |
+|---|---|---|
+| RR27-01 | 原producer分别注入HTTP403 jurisdiction形状、timeout，各产生SEND_PERMIT→POST原流，完整送原supervisor/store/reader | 合法观测对可消费；signs=1、posts=1、ACK/reserve各一次、无重试/释放/PnL；Unknown与reserve保持，不能以该帧触发OUTPUT_INVALID或宣称账户安全 |
+| RR27-02 | 在同原流逐项只改hash、attempt、candidate、run/window、market/token或复用hash到另一attempt | 关系/身份拒绝；无后条耐久提交或经济副作用；不是单schema断言 |
+| RR27-03 | 逐项改gross/max_cash/min_net、expiry、removal lock、venue_order_id、accounting任一atom/null/status/mark_time | 严格拒绝；已接受约束与水位不变；不能因同phase忽略经济差异 |
+| RR27-04 | 复制RESERVE、第三次同phase、反序/缺diagnostic/错stage/detail、seq重复/跳号、时钟倒退或换tick | 各原门拒绝；不能形成额外reserve/ACK/release或无界幂等例外 |
+| RR27-05 | 第二观测前插stop或loss_latch、execution/经济变化；以及FINAL后再帧 | 本窄例外拒绝；首个硬停黏性，原合法尾查/FINAL回归不变 |
+| RR27-06 | 403/timeout之后伪造NOT_SUBMITTED/CLOSED或释放reserve、零PnL/complete FINAL | 原关系/执行闭合/账务门拒绝，真实Unknown不被降级；只许原证据足够的终态路径 |
+| RR27-07 | L1保存87前缀/脱敏stop-output，7归档原SHA＋1隔离232827 activation/guard/新S3与完整D；0942仅历史对照；原_main分类产I | 旧事实仍87/OUTPUT_INVALID/三false；I由实际消费者提取事故唯一U，恢复公开字段重建局限标明，被拒帧不写accepted；fixture SHA非历史实证，原件不改/不造FINAL、不称完整原始流封存；A新流仍不得因此OUTPUT_INVALID |
+| RR27-08 | L1原_main→分类I→F3→原startup/history_execution/Current→capture P1→A4→独立复读/FINAL/各写前→完整seed及直接后继；单事故U、D全量历史核验，存在订单零成交/全成交/可证部分成交分case。L2按Design D6.3两条原始约束/响应走实际共用核验、集合/Current/capture与Python/Rust消费者 | L1成功才各写前/CAS/dispatch/seed可达，三槽冷读D及source/cache0；旧G/C/expiry精确及M原边界、现金/费用/已知腿核。L2全部多未决成功才产结果/摘要，明确来源入口及写前/完整seed未覆盖，不称等价或多hash归档全入口；不mock成功、不以历史多声明冒充多U，旧Unknown不改、非现实账户PASS |
+| RR27-09 | L1真实入口保留误0942 activation/旧S3、漏事故hash/额外无来源hash/重复/错来源/旧candidate加LF/producer摘要及source_pins错误；L1 native及L2实际消费者逐项换hash/attempt/account/chain/route/market/token/side/G/C/M/expiry/removal、缺多重复/一项Unknown/缺声明终态/旧cache，not-found/403/404/空列表/余额/仅expiry/缺页/Q漂移/closure未证 | 入口负控实际生产来源等式拒绝、不靠helper预筛。逐值/集合/原终态核验整次拒绝，不产部分成功；S3有限确认/旧Q1/人工摘要不能救绿。早拒reader/后续写0，晚拒按R27.3e如实记录此前副作用，不能统称全程activation/rotate/dispatch0；L2不补称来源覆盖 |
+| RR27-10 | 保持S3为安全，再由原件/机器注入LOSS_LATCH、CONFLICT/账差1 atom、其它未决/foreign风险 | 当前真实硬停胜过同形分类，不可求证后清闩；旧R26真实保护反证仍覆盖 |
+| RR27-11 | 首读/次读/seed分别只改旧输入/已证经济事实/Q1/恢复摘要；原件/批准/候选/activation/guard/锁在各写前漂移、过期或CAS未知；另给真实不同观察时间/块但相同稳定业务事实正控 | 错摘要/少hash/回显未核即原边界拒绝；不拿volatile时间/整文件SHA作跨槽全等或冻结旧时间。按R27.3e实记reader/attempt/activation/rotate/dispatch各计数与此前副作用，该边界以后写0，不回滚掩记录、不增加第三reconcile |
+| RR27-12 | 新恢复请求→旧native、旧成功→新恢复consumer、新恢复FINAL→旧Rust、缺多键/错版/双域canonical摘要反控；旧candidate/guard无LF、新I/S/E/R单LF/raw文件独立向量；正常无I/人工3/严格N-E/旧2/legacy及共享终态回归；制品/授权不符及OUTPUT_INVALID旁路 | exact/fail-closed无回退；L1实产I/P1，L2请求decode不是来源成功。bin同生产attach/run调用、真实native capture、原v2 writer-reader、严格帧四层分列，网络run NOT_RUN不冒充；正常/后继/原拒绝不改。20%/K0/独立B/mode/duration/锁CAS/容量/新鲜度/发送门不改；305+181仅逐项适用、受影响fresh独验，静态作者自检非Gate |
+
+本T1不运行矩阵或业务回归/构建/launcher/账户/网络；只做静态文档门禁。未来每行的多个输入必须逐项记录，不以一条合成case覆盖整行；独立Validate按最终候选和真实消费者验收，不把离线测试写成真实生产操作。
+
+### R27.6 待Design逐文件核定的候选、实际缺口与不改清单
+
+以下均为BOT相对路径，**不是本T1允许修改的实现文件清单**；T2须按实际源码收缩/确认、给出精确最终allowlist和G3边界。新增文件默认0；若既有投影不足，只补直接承载最小事实的既有接缝并先完成三层契约核定，不建立通用恢复层。
+
+| 文件 / 当前符号 | 分类与最小候选 / 必须确认的缺口 |
+|---|---|
+| `tools/predictfun/btc5m_live_events.py` / `LiveRelations.stage/_apply` | A真实缺口：同phase表当前拒绝，缺R27.2的原观测状态/有序合取。候选仅窄分支，原schema/store/reader保留；不是给transitions无条件加元素 |
+| `tools/predictfun/btc5m_launch.py` / `_read_predecessor_protection`、`_read_startup_safety`、`_recheck_manual_inputs`、`_prepare_startup_equity` | B真实缺口：旧reason在当前取证前拒绝，缺“锁内可只读取证→两槽机器清单闭合→各写前合取”的受限接线。五原件/真实保护/独占/CAS及R26已实现能力不重写；当前2211行属受控扩张，T2须说明职责/增长/拆分触发并独立Review |
+| `tools/predictfun/tests/test_btc5m_r16_integrated.py` | A真实测试缺口：原POST分支测试仅validate_live_event；候选将真实producer全流送原supervisor/关系/耐久reader，落实RR27-01–07，而不是造schema PASS |
+| `tools/predictfun/tests/test_btc5m_reusable_restart.py` | B/C最小测试候选：复用已有隔离原入口及真实保护/分阶段故障夹具，增RR27-08–12；不重建旧R26矩阵，不将305+181追认为全跑 |
+| `src/bot/runtime/live_control/tests/r16_diagnostics.rs`、`src/bot/runtime/live_control/tests.rs` | 原timeout用例已有一次sign/POST、Unknown/reserve；仅前者候选补403形状/原流及所需断言，后者优先只复用原fixture。T2逐文件判定是否真的缺测试能力，不预授权两个都改 |
+| `src/bot/runtime/live_control.rs`、`src/bot/runtime/live_events.rs`、`src/bot/runtime/live/order_wait.rs` | 已有producer/原有界尾查，R27未完整验证；A选择不改生产Rust语义，只用于真实producer测试。若测试证明另有缺陷，需先明确最小契约变化，不顺手重构 |
+| `src/service/predict_fun/account/startup_history.rs`、`src/service/predict_fun/account/runtime_claims/current_takeover.rs`；`src/service/predict_fun/fills/history_execution.rs`优先只读 | 原精确hash/全分页/固定块终态、EconomicLeg及Current资格existing/unverified。真实delta是在限定startup边界核旧accepted输入并形成R27.3c机器结果，避免cache漏核；共享history_execution优先不改语义。not-found仍外部能力缺口，不当成存在订单合同无法收敛 |
+| `src/service/predict_fun/account/manual_restart_1d6a/observation.rs`、同目录`current_takeover.rs`、`src/bin/btc5m_reconcile.rs`、`tools/predictfun/btc5m_startup_equity.py`；原`src/service/predict_fun/account/manual_restart_1d6a.rs::OpeningCash`及其`percent.rs`直接读者 | R27.3d确有严格键集/成功保证差量，T2冻结仅恢复分支请求/结果/FINAL的最小表示及实际消费闭包，优先Q1不动、无全snapshot贯穿义务。此为定向阅读/候选清单不是全部必改；准确文件allowlist/键布局/版本/制品闭包交T2，不授权本卡改任何代码 |
+| `tools/predictfun/local_signer.py`、`tools/predictfun/btc5m_control.py` | 原固定reader/脱敏/继承环境、supervise/finish_live_evidence与pin是复用接缝；仅consumer变动时不预列生产修改。若T2证实B必须改native reader，才明确pin/制品和最小投影差量，不把旧pin当新制品PASS |
+
+分类结论：**已验证离线基线**为run4489原候选的人工/3、以及既有容量/脱敏/参数化；**未验证既有代码**为R27原流消费、原订单终态读链对本事故的可达性及当前事实消费；**真实实施缺口**是上表A/B接缝和受影响测试；**生产缺口**是停后真实核清、场馆资格/实际出口证据、最终制品身份与另次启动批准。前三类不互换，B能力阻塞不能用A修复冒充解除。
+
+现行契约必需与当前目标直接必要仅为R27.2–R27.5所列闭环；通用事故协议/registry/runtime、新DB/schema、自动网络切换、全历史扫描、长期监控仅属未选增强，不进入门禁。T1 Design V1.59历史输入SHA=`155f0402ff26af9bd281a414d33cef781b006c63c0fe7193d05190e9e08a6eba`保留；T2 t_29b1af2a/run4491 RFC V1.51/SPEC V1.52/Design V1.60及真实B-PROJECTION-01阻塞不改判。原T1.x仅RFC V1.52/SPEC V1.53，Design V1.60 SHA=`43d3e7e1d898279560602d7f7188e4a8a334fe9b184cd311b8e483f7fd920de3`当时只读未同步；经仅文档独审及主控签收，本次T2已局部承接于Design V1.61，不重做A。旧事故原件、根规则/模板、代码/配置/测试/制品/pin/依赖/凭据/activation/guard/attempt、生产DB/schema及调度不改。本次DESIGN_READY_FOR_INDEPENDENT_GATE仅工程设计，作者静态不替代独立Gate/业务验收，业务NOT_RUN；not-found及事故B/生产仍HOLD，本卡不建下游、不直接Implement。
 
 <a id="r26-reusable-restart"></a>
 ## R26：可复用显式重启的资格、身份与消费者合同（2026-12-08）
 
 ### R26.1 适用、优先级与事实状态
 
-来源为[RFC V1.49 R26（T1 V1.47业务不变）](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)、[最新收敛评估§0](../../../data/reports/2026-12-08-btc5m-incident-takeover-assessment/report.md)及Pascal已批准的研发要求。适用原入口显式`startup_equity_percent_v1`且严格`btc5m-manual-restart/3`的人工新轮：复用S3/F2/A3/Q1有限接管，解除旧审计完整、完整child argv/退出捕获、旧路径追溯合规、Q+N/E的统一历史前置，不改成第三类事故资格。N/E保留原严格历史证明意义；不对任意INCOMPLETE自动放行，不将人工材料默认为安全，也不向旧严格`/2`或legacy降级。下文旧固定`1d6a`/`4d0577`和只接一次仅为历史范围，人工路径优先本节。其余严格JSON/版本/大小、声明容量、资金、期限、身份/路由、账户锁/屏障与未知STOP保持。
+来源为[RFC V1.50 R26（原T1 V1.47分域不变）](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r26-reusable-restart)、[最新收敛评估§0](../../../data/reports/2026-12-08-btc5m-incident-takeover-assessment/report.md)及Pascal已批准的研发要求。适用原入口显式`startup_equity_percent_v1`且严格`btc5m-manual-restart/3`的人工新轮：复用S3/F2/A3/Q1有限接管，解除旧审计完整、完整child argv/退出捕获、旧路径追溯合规、Q+N/E的统一历史前置，不改成第三类事故资格。N/E保留原严格历史证明意义；不对任意INCOMPLETE自动放行，不将人工材料默认为安全，也不向旧严格`/2`或legacy降级。下文旧固定`1d6a`/`4d0577`和只接一次仅为历史范围，人工路径优先本节。其余严格JSON/版本/大小、声明容量、资金、期限、身份/路由、账户锁/屏障与未知STOP保持。
 
-事故原件及[17:34历史预检](../../../data/reports/2026-12-08-btc5m-reusable-restart/release-precheck-173416.md)只读：0942在activation/guard写后LIVE_CONTEXT_PATH失败，ended仍PROCESS_FAILED/AUDIT_UNAVAILABLE、三complete=false、takeover_required=true、PnL未知且无完整child退出回执；它不取得N/E。本卡不重读账户或guard，不把历史快照当当前事实。t_88df1a7f/run4479 PASS_OFFLINE_REUSABLE_RESTART只证明旧N/E离线范围已实现，非新人工合同PASS。新增差量为人工首检/attempt/激活前复核及后继消费者解耦，planned；容量/脱敏/参数化/动态身份/新轮路径复用既有实现。真实账户NOT_ESTABLISHED、未实际启动；原件不改、不移、不复制冒充规范路径，旧FAIL/NO-GO保留。
+事故原件及[17:34历史预检](../../../data/reports/2026-12-08-btc5m-reusable-restart/release-precheck-173416.md)只读：0942在activation/guard写后LIVE_CONTEXT_PATH失败，ended仍PROCESS_FAILED/AUDIT_UNAVAILABLE、三complete=false、takeover_required=true、PnL未知且无完整child退出回执；它不取得N/E。本卡不重读账户或guard，不把历史快照当当前事实。t_88df1a7f/run4479只证明旧N/E范围；其后t_bf1366d7/run4489 PASS_OFFLINE_MANUAL_RESTART已验其候选人工首检/attempt/激活前复核及后继解耦，305 fresh+181适用旧结果不等于486全跑。上述能力与容量/脱敏/参数化/动态身份/新轮路径不再列待重建；R27新接缝仍NOT_RUN。232827停后账户NOT_ESTABLISHED，本T1无启动；原件不改、不移、不复制冒充规范路径，旧FAIL/NO-GO保留。
 
 ### R26.2 规范启动路径必须在durable写前成立
 
@@ -60,7 +240,7 @@
 
 metadata/公配各≤原1MiB，context/dispatch/attempt/回执各≤64KiB，run-log≤64KiB；release artifacts manifest每份≤128KiB、≤128输入、源总≤4MiB。实际固定普通ELF/源/producer的SHA由独立Gate接受的release manifest和候选清单锚定，与started/dispatch/回执一致，不由S3自声明或当前dirty HEAD背书。N/E资格`{kind,predecessor,source_sha256}`是可选历史投影（≤16证据定位、来源总≤4MiB），不是新native许可；其存在时保持原严格核验及绑定。人工新attempt无N/E时不写空对象、伪造kind或事故凭证，仍以实际canonical attempt字节的verified SHA→FINAL→第二读/seed绑定；后继接受该真实记录不以缺资格字段为拒绝。原预算和旧/2/legacy隔离不变。原store.finish/close不把CONTROL_CHANNEL退出自动变成LOSS_LATCH，真实保护仍拒绝；procfs失败正控已属旧离线能力，不承诺生产环境恢复或下次必启动。
 
-**人工/3共同安全条件（planned解耦，复用R25.2e）：**
+**人工/3共同安全条件（原解耦已属run4489候选基线，复用R25.2e）：**
 
 1. 用既有S3的有效有限确认承担资金归属、已知入口不并发，绑定当次新身份/候选、直接前驱五元组、旧activation、同账户/chain/asset/deployment、完整有序声明与有来源的确认时间/有效期；不能以研发批准替代这次最终批准。旧审计缺失、缺退出捕获或旧路径错误本身不阻断，也不声称旧账已完整。
 2. 机器仍沿原首读、独立第二读、实际seed核现金/Gas、完整挂单/持仓、必要分页及已知订单归属/终态/链份额、已知未决/在途义务；Current要求的空仓/空挂单、声明覆盖和Q1仍成立。具体Unknown、账差、缺页、未决发送、仍活跃旧入口或真实保护反证均拒绝，不让operator bool覆盖。人工不负责证明全局无隐藏writer，不加全链重扫或旧完整付款proof。
@@ -70,7 +250,7 @@ metadata/公配各≤原1MiB，context/dispatch/attempt/回执各≤64KiB，run-
 
 ### R26.4 每轮身份、批准与防重放
 
-复用原字段、严格schema及已有动态前驱机制；人工/3的直接前驱由**锁内真实guard/旧activation及当次共同安全材料**绑定，不再统一由Q+N/E建立，不允许任意配置字符串充当可信前驱。Python准备/FINAL/control和Rust intent/final/main/seed/Current必须一致消费；旧/2、legacy仍按原路由拒绝或验证，不混形降级。T2 Design V1.59已承接现有attempt可选历史投影及相关消费者的最小接线，待独立Gate，不新增事故版本/资格字段。
+复用原字段、严格schema及已有动态前驱机制；人工/3的直接前驱由**锁内真实guard/旧activation及当次共同安全材料**绑定，不再统一由Q+N/E建立，不允许任意配置字符串充当可信前驱。Python准备/FINAL/control和Rust intent/final/main/seed/Current必须一致消费；旧/2、legacy仍按原路由拒绝或验证，不混形降级。Design V1.59的原attempt可选历史投影及相关消费者接线已属run4489候选基线，不列R27待重建，不新增事故版本/资格字段。
 
 | 绑定域 | 必须一致/不可复用规则 |
 |---|---|
@@ -93,13 +273,13 @@ K0=`cash_atoms`是本次首读实测正现金，第二读/seed必须按原精确
 
 ### R26.6 现有入口的受支持操作与拒绝结果
 
-稳定主入口保持BOT `tools/predictfun/btc5m_launch.py`，复用现有`--config`、`--auto-prepare`、`--run-id`、`--deployment-id`、`--risk-window-id`、`--authorization-ref`、重复`--declared-order`及`--old-run/--old-risk-window/--old-authorization-ref/--old-digest/--takeover-ref`；新轮`--evidence-root`省略/显式等价均为R26.2第三层，S3沿原`evidence_root/takeover_ref/attempt-reserved.json`输入，不把report_root当root。候选沿原`public_identity(..., live=True)`固定制品机制绑定，不新增`--binary`、`--confirm-live`、`--restart-safety-facts`或事故协议入口。每轮准备新身份/候选/参数/完整声明及另批材料→已知非法新路径尽早拒绝→原账户锁内读真实guard/旧activation、共同安全首检及保护核验（可选N/E另判，不作人工统一门）→原native首读及唯一FINAL冻结T→最终T路径/真实argv终核（所有业务durable写前）→原第二独立读和完整preflight→独立共同材料/时效/来源/屏障及activation激活前复核→原activation发布/读回、guard CAS受控交接→原controller/native终检及实际seed。沿原create-once attempt/verified SHA顺序，不新建第三读或改T/D；具体最早接线和argv由T2 Design V1.59承接，待独立Gate；未完成前序不得发布activation。
+稳定主入口保持BOT `tools/predictfun/btc5m_launch.py`，复用现有`--config`、`--auto-prepare`、`--run-id`、`--deployment-id`、`--risk-window-id`、`--authorization-ref`、重复`--declared-order`及`--old-run/--old-risk-window/--old-authorization-ref/--old-digest/--takeover-ref`；新轮`--evidence-root`省略/显式等价均为R26.2第三层，S3沿原`evidence_root/takeover_ref/attempt-reserved.json`输入，不把report_root当root。候选沿原`public_identity(..., live=True)`固定制品机制绑定，不新增`--binary`、`--confirm-live`、`--restart-safety-facts`或事故协议入口。每轮准备新身份/候选/参数/完整声明及另批材料→已知非法新路径尽早拒绝→原账户锁内读真实guard/旧activation、共同安全首检及保护核验（可选N/E另判，不作人工统一门）→原native首读及唯一FINAL冻结T→最终T路径/真实argv终核（所有业务durable写前）→原第二独立读和完整preflight→独立共同材料/时效/来源/屏障及activation激活前复核→原activation发布/读回、guard CAS受控交接→原controller/native终检及实际seed。沿原create-once attempt/verified SHA顺序，不新建第三读或改T/D；具体最早接线和argv由Design V1.59承接并在run4489原候选范围离线签收，不列R27待重建；未完成前序不得发布activation。
 
-同一实现人工A→B，B正常结束后再原入口B→C；每次新身份/批准/attempt/K0，C只认B，不改源码/旧常量，不重放祖先批准。不得修改历史ended、清guard/latch、搬证据或跳过双读/seed。分别输出工程验收结论、当次账户准入、实际启动；前两者不能冒充后一项，人工获准不等于旧N/E或旧账务完整。拒绝非零且无自动重试，沿原结构化reason/RPC脱敏区分新路径无效、当前机器事实Unknown/并发/真实保护、批准漂移/过期/重放、屏障/写结果未知和严格N/E不足；最后一项只否定N/E结论，不单独否决已满足共同条件的人工/3。T2 Design V1.59已承接原reason族/stage映射，待独立Gate，不降级legacy，不新增解除流程。
+同一实现人工A→B，B正常结束后再原入口B→C；每次新身份/批准/attempt/K0，C只认B，不改源码/旧常量，不重放祖先批准。不得修改历史ended、清guard/latch、搬证据或跳过双读/seed。分别输出工程验收结论、当次账户准入、实际启动；前两者不能冒充后一项，人工获准不等于旧N/E或旧账务完整。拒绝非零且无自动重试，沿原结构化reason/RPC脱敏区分新路径无效、当前机器事实Unknown/并发/真实保护、批准漂移/过期/重放、屏障/写结果未知和严格N/E不足；最后一项只否定N/E结论，不单独否决已满足共同条件的人工/3。Design V1.59原reason族/stage映射已属run4489候选离线范围；不以此覆盖R27新Gate，不降级legacy，不新增解除流程。
 
 ### R26.7 最小消费者验收（RR26）
 
-以下为**后续离线Implement及独立Validate**的合同，非本T1实跑结果。旧RR26按受影响范围回归，新增人工RR26-04/13/14必须新取证，不能以旧run4479顶替。可用假时钟/隔离规范树/假guard及受控离线账户I/O，业务资格、批准/身份验证、Python/Rust消费者与seed必须实际执行，不接真实DB/RPC/venue/账户，不执行交易。每条记录命中nodeid/native selector、实际exit及关键副作用计数；零命中/skip/早期拒绝不是正控。离线工程PASS、当次账户准入、实际启动独立报告。
+以下为**R26原离线Implement及独立Validate**合同，非本T1实跑结果。人工RR26-04/13/14当时必须fresh取证，run4479不可顶替；后续run4489仅在其候选范围签收，本轮按最终候选/夹具/条件逐项适用性复用并补受影响回归，不机械全跑。可用假时钟/隔离规范树/假guard及受控离线账户I/O，业务资格、批准/身份验证、Python/Rust消费者与seed必须实际执行，不接真实DB/RPC/venue/账户，不执行交易。每条记录命中nodeid/native selector、实际exit及关键副作用计数；零命中/skip/早期拒绝不是正控。离线工程PASS、当次账户准入、实际启动独立报告。
 
 | ID | 输入与原消费者范围 | 必须断言 |
 |---|---|---|
@@ -127,11 +307,11 @@ K0=`cash_atoms`是本次首读实测正现金，第二读/seed必须按原精确
 | 保留，旧严格N/E和/2/legacy契约 | 严格历史证明和旧版本路由不放宽；0942仍不取得N/E | RR26-03/07；不给无证N/E、不混形降级 |
 | 必须保留，原Current与本次C/E/F | 独立共同安全首检/激活前复核、attempt摘要与后继Current一致、账户锁/真实五元组/批准/CAS、当前反证STOP | RR26-04/05/06/08/09/10/13/14，C只认B |
 
-**当前源码接缝（只读定位，非新实现成果）：** `btc5m_launch.py::_main:1921–1926`已首检S3但强制N/E，`_prepare_startup_equity:1583–1597`在attempt强写predecessor_qualification并绑定verified SHA，`activate:1972–1979`把共同复核挂在该字段分支；三处须一起解耦。`_current_history_record:934–986`已验证历史A3/Q1/首读/dispatch/guard/activation摘要，不能新加祖先资格前置。`btc5m_startup_equity.py::_scope/validate_final`、Rust `manual_restart_1d6a/{current_takeover,percent}.rs`已有动态Current及严格分流；`runtime_claims.rs::read_runtime_account_observation`→`runtime_claims/current_takeover.rs::qualify`及`startup_history.rs::reconcile_account_history`仍负责机器各腿、分页/声明/终态/份额。`btc5m_control.py::public_identity(...,live=True)`仍实际测候选/源制品，不用旧HEAD或新S3自报身份替代。
+**R26历史源码接缝（原行号，非当前待办）：** 原`btc5m_launch.py::_main:1921–1926`强制N/E、原`_prepare_startup_equity:1583–1597`强写predecessor_qualification、原`activate:1972–1979`把共同复核挂在资格分支；三处解耦已属run4489候选基线。当前`_read_predecessor_protection`/`_recheck_manual_inputs`保留独立共同复核，`_current_history_record`验证直接前驱A3/Q1/首读/dispatch/guard/activation摘要，不新加祖先资格前置。`btc5m_startup_equity.py::_scope/validate_final`、Rust `manual_restart_1d6a/{current_takeover,percent}.rs`已有动态Current及严格分流；`runtime_claims.rs::read_runtime_account_observation`→`runtime_claims/current_takeover.rs::qualify`及`startup_history.rs::reconcile_account_history`仍负责机器各腿、分页/声明/终态/份额。`btc5m_control.py::public_identity(...,live=True)`仍实际测候选/源制品，不用旧HEAD或S3自报身份替代；R27真实缺口仅见R27.6。
 
-**最小交付与非目标：** T2 Design V1.59已沿上述真实producer→consumer给出精确生产/测试及候选制品/pin闭包，待独立Gate，不凭函数名断言Python-only，不机械沿用旧7生产+7测试+4制品或旧行数/工时；旧5文件、170–310行、8–14小时仅历史估算。不得为压行取消共同复核、seed或反控。不建第三类事故资格模块/凭证、runtime/恢复平台、registry/新DB/schema、全链重扫或无隐藏writer证明，不改平台/凭据/调度，不自动重试/清闩/交易。
+**R26原交付与非目标：** Design V1.59原producer→consumer/测试/制品闭包已由run4489在其候选范围验收；不成为R27待实施清单，不凭函数名断言Python-only，不机械沿用旧7生产+7测试+4制品或旧行数/工时；旧5文件、170–310行、8–14小时仅历史估算。不得为压行取消共同复核、seed或反控。不建第三类事故资格模块/凭证、runtime/恢复平台、registry/新DB/schema、全链重扫或无隐藏writer证明，不改平台/凭据/调度，不自动重试/清闩/交易。
 
-T1 t_7fc0d9be/run4480历史放行及T2 t_492c3e40复用；t_4c79fba6/run4482的R26-MANUAL-GATE-01由本次t_d48add72 Design V1.59补既有保护闭包，SPEC本次仅来源/阶段管理性同步，RR26-01..14业务逐字保留。三层当前来源一致，新的独立Gate通过前不得创建Implement。人工差量planned/NOT_RUN；旧REVISE/FAIL/NO-GO及run4479旧范围PASS保持归属。账户NOT_ESTABLISHED、生产NOT_AUTHORIZED / HOLD；本卡不创建Implement、不运行业务/构建/账户reader/启动器，不修改生产事实。
+T1 t_7fc0d9be/run4480、T2 t_492c3e40及t_d48add72 Design V1.59是R26历史来源；run4482 REVISE和后续run4489候选PASS各守原归属，RR26-01..14业务不改写。R26人工差量不再列本次待建。T2 RFC V1.51/SPEC V1.52/Design V1.60的B能力阻塞历史保留；本T1.x RFC V1.52/SPEC V1.53只收敛存在订单的旧约束/最小成功绑定合同，旧Design V1.60未同步。仍非全范围Implement就绪，须独立文档审查、主控决定T2局部续接及独立Design Gate，不直接Implement。旧FAIL/NO-GO与run4479旧范围PASS保留，账户NOT_ESTABLISHED、生产NOT_AUTHORIZED / HOLD；业务/构建/账户reader/启动器NOT_RUN，生产事实未改。
 
 <a id="startup-equity-percent-r25"></a>
 ## R25：新轮实测资金百分比止损与配置合同（2026-12-03）
@@ -1192,6 +1372,12 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.56 | 2026-12-09 | t_9390954d依Pascal comment4867局部授权新增R27.4a：恢复槽全失败原子性实施边界、有限release重复消费者、原23路径仅加recovery及recovery-v2双制品/pin闭包；来源RFC V1.55/Design V1.64，业务/风险/原断言不减。旧RED及实质未完验收不改；待新独立delta Gate，非实现/独验/账户/生产完成。 |
+| V1.55 | 2026-12-09 | t_afe924aa，依Pascal重锚授权同步R27.5/RR27-07/08/09/12：L1单hash归档完整入口＋完整声明/入口exact负控，L2多未决原始约束/实际消费者及明确未覆盖来源入口；旧无LF/新单LF和来源分域澄清，非等价覆盖。来源RFC V1.54、配Design V1.63；不重开业务/风控政策，新候选再独立Gate，NOT_RUN/生产HOLD不变。 |
+| V1.54 | 2026-12-09 | t_29b1af2a T2管理性同步，来源RFC V1.53 / Design V1.61；仅版本/互引/阶段状态，R27.2–6及RR27/RR26业务原字不改。工程设计READY_FOR_INDEPENDENT_GATE，非Gate/业务PASS，run4491真实阻塞与not-found/403/生产HOLD保留。 |
+| V1.53 | 2026-12-09 | t_19ec827e T1.x，来源RFC V1.52：R27.3a–e冻结原字段来源/精确值及原边界、原native核清、最小机器结果/摘要覆盖、恢复专用严格表示/旧新端fail-closed及实际写前消费时点；RR27-08/09/11/12受影响增补，A与RR26不重做。not-found外部缺口独立HOLD，旧Design V1.60未同步，旧阻塞/失败保留。仅待独立文档审查，非Design/业务/账户/生产PASS。 |
+| V1.52 | 2026-12-09 | t_29b1af2a/run4491仅T2管理同步，配RFC V1.51/Design V1.60；R27业务仍冻结于V1.51，RR27/RR26表格不改。Design已承接A原producer/consumer最小差量及测试，B成功投影/旧约束传递与not-found能力明确阻断；不签完整Implement READY，业务NOT_RUN、账户NOT_ESTABLISHED、生产HOLD。 |
+| V1.51 | 2026-12-09 | t_91b0e3ea仅T1，来源RFC V1.50 R27：严格一次SEND_PERMIT→POST UNKNOWN观测对、机器精确hash终态/当前义务、原人工/3只读求证及各写前合取；RR27-01..12和逐文件Design候选/能力缺口。R26既有离线成果复用，旧87帧/OUTPUT_INVALID/三false及403不翻案；Design V1.59未同步，业务NOT_RUN，账户NOT_ESTABLISHED，生产HOLD，仅交主控T1 Gate。 |
 | V1.50 | 2026-12-08 | t_d48add72仅管理性同步来源RFC V1.49/对应Design V1.59，run4482 REVISE转新独立Gate；D3a补T1真实保护反证，SPEC业务及RR26-01..14逐字不变。人工差量planned/NOT_RUN，账户NOT_ESTABLISHED、生产NOT_AUTHORIZED / HOLD；最终SHA在Kanban。 |
 | V1.49 | 2026-12-08 | t_492c3e40仅T2管理性同步：来源RFC V1.48/对应Design V1.58，更新阶段/交接，T1 V1.48业务与RR26-01..14逐字保留，旧版本记录不重写；人工差量planned/NOT_RUN、待独立Design Gate，账户NOT_ESTABLISHED；最终SHA在Kanban。 |
 | V1.48 | 2026-12-08 | t_7fc0d9be仅RFC/SPEC T1，source RFC V1.47：解除人工/3统一Q+N/E及旧审计/child退出/旧路径前置，保留严格N/E和真实当前机器反证/硬停；冻结共同安全首检/激活前复核、无资格attempt/verified摘要与后继Current一致，RR26-04/13/14人工0942同形→seed→B正常后C。旧范围PASS非新政策PASS，Design V1.57只读待T2，新差量planned，账户NOT_ESTABLISHED，无生产操作。 |

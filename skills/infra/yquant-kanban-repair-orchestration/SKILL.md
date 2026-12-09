@@ -69,7 +69,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 出现真实缺陷后，先停止无修复重跑，再选择 fresh 验收的载体；不要把 blocked 状态本身当作必须重建整图的理由。
 
 1. 原卡从未 PASS、失败证据可按轮次保留、验收语义不变且无阻塞循环限制时，优先下述「原卡 R2」；只新增必要 Fix，保留尚未运行的下游门禁。
-2. P0/安全边界变化使原验收不再适用、公开契约或验收范围改变、旧 PASS 将被混用、或已触发阻塞循环限制时，保留旧链并创建窄替代链。
+2. P0/安全边界变化使原验收不再适用、公开契约或验收范围改变、旧 PASS 将被混用时，先保留旧链并核对是否需要窄替代链；阻塞循环限制本身不是建链授权。已进入 triage 时先按下节裁定缺口、授权与受支持的原卡续接入口，不自动创建替代任务。
 3. Review 要求修复后重新独立验证时，必须取得对新候选的 fresh 证据；fresh 指新候选上的独立运行，不必然指新卡 ID。
 4. 实现与 REVISE 验收均已 `done` 时，先查是否已有 Fix/复验后代，再核当前公开接口能否安全重开原卡；不要把“完成了验收工作”误当 PASS，也不要永久断言 done 卡不能重开。无安全续接入口且修复仍在授权范围内时，仅追加窄 Fix → 独立 Validate，保留旧 REVISE；不改平台或看板数据库来搬状态，不重建已通过的规划设计。创建后立即读回完整 body、allowlist、期限、assignee、workspace 和真实 parents，确认未截断且下游确实等待 Fix；创建成功回执本身不证明任务书与依赖已正确保存。
 
@@ -86,7 +86,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 5. 独立 reviewer 使用本人 scratch 的编译/测试产物运行受影响反例；不得把开发者 binary 或其通过日志冒作本人独立执行，也不得改测试后自签。fresh 指最终候选上的新独立证据，不要求新卡 ID；新增证据用新目录或后缀，唯一正式报告追加事实，不覆盖旧失败。
 6. 尚未运行且依赖原验收的后代无需重挂；只更新其 Kanban 正文中的当前证据入口并读回，不建正文镜像。用 `show --json` 的实际返回结构核必要边与当前状态；只报已核实的阶段、实物变化和生产边界，原生回执、自测通过、独立 PASS 分开陈述。
 
-**重复阻塞计数不会因原地升级轮次而自动清零。** 同一 Verify 卡先后产出 R1、R2 真实 FAIL 时，即使分文件留证并更新 body，第二次 block 仍可能触发 `block_loop_detected` 而进入 `triage`。原地复验前先读现有 block 事件的 recurrences/limit；不要把换标题或新 run 当作新的阻塞预算。已进入 triage 且仍有真实缺陷时，保留失败卡，不用 complete 或数据库修改制造通过，也不无修复重派；用户授权剩余最小 delta 后建立窄 Fix → fresh Verify，并复用从未执行的 Review（先加新 Verify 父边、更新正文，再删旧 triage 父边，最后读回）。fresh Verify 完成不会自动释放仍挂在旧 triage 卡下的 Review，必须核对真实 parents；尚未成功改挂时如实报告审查未启动。
+**重复阻塞计数不会因原地升级轮次而自动清零。** 同一卡多轮真实失败或主动报告未完成，即使分文件留证并更新 body，仍可能触发 `block_loop_detected` 而进入 `triage`。恢复前先读现有 block 事件的 recurrences/limit；不要把换标题或新 run 当作新的阻塞预算，也不要把循环事件误报为崩溃或预算耗尽。先将剩余项分为：原授权内可修的实现/验证缺口、需要新增精确路径或测试前提授权的差量、仍冻结或缺材料的必需验收。逐类写明证据与最小恢复条件；只批准其中一类，不解除其余硬缺口。保持原卡 triage、未执行后代及其真实父边，不用 complete、直写数据库或盲 unblock 制造推进。仅在授权齐备、原卡确实不能安全承载新候选且已有续接授权时采用窄替代链；依现行流程复用从未执行的独立 Validate，旧 Verify/Review 图才保留对应旧角色。改挂先加必要新父边、更新正文并读回，再删被取代的旧父边；没有核实最终 parents/status 就不能称下游已释放。
 
 ### 退出 `triage` 列：先保合同，再选受支持的状态迁移
 
@@ -160,9 +160,10 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 
 ## CLI 取数与范围核验的实操坑
 
-- **先做一次看板发现，再按真实ID定点读取**：已有卡ID时直接 `hermes kanban show <id> --json`；只有查重或发现任务图时才运行 `hermes kanban list --json > <任务目录>/board-before.json`。list 返回会混入其它 tenant/项目的历史卡且体积可达数兆字节，判断当前卡状态一律用 `show <id>`，不要从 list 的截断输出推断当前卡是否 done。解析落盘响应后只输出相关卡的ID、标题、状态、角色和工作目录；不要把全板正文送进上下文，因为历史卡可能令单次输出膨胀到数兆字节，挤掉当前证据。需要完整正文或依赖时再对目标卡用 `show`，不要重新倾倒全板。仅遇到响应内未转义控制字符时使用 `json.loads(text, strict=False)`，保留原始响应，不把宽松解析当作字段或契约校验。
+- **先做一次看板发现，再按真实ID定点读取**：已有卡ID时直接 `hermes kanban show <id> --json`；只有查重或发现任务图时才运行 list，并将必要原始响应保存到当前 profile scratch，而不是创建任务正文镜像目录。list 返回会混入其它 tenant/项目的历史卡且体积可达数兆字节，判断当前卡状态一律用 `show <id>`，不要从 list 的截断输出推断当前卡是否 done。解析落盘响应后只输出相关卡的ID、标题、状态、角色和工作目录；不要把全板正文送进上下文，因为历史卡可能令单次输出膨胀到数兆字节，挤掉当前证据。需要完整正文或依赖时再对目标卡用 `show`，不要重新倾倒全板。仅遇到响应内未转义控制字符时使用 `json.loads(text, strict=False)`，保留原始响应，不把宽松解析当作字段或契约校验。
+- **必读材料被截断时先恢复输入，不先重派 worker**：先核已有完整原始回执或 spillover，只解析该现成材料并输出所需字段；不要把截断 JSON 的解析错误当作看板数据错误。若提取动作已被安全策略拒绝，不换工具或执行者重放。仅在当前会话已合法持有完整原文且允许交接时，将所需最小原文写入目标卡 comment，附来源指针并读回，再同步实现/门禁的必读入口；这只恢复已知输入，不授权重新访问冻结来源，也不能用摘要伪装缺失原文。
 - `git diff --check` **不覆盖 untracked 文件**。对每个新建文件执行 `git diff --no-index --check /dev/null <path>`，同时记录退出码、stdout 与 stderr；如需特定空白规则，另在获准范围明确配置。`--no-index` 带有差异退出码语义：新增内容可返回 1 且没有空白错误诊断，不得据此判成验收失败或强求返回 0；出现空白错误诊断或其他执行错误则不能放行。普通 tracked diff 返回 0 也不证明 untracked 文件已检查。
-- 汇总验证计数前先定义口径，并对逐项结果程序化求和：正向断言、链接检查、用例数和 RED 对照分别列出；RED 中预期出现的失败不能混算为正向全部通过，重复运行同一组断言也不能宣传为新增覆盖。合计与明细不符时先纠正文案/统计，不重做已经通过的实现或增开工程门禁。
+- 汇总验证计数前先检查实际 coverage/JUnit schema，按完整 nodeid 程序化去重，分别统计本轮已完成、跨轮最新结果和最终候选上已重核的覆盖；逐行识别不同轮次字段，不假设全表共用一个 `latest` 键。跨轮合并必须标明“非一次全跑”，旧候选结果未经适用性核验只能标历史。正向断言、链接检查、用例数和预期 RED 分列；定向组包含于整文件时不叠加。零收集、selector 不存在、外层超时且 native exit 缺失都不能计为该批 PASS。合计与明细不符时先修解析/统计，不为整理数字重跑矩阵；具体证据绑定见 `references/candidate-identity-ledger.md`。
 - 对 `todo` 状态的卡调用 `kanban_block` 会被 API 直接拒绝（`cannot block <id>`），改 `kind` 也无效；此时只能用 durable `kanban_comment` 隔离，并明确它不会被重新派发。
 - 批量 `block --ids ...` 可能只冻结了前一张卡并以非零退出。逐张 `show` 读回确认，不要因整体非零就重跑全部，也不要因一条成功提示就宣称全部已冻结。
 
@@ -366,7 +367,7 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - **通道/模型侧故障**（TLS 握手失败、rate limit、provider 不可达、worker 进程秒退）：这是运行前提问题，不是实现失败结论。换用已实测可用的 provider/model（先做最小只读探针确认任一通道可用），并按任务粒度做 model override，**不修改 profile 的 provider/fallback 配置**。恢复时优先「复用成果 + 只补收尾」，不重建实现链。
   - **先读指纹再归因**：`APIConnectionError <- ConnectError` 伴随 `stream_opened=false`、请求体已完整序列化（`serialized_request_body_bytes` 非零）且窗口内**没有** 429/`usage_limit_reached`，是传输层故障；只有 429/`plan_type`/配额行才是配额墙。两者恢复动作不同（前者查出口，后者按凭据池/配额处置），把传输故障当配额查会去改优先级、凭据或模型 pin。
   - **代理端口在监听不等于可用**：Windows 客户端活着但上游节点已死时，经代理访问国内站点 200、境外站点 502 或 TLS `unexpected eof`，而 WSL `--noproxy` 直连正常——这是节点问题，恢复动作在 Windows 侧重启/切换节点，WSL 和平台代码都不改（探针表见 `wsl-windows-proxy-failopen`）。
-  - **在 retries 耗尽前主动冻结并留指纹**：确认是出口故障后立即 `kanban_block(kind="transient")`，在 comment 里写 run id、session、首错类型、已测过的探测结果与恢复条件（例如“节点恢复后先跑一次入口命令，正常再 dispatch”）；同一卡重复 block 会被内核升级到 `triage`，恢复时要走 specify/窄续接路径，不要连试探 unblock。这样下一轮不必重跑同一套诊断，也不会把网络故障记成实现失败。
+  - **在 retries 耗尽前主动冻结并留指纹**：确认是出口故障后立即 `kanban_block(kind="transient")`，在 comment 里写 run id、session、首错类型、已测过的探测结果与恢复条件（例如“节点恢复后先跑一次入口命令，正常再 dispatch”）；同一卡重复 block 可能触发 `triage`；先按本技能的 triage 裁定与保合同入口检查恢复，不以 `specify` 搬列、不自动建窄续接链，也不连续试探 unblock。这样下一轮不必重跑同一套诊断，也不会把网络故障记成实现失败。
 - **读 worker 日志时，最后一级 fallback 的错误不是根因**：provider 依次 fallback 时，日志会把每一级失败都打出来（例：目标模型 `403 HTML` → 备用 `429 weekly limit` → 再备用 `402 insufficient balance`），最后一条往往只是“最后一个还剩的通道也挂了”。根因是**目标模型那一级的首个错误**；后面几级只说明备用链也已耗尽。裁定通道故障时按“目标模型首个错误 + 备用链耗尽范围”两段交付，不要把末级 `402 余额不足` 当成根因，也不要因为末级错误而认定某 provider 永久不可用。
 - **通道恢复后复用原卡重派，不新建卡**：worker 因 provider/出口不可达而 crashed、rate_limited 或 retries exhausted 时，卡上没有实现缺陷证据。顺序是：① 用当次探针确认通道真的恢复（“几分钟前还能用”不是证据）；② 清除池侧陈旧状态，否则会以**第二个不同原因**再失败一次并被误归因到模型 pin；③ `hermes kanban unblock <id> --reason "…" ` 把原卡推回 ready；④ `hermes kanban dispatch --dry-run --json` 预检该卡确实可 spawn；⑤ `hermes kanban dispatch --json` 正式派发。卡上的 `model_override`、parents 与既有产物全部保留，不建替代卡；重跑前给卡 comment 写明“只补剩余缺口、禁止重做已完成项”。
 - **探针必须跑在 assignee profile 上**：orchestrator 自己 profile 的一次成功调用不能证明 worker 的通道可用——两者用不同的 model/provider 默认值与凭据池。用 `hermes -p <assignee> chat --model <m> --provider <p> -q '只回复 OK'` 探针，退出码与回复都正常才算该通道此刻可用。

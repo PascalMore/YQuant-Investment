@@ -78,6 +78,23 @@ Common examples:
 4. **把流程完整与工程范围分开。** Full 只恢复所需的契约冻结、Design、最小实现和独立 Validate；不借此恢复已否定的历史重扫、宽测试矩阵、重复 Activation 或新基础设施。旧证据按候选/输入/条件适用性复用，只重验受影响消费者。
 5. **让门禁实际控制派发。** 若现行契约要求主控先独立审核上游文件，先核完再放行相应阶段；不能让自动 promote 越过审核，也不能把缺少真实依赖的聊天承诺当门禁。生产授权边界保持不变。
 
+## Design 续修：上游 RFC/SPEC 的“管理性升级”不等于重审
+
+Design 层修正在 Full 流程中最常见的浪费，是把上游文档的指针同步当成一次新的契约变更重新派审查，或反过来让 Design 继续引用已被审计的旧版本号。冻结口径：
+
+1. **先判定语义是否变化，再决定版本动作。** Design 修正只补自己层的执行契约（键集、载体、写前消费者、失败矩阵）时，上游业务语义没变：只做指针级版本升级，并在 changelog 明确写“仅管理性同步、不改变已独审语义”，正文契约条款逐字保留。上游语义确有变化时则相反——必须重走上游阶段与独立审查，不能靠 Design 补丁追认。
+2. **已完成的独立审查绑定其被审版本。** 记录被审版本的 SHA，并在续接评论里写明“该 PASS 覆盖 V_x 的业务语义；V_x+1 仅为指针同步”。不要把它写成“三层已重新审计”，也不要为指针同步重派审查卡。
+3. **版本链逐层前进且互引一致。** 上游升 V 后，下游 Design 的 source-pointer 同步升到同一版本；只升一端就是 provenance 阻塞（见下节）。关闭时由主控重算三份文档 SHA 并做 scoped `git diff --check`，作者自报的静态计数不能代替这次核对。
+4. **续接卡正文冻结候选 SHA。** 每张续接/复审卡的 body 都写明三份文档的当前版本与 SHA 作为唯一输入，避免 worker 拿中间态（上一轮未收口的候选）继续实施。将精确路径与直接计算的完整 SHA 组成映射，再用该映射生成正文、评论及制品清单，避免手工转写多份长摘要产生假漂移；经支持接口写入后，读回 exact task 并逐字段核正文身份与依赖。修前 SHA 只绑定修前候选，不要求合法修订后的文件仍与其相等。
+
+## Gate REVISE 的修订粒度：一次闭合全部台账
+
+独立 Gate 返回 REVISE 时，findings 是**一份台账**，不是一个可以逐条消化的待办清单。
+
+- **先逐条回源核验被引证据**再建修订卡：打开被引的 file:line、报告路径、JSON 字段，确认问题成立、位置准确。审查结论也会错，把一条不成立的 finding 写进修订卡，会让 worker 去改一个没坏的地方。
+- **一张修订卡承载全部 open finding**，body 内嵌完整 closure ledger（每条：file:line、期望、实际、最小闭合方式、不得扩大的范围），并显式禁止逐点窄修与“只修一条就交”。逐点派卡会让同一片契约反复开放，每轮都重跑一次门禁预算。
+- **修订完成后派一张新的独立 Gate**，只复核 ledger 是否闭合、是否引入新冲突；不复用原 REVISE 卡的重试，也不以修订作者的自检代替裁定。
+
 ## Metadata / Provenance Pointer Gate
 
 A three-layer set is **not implementation-ready** merely because newly added sections agree semantically. Every material RFC/SPEC/Design amendment must also update its document-control metadata and provenance pointers.
@@ -117,7 +134,7 @@ A metadata-only fix still requires the same zero-production boundary: no provide
 - query 保持只读，Mongo/Cache 物化只能在显式、后续授权的 ETLV/refresh ingest 路径发生；
 - 记录级 provenance/quality 与冻结的 QualitySummary 分离；外部 Provider 限制和任何真实生产动作均标为待验证或逐项授权。
 
-发现任一阻断项时，**先向用户报告问题概要和影响**。若为 high/major 语义、数据模型、持久化边界或外部 API Gate 问题，必须在用户看到问题后明确确认“继续修订”，再创建仅文档 allowlist 的 T1.x correction card；笼统的先前开发授权不替代这次知情确认。修订卡应 `parents=[实际完成的审计卡]`，并在修订后创建一个**新的独立 reviewer task**重新审计；文档作者的 self-check 或原先审计的 PASS 不可放行 T2。**不得**先派 T2 再以 task body 备注弥补。
+发现任一阻断项时，**先向用户报告问题概要和影响**。若为 high/major 语义、数据模型、持久化边界或外部 API Gate 问题，必须在用户看到问题后明确确认“继续修订”，再创建仅文档 allowlist 的 T1.x correction card；笼统的先前开发授权不替代这次知情确认。修订卡优先以实际完成的审计卡为parent，并在修订后由**新的独立 reviewer task**重新审计；文档作者的self-check或旧候选PASS不可放行T2。若缺口由仍blocked的Design发现、没有已完成的独立审计卡，以最近已完成且适用的契约阶段为parent，并引用Design的真实阻塞证据；不要让修订依赖它将要解除的blocked Design，造成死锁。将新独审作为原Design的真实parent，待主控核对后再续接。**不得**先派T2再以task body备注弥补门禁。
 
 共享 worktree 的范围证明必须针对 allowlist 路径执行（如 `git diff --check -- <paths>`、`git diff --name-status -- <paths>`）；无关的全局脏状态只能记录为背景，不能归因于此修订卡或让其作出无法证明的全局 allowlist 声明。无产物的 worker/gateway 失败卡只保留作审计记录，必须创建自包含替代卡，不能 blind retry 或作为后续有效 parent。
 
@@ -363,8 +380,11 @@ When a late semantic correction (for example, an error-contract change) must be 
 1. Inspect the relevant Kanban cards' **current statuses and parent links** before adding dependencies.
 2. A parent link added after a child is already `done` is **not retroactive**: it cannot force that completed Validate (or legacy Review/Verify) to re-run against the revised documents.
 3. Treat completed stages as historical evidence only. If the revised document needs independent acceptance, create a new independent Validate task with the document-correction task as a real parent; planning-stage Design Gate Review remains distinct.
-4. If an old implementation/review chain has a permanently blocked parent, do not keep new RFC/SPEC/Design work dependent on it. Create a replacement chain whose first task depends only on real, satisfiable gates, then build the remaining chain from returned task IDs.
-5. In user-facing status, distinguish precisely between “previous review passed under the former document baseline” and “future work is gated on the revised-document verification.” Never claim a completed review was retroactively gated.
+4. Distinguish a permanently invalid chain from a valid Design or Implement temporarily blocked on an upstream decision. Replace only the former; for the latter, preserve its saved work, original card and still-valid final Validate. For an explicitly approved, bounded amendment to an already-established three-layer contract, use one scoped Principal correction covering the affected layers and the required independent contract Gate; do not restart the original RFC/SPEC → Design sequence merely to resynchronize an allowlist or artifact closure. Keep initial Full stages separate, and use the upstream semantic-review route when the amendment actually changes business or risk policy. Do not recreate an existing correction/audit graph on a completion notification.
+5. Before creating the correction, record one closure ledger on the existing card: verified defect and consumer anchors, approved delta, retained obligations, reusable candidate evidence, and explicitly excluded or frozen branches. Interpret assent only against the immediately presented delta; approval of a code or release amendment does not unfreeze a separate sensitive dependency or waive required tests. Report those remaining obligations as real gaps rather than saying that only documentation remains.
+6. Make the amended Gate a real parent of the held original card. If orchestrator inspection must precede review, create the review held with the correction as its parent, establish and read back the links, then release only the correction. Keep the review held until the corrected candidate has been inspected; a task-body promise alone cannot prevent automatic dispatch. Preserve the original final Validate dependency rather than substituting the static contract Gate for business acceptance.
+7. After the independent audit passes, read its actual verdict, open findings, candidate hashes and current task graph; verify the exact files still match. Before unblocking the original Design or Implement, update its continuation instructions with the new authoritative versions/hashes, retained allowlist, reusable work, and precisely superseded old instructions. Carry approved representation/layout or create-once artifact changes into the live instructions, while retaining stops for unapproved business or risk policy; stale frozen-file or old-release instructions can otherwise recreate the resolved blocker. Read back the body/comment, parents and resulting status; ready is not running.
+8. In user-facing status, distinguish amendment queued, worker actually running, contract Gate passed, implementation completed and final independent acceptance. Report the exact stage that has evidence; never relabel an old blocked run as passed or treat a static Gate as implementation acceptance or production authorization.
 
 ### Minimal Gate Checklist
 
