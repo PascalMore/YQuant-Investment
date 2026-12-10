@@ -93,7 +93,7 @@ Design 层修正在 Full 流程中最常见的浪费，是把上游文档的指�
 
 - **先逐条回源核验被引证据**再建修订卡：打开被引的 file:line、报告路径、JSON 字段，确认问题成立、位置准确。审查结论也会错，把一条不成立的 finding 写进修订卡，会让 worker 去改一个没坏的地方。
 - **一张修订卡承载全部 open finding**，body 内嵌完整 closure ledger（每条：file:line、期望、实际、最小闭合方式、不得扩大的范围），并显式禁止逐点窄修与“只修一条就交”。逐点派卡会让同一片契约反复开放，每轮都重跑一次门禁预算。
-- **修订完成后派一张新的独立 Gate**，只复核 ledger 是否闭合、是否引入新冲突；不复用原 REVISE 卡的重试，也不以修订作者的自检代替裁定。
+- **修订完成后取得对新候选的 fresh 独立 Gate 裁定**，只复核 ledger 是否闭合、是否引入新冲突；fresh 指新版本/SHA 上的独立运行，不必然要求新卡 ID。原 Gate 已存在、旧 REVISE/run 可保留且已获原卡续接授权时，更新并读回其唯一当前任务书后复用，不重复建审查图；只有原卡不能安全承载修订范围时才建替代 Gate。不得在未修订的旧输入上盲重试，也不以作者自检代替裁定。
 
 ## Metadata / Provenance Pointer Gate
 
@@ -204,6 +204,7 @@ This rule overrides the "single layer, narrow fix" common practice. Document sco
 Run this companion gate before releasing an Implement task after any material Design change. A Design remains non-executable when its own change table, exclusions, prose, or snippets disagree—even if its high-level decision is correct.
 
 1. **File scope:** reconcile the change matrix, explicit “do not modify” list, task allowlist, and test plan. A file cannot be both “modified” and “out of scope”. If a required helper is outside the allowlist, name its concrete file and either add it to the contract or redesign the call site; never defer this choice to the developer.
+   **Executable acceptance:** open each affected exact test node, its parameterization and shared assertions; compare the actual expected values with the approved producer/consumer semantics. A frozen assertion that requires the opposite of the approved behavior is a contract blocker even when every path is writable. Record this as a static conflict, not a newly executed test FAIL. Obtain any required assertion-specific exception before release; then synchronize the affected active document clauses and original downstream cards, explicitly superseding only that restriction. Preserve the unchanged flow, parameter cases, history-specific tests and negative controls; require an exact new expectation plus a separate regression for any still-valid old behavior, never a broad OR that accepts either result. An approved exception or a consistent design is not evidence that the revised test has run.
 2. **Output schemas:** trace every public or persisted field from producer → attrs/intermediate store → pipeline result → pending/sidecar artifact. A named field (for example `audit_items[]`) must have exactly one schema per location. Do not combine incompatible audit schemas merely to preserve legacy counting; retain the existing channel or use a distinct field.
 3. **Pseudocode is contractual:** scan tables, prose, and all snippets for conflicting verbs/tokens such as `combined`, `merge`, `BOTH`, `append`, and “do not modify”. A prose prohibition does not cure contradicting pseudocode.
 4. **Independent release evidence:** after a Principal correction card is done, the orchestrator must run path-scoped format checks and targeted residual searches independently. Do not resume Implement based solely on the worker handoff.
