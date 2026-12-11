@@ -4,15 +4,39 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.63（R27已批M2公开断言单条例外同步）；配SPEC V1.64 / Design V1.75，M2_ASSERTION_DOCS_PENDING_GATE。仅同步精确公开node断言例外及双ordinary受影响fresh规则实例；工程INCOMPLETE_NOT_FOR_RELEASE，旧结果全部保留；账户NOT_ESTABLISHED、生产NOT_AUTHORIZED / HOLD |
-| 本次决策 | Pascal批准继续修正232827审计消费并明确未知订单闭合/接管证据；A事件防复发、B旧风险当前核清、C候选发布/启动独立闭环。复用人工/3，不恢复统一N/E，不清未知保护，不重试订单，不规避地区限制 |
-| 作者 / 更新 | YQuant Principal，t_22f51117，2026-12-10，Asia/Shanghai（UTC+08:00）；Pascal“同意 请继续”已批准唯一公开断言例外，非生产启动许可。修前V1.62 SHA=9f531e6e1129a9a33b2da02a0bc56ebd51e23ff0312fbcf7f31f8644aeea9755，assertion-before保bytes；本卡仅写原三文档，源码/测试/旧报告/制品不改，修后身份见Kanban |
-| 对应 SPEC | [SPEC V1.64 R27](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-unknown-takeover)：R27.4c精确公开node四参数同一断言例外；完整D/exact/Unknown及全部现金/风险门不减 |
-| 对应 Design | [Design V1.75 R27](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-unknown-takeover)D6.5.4原位闭合run4539唯一MAJOR的设计契约；双ordinary fresh/create-new，原Gate/Implement/Validate不变，本卡不执行实现/构建 |
+| 状态 / 版本 | V1.67；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
+| 本次决策 | Pascal #5008：仅合并重复执行/调整验收层级；保留业务、资金与风险断言。36 原 node 的有条件 30 入口＋6 真实组件映射、两诊断＋两验证及原测试探针限域接线见 R27.4e。不授生产。 |
+| 作者 / 更新 | YQuant Principal，t_c28bdd07，2026-12-11，Asia/Shanghai；旧版本、到期必停与直接续跑约束保留。 |
+| 对应 SPEC | [SPEC V1.68：36 node 逐组映射与结余](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-5008-coverage-map) |
+| 对应 Design | [Design V1.79：受控探针与执行顺序](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-5008-probe-and-order) |
 | 历史 | R26人工差量已有run4489候选离线验收，旧planned/REVISE为各自时点；305 fresh与181适用旧结果不是486全跑，也不覆盖R27。旧N/E、旧/2及legacy、历史FAIL/NO-GO与原风险门不变；不复活已SUPERSEDED旧事故链 |
 
+<a id="r27-5008-layering"></a>
+## R27.4e — #5008 受限测试分层，不改变业务合同
+
+来源：Pascal #5008、#5004 的 g-ledger / cl5-delta 与原源断言；权威映射见 SPEC R27.4e，接线见 Design R27.D6e。旧逐参数强制 E2E / 仅 Python 限制仅在本增量明确范围内被覆盖，不扩生产权限，不新建卡或阶段。
+
+- 36 原 node 全部有去向：计划 30 入口义务＋6 对应阶段真实组件义务；并非 6 项断言被删除。组件必须保独有字段反控及真实拒因，和同阶段入口代表的编排/副作用证据合取才等强；缺其中一项则该项仍 OPEN、回到原入口，不冒 PASS 或已节省执行。
+- 17 交接参数不因相同错误名或统计 tuple 相同而合并；observe/verify/seed 都保入口代表，到期/重放/风险锁各阶段保留。正常 E→N2→N3 仅共用一条公开正链并保原全部有效断言；旧 archived-positive/打印器不再作正控。
+- 当前事实仍为 #5004 同源 3 PASS / 4 FAIL，未通过的新接线不改判；606 仅历史索引，历史 PASS 提升数为 0。已闭 Unknown 不为进度重跑：Unknown/到期时预占保留，原完整 finish 权威核实成交后可释放；最终仍 cash=false / INCOMPLETE / takeover=true，不可正常续跑。
+- 本轮只改原三文档。开发在同卡按已批两个测试文件/精确符号做最小接线、先两诊断再两验证；本合同不是实现或测试通过。最终独验依赖及账户/生产 HOLD 均不变；文档完成后 block 交主控回派 developer，禁止 complete。
+
 <a id="r27-unknown-takeover"></a>
-## R27：重复UNKNOWN观测与受限人工接管（2026-12-09，T1）
+## R27：重复UNKNOWN观测与直接续跑
+
+<a id="r27-planned-expiry"></a>
+### 计划到期：先停发送，再判断能否正常封存
+
+旧窗授权在原截止边界终止，不取决于账户是否已核清。到期即禁止新增预占、签名、发送和重试；只留下原有、有界的只读执行与账务收尾，不授撤单、赎回、再开仓或延期。**停新增是立即动作，正常结束是事后举证的结果。** 原生生产者须证明：停止时本窗已按批准计划到期，没有更早或并发的故障；收尾正常完成，风险、订单执行、账务、现金及审计逐项核清。届时才可按原格式产出无需接管的终态，供原严格 reader 判 `NORMAL_COMPLETE`。任何一项未知、冲突、未清或丢失均不可正常封存。
+
+本条只改变新候选如何生成正常终态，不改变[直接前驱准入](#r27-direct-only)。旧 `DEADLINE`、退出码 0 或余额不构成证明；旧异常不重分类。即使本窗确认为 N，下一窗也须独立批准、独立期限和预算并通过全部原门。run4554 的 `normal-origin` 已留下需接管的 FINAL，原入口拒绝正确；不得倒改历史或把本决策当成发布/交易批准。
+
+<a id="r27-direct-only"></a>
+### 当前裁定：哪些前驱可以续跑
+
+每轮都须有本次有效批准，且账户锁内读到的**直接前驱**只能是有完整普通制品、因果及零发送证据的发送前 E，或有完整来源、现金和审计已闭合的正常 N。资格和批准缺一不可。S3 的资金、入口和终态确认不是对故障接管的授权。标签、运行模式、历史批准、当前余额或调用者给出的路径均不能选另一条路线；不能证明就拒绝，不再尝试人工分支。
+
+以下 R27.3–4c 与旧 R26 中，以故障前驱经人工确认启动为正控的条款仅记原版本。特别是 0942 三种标签、232827 的单未决全入口及其后继，不再是本轮成功承诺。合法的 E→N2→N3、安全来源、双冷读、20%/K0/独立预算及期限、未结义务、写前复核、完整 seed、单 dispatch 均仍须实证；组件能核清一项事实不等于可接管。逐项替代见 SPEC。run4551 九项真实离线失败及全部既有局部 PASS 原样保留；不修改历史批准、归档或其他服务。将来有独立授权的人工故障接管须另议，本次未设计或实现。
 
 ### R27.1 决策、事实与三个闭环
 
@@ -105,12 +129,12 @@ L2允许明确测试用**未验证原始约束集合**及synthetic外部响应�
 
 **交付/未完。** 本卡仅三文档，HOOK_DOCS_READY_FOR_INDEPENDENT_GATE≠静态Gate通过或动态PASS；fresh独立静态Gate与主控签收后才沿原Implement续接，不自行解锁原Implement/最终Validate。新候选须补晚stage真实拒绝/receipt后取消，并按最终身份复核原RR27及受影响RR26、两端有限release、严格旧正控/拒绝及A4/公配/attempt适用性；旧v2 PASS不外推，已有三取消测试不重写。旧R3两个正控FAIL、run018四参数缺无认证且绑定原run完整声明、敏感loader FROZEN_NOT_RUN及上述精确legacy必需NOT_RUN、最终独立Validate全部保留；L1/L2/来源/写前CAS/dispatch/完整seed不交叉代签。账户NOT_ESTABLISHED，生产NOT_AUTHORIZED/HOLD，20%/K0/预算/期限/锁/majority/CAS、not-found/403/历史出口及另次启动授权不变。
 
-### R27.4c 当前剩余验收与安全材料合同（2026-12-10）
+### R27.4c 前一版验收与安全材料合同（2026-12-10；直接续跑差量见页首）
 
 **替代范围与版本记录。** 本V1.63/SPEC V1.64/Design V1.75以V1.62/V1.63/V1.74为本轮基线，仅同步Pascal“同意 请继续”已批M2公开单条断言例外及双ordinary fresh规则实例，不重做原设计；run4539 REVISE/open0/1/0及comment4944保留，新三SHA须由主控绑定原Gate，不自签其裁定。原A/B/C分层、CL1–6及全部历史裁定保留；旧固定历史成功UNPROVEN/本次不支持，通用Current安全覆盖不豁免。原Implement run4537为墙钟超时（dispatcher原始error=`elapsed 4548s > limit 4500s`），不是迭代耗尽；final-source开发子集41PASS/1FAIL（36 Current＋5归档回归通过、M2 None失败），不是一次全套绿/独验。M2原native exit1、child0/launcher1/OUTPUT_INVALID/38events/33discarded均保留；E→N2→N3正链通过但全反控未齐。详细候选绑定/两冲突唯一差量ledger见Design D6.5.4；旧v3只按仍适用输入复用，不能认证新Rust输入。复用t_22f51117→t_33a79384→t_c28bdd07→t_633f0946及原父边，不新建卡/runtime/Activation/额外Gate。
 
 1. M1/CL1分A/B/C：A固定RUN/bytes/release/旧因果绑定的成功路径保UNPROVEN且不列本次支持场景，严格wrapper资格/拒绝谓词不变、不授旧恢复入口可用；B账户/完整历史multiset/现金/Gas/时序等共同段由原wrapper真实调用同一提取实现，再以独立公开raw正反控测该段，不冒称旧wrapper全链；C由原_main→真实E生产/采集/核验→N→直接后继完成当前通用全链，E保持PRE_NATIVE_CONTROL_CHANNEL_EXIT，不改标PRE_SEND_EXIT、不反填C0/造proof。每轮新身份/批准、实测K0、独立B/期限、当前风险与真实LOSS_LATCH、账户/来源、锁/majority/CAS/双读/seed/写前/发送门全部必需，不能塞入A豁免。G0–G7逐原断言到实际consumer/输入/正反控/止点见D6.5.1a；B成功≠C成功≠A通过。ordinary原node仅tmp_path、不依赖frozen/native_main；原双ELF0500副本bytes相等、两真实.d全部BOT输入/Cargo/成员与字节上限、scratch xb create-once/再次bytes相等/原三项输出摘要完整保留。ELF magic/reader0755/reader SHA与manifest版本/原helper读回/max_bytes=1等新增检查另列，不冒原断言。G5逐原HANDOFF的reason/reads/published/CAS尝试与结果/读回/guard_state/证据/attempt/事件顺序核对：fsync及activation-readback已rename发布、前者未读回而后者真实读回已发生；dispatch-evidence在controller前，children/dispatch/controller_calls全0；不使用混淆上述量的四元或全reads2/全零写。G6是纯_qualify_bound两次直接调用、无重算EXTRA/入口计数；G7保原main跨窗拒绝，known_window组件正反控另列。原frozen/117ERROR/独立call FAIL保留，不读敏感原件、不批量skip/PASS、不重放被拒探针。
-2. A4直接后继及其安全反控仍属核心离线必需，不下沉生产HOLD。原RESTART_APPROVAL_DRIFT失败保留；resumed18的E→N2→N3正链通过只属其候选，全反控未齐。新候选按原_main→真实A4前驱E→原资格→N→正常直接后继及原native双槽/seed证明可达；七负控不替代正控。优先修本人scratch公开fixture，源码如确需改只按Design列出的最小缺口另获授权，不预判fixture或产品归因。
+2. E→N2→N3 及其安全反控仍属核心离线必需。旧 RESTART_APPROVAL_DRIFT 失败与 resumed18 局部通过保留。新候选从合法正常历史产生真正的普通 E，再经原入口、双槽及完整 seed 证明两次续跑；退役事故前驱不再是产生 A4/E 的必经步骤，不能用七个负控代替合法正控。
 3. loader原件永久保持本轮FROZEN_NOT_RUN；原legacy node继续NOT_RUN。其retryWrites=False/单client/connect=False/超时/majority断言改由Design D6.5.3定义的真实生产client构造段私有提取＋同消费者测试＋静态接线证明承担；不得fake loader/资格成功，也不得说原node运行。接缝未授权/未实测则该离线命题仍未证、候选不能交接。
 4. M2/CL4沿用合法S2＋原DecisionCore两发送A2、D恰4、原writer/seed/ACK/cleanup/唯一完整FINAL及原严格消费者。仅在BOT `src/bot/runtime/live_events.rs`共用同一持仓投影，使末次reconciliation与FINAL严格相等；官方零赔退休须有同账户/market/token、足额库存和原官方确认，原execution/payout的原始零赔份额及支出审计不抹除，未知/外来/未确认/未结清风险不滤掉。`live_accounting.rs`和严格`btc5m_live_events.py`（含FINAL等于末次对账）只读。估值已由可信完整官方结果核清时，accounting允许COMPLETE/NONE且pending_claim_value>0；这不是现金到账：cash_complete=false、takeover_required=true、stop=CASH_PENDING、ended.incomplete_reason=FACT_INCOMPLETE仍必需。仅launcher `_stopped_window_kind`对这一窄组合兼容，原INCOMPLETE/FACT_INCOMPLETE合法分支保留，不为任意COMPLETE或混故障放行。原exit/audit/零reserve/无unresolved/loss/现金/当前风险/双读/发送门、None正控/三原反控及来源绑定反控全部保留；受影响新普通候选/真实.d/manifest与candidate/source union/公配/attempt按D6.5.4重绑，旧v3不覆盖不冒用。当前M2未通过，后续实现及最终独验仍必需，不造缺数/现金/FINAL，不回退开放过期行情场景。唯一已批expected例外仅BOT `tools/predictfun/tests/test_btc5m_launch.py::test_rr27_public_cash_pending_current_entry` 原1716行：四参数None/mixed_reason/forced_cleanup/missing_accounting均先核真实原流、后注入故障，故共用断言精确改为accounting.status=COMPLETE且reason=NONE，不用宽泛or容纳不确定估值；其它expected不改、不删/放宽/skip断言。独立保留/新增旧合法INCOMPLETE/FACT_INCOMPLETE分支回归，不修改历史run018四case/旧结果。S有序seed前缀、完整D恰4、两个sign和POST独立账册、三原反控及所有现金/pending/ended/审计/双exit/无signal/无forced_cleanup/风险断言全部保留。两旧v3真实.d均含live_events.rs，双ordinary实际均受本轮Rust投影影响，分别在最终源码fresh locked/offline真实构建并保真实.d，沿原recovery-m2-v1/create-new manifest/source union/公配/attempt/seed/A4闭包重绑；不得复用旧reader冒新候选，不覆盖v3、不填未构建SHA。
 5. A/B/C离线核心、来源、写前及完整seed必须齐；旧manual269/公配/attempt等逐项按候选、输入、依赖、运行条件核适用性，只补受影响差量。最终独立Validate须在reviewer本人scratch构建必要test binary并执行最终候选原消费者/反例，不能由开发日志代签。
@@ -118,8 +142,18 @@ L2允许明确测试用**未验证原始约束集合**及synthetic外部响应�
 
 20%/启动实测K0、旧风险/损失、预算/期限、账户/来源、锁/majority/CAS、双读/seed及发送门均不变。not-found权威、事故现实终态、403 jurisdiction/历史出口与Pascal另次启动批准独立未闭；离线fixture不产生现实许可。
 
+<a id="r27-limited-decisions-2026-12-11"></a>
+### R27.4d 两项限域决定：v6 同 ELF 双 manifest 唯一选择与离线 Unknown 注入（2026-12-11）
+
+来源为原 Implement t_c28bdd07 comment4993/4996 的真实阻塞与 Pascal 同日两项明确批准；本节仅契约增补，不实现、不构建、不运行业务。[SPEC R27.4d](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-v6pair-manifest-and-unknown-injection) 为可执行判定，[Design 双manifest选择与注入叶](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-dual-manifest-and-unknown-injection) 为唯一实现顺序与写范围。既有到期必停、直接续跑、身份/锁/CAS、双读/seed/发送门及全部历史结果不变；工程 INCOMPLETE_NOT_FOR_RELEASE、账户 NOT_ESTABLISHED、生产 NOT_AUTHORIZED / HOLD。
+
+1. **仅 v6 同 ELF 对的双 manifest 唯一选择。** 受控签名边界的 `controlled.rs` cfg(test) 三行使两个 ordinary 真实 `.d` 的 raw 输入改变而 ELF 字节不变（live `44d077d714afe171a2b55890eec021019ee8b9a3de853560d8ab15aaea919d97`、reader `c3f46d6f2bd522e436e4187aaeb27b50a4ac034d4a1fbd395e785d29898564f5`），旧 v6 manifest 不能认证新输入、同键新 manifest 触发原 Design D5.4「同 ELF 键冲突不同 manifest 即 STOP」条款。现仅限该原件对：候选集恰为两份预固定、不可覆盖的 manifest（旧 `artifacts-recovery-expiry-v6.json` 原件与新 create-new 固定路径原件），按两目标完整实测构建输入（各自真实 `.d` 路径集与原始文件 SHA/Cargo 输入）唯一选择其一。无匹配、多匹配、缺输入、单目标不符、源被改、未知新第三组均按原拒绝词表拒；其余键（ELF/path/mode/nlink/producer/因果/child argv/严格 A3/A4）按原契约。不得按调用者指定路径/摘要、历史自称或目录扫描选取；`control.LIVE_*` 与 `local_signer.RECONCILE_*` 默认生产 pin 不改；上述 STOP 条款对其它任何同键异 manifest 情况继续有效。
+2. **仅离线测试叶的真实 Unknown 注入。** 公开 fixture 原运输只允许原成功 POST，无法经原 adapter 产生未知订单的完整计划到期否决证据。现仅授权离线测试 `PublicCashTransport::rest` 与同测试叶必要装配：在指定 case 一次真实委派 synthetic POST 成功后丢弃回应并返回 Err，由原 adapter 形成 `Submission::Unknown`，再经真实到期与完整 finish 检查不得成为正常前驱（不产生 `NORMAL_COMPLETE`，严格判定维持接管/未闭合）。禁止手填 Unknown、改生产 transport、联网或扩授权范围；原 fault 行为、既有真实结果与 HOLD 保留。该注入叶不属两 ordinary 真实 `.d` 输入（实现时须实测复核），不触发普通制品重建或新 manifest。
+
 <a id="r26-reusable-restart"></a>
 ## R26：原入口有界、可复用的显式新轮启动（2026-12-08）
+
+下述人工 /3 无需 N/E 的权限是 R26 当时的合同，不适用于当前 R27；旧批准和旧验收不迁移。
 
 ### R26.1 目标、来源与优先级
 
@@ -657,6 +691,10 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.67 | 2026-12-11 | #5008 仅同步受限分层与探针接线授权；配 SPEC V1.68 / Design V1.79。36原node计划30入口＋6真实组件，等强未证不删；本卡仅文档，block交主控，不complete。 |
+| V1.66 | 2026-12-11 | t_c28bdd07 principal 限域增补：仅 v6 同 ELF 对按完整实测输入唯一选择预固定旧/新 manifest；仅测试叶一次真实委派 synthetic POST 后经原 adapter 形成 Unknown 并到期必拒。配 SPEC V1.67 / Design V1.78；仅文档，生产 HOLD 不变。 |
+| V1.65 | 2026-12-11 | 计划到期立即停新增，仅原生完整核清才可正常封存；后继仍独立批准。配 SPEC V1.66 / Design V1.77，run4554 不改判。 |
+| V1.64 | 2026-12-11 | 当前 R27 只准严格直接 E/N；故障接管成功预期退役。见 SPEC V1.65 / Design V1.76，未实施、未验收。 |
 | V1.63 | 2026-12-10 | 配SPEC V1.64/Design V1.75，仅同步Pascal已批公开test_rr27_public_cash_pending_current_entry四参数共用单条COMPLETE/NONE精确断言例外，另保旧合法INCOMPLETE分支回归及全部原保护；双ordinary均受live_events.rs影响，按原recovery-m2-v1 fresh/create-new重绑。run4539 REVISE/open0/1/0及comment4944保历史；仅静态契约同步，工程INCOMPLETE_NOT_FOR_RELEASE、生产HOLD。 |
 | V1.62 | 2026-12-10 | 已批M2差量同步，配SPEC V1.63/Design V1.74：统一末次对账/FINAL持仓且保零赔原始审计；完整估值COMPLETE/NONE不等于cash_complete，launcher只兼容严格CASH_PENDING组合。原11路径加live_events.rs、受影响create-new普通候选及真实.d/manifest/身份重绑；原会计/严格reader不改。run4537墙钟超时、41PASS/1FAIL开发子集及旧失败保留；仅三文档，非Gate/动态PASS或生产许可。 |
 | V1.61 | 2026-12-10 | Pascal确认下仅M1/M2集中修正，配SPEC V1.62/Design V1.73。人工回源G0–G7/ordinary原字段、reason、发布/CAS/读回/dispatch阶段与新增控制分列；冻结cfg(test) PredictFunTrader关联构造器完整类型与bot调用，不扩未来文件/生产可见性。D6.5唯一ledger保CL1–6及静态设计/动态NOT_RUN/历史未证三栏，run4525候选/run4526 REVISE与所有旧结果保留；仅三文档候选，非Gate PASS/开发或生产许可。 |
