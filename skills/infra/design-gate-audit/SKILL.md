@@ -39,7 +39,10 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 3. 章节级静态安全扫描和 allowlist 提取都先定位真实标题与级别，再切到下一个同级或更高级标题；不要用未锚定的 `###` 子串匹配 `####`，也不要猜章节编号或用“匹配到文档末尾”的宽泛正则。先分离 Markdown 标记、精确路径 token 与职责注释，再比较范围；不要用 `\S+` 把无空格相连的中文括号注释吞进文件名。仅对正文已明确的注释语法做结构化剥离，不改写路径本身，也不靠截到扩展名猜路径。分别核原始条目数、唯一条目数、声明总数及双向集合差；有差项先打印其原文与解析值，排除解析错误后才裁定范围漂移，不修改授权正文让检查求绿。空结果先核切片/表格语法，不能当作无越界或缺少契约。命中写入型命令时，要报告其章节和用途：它可能是允许的 Activation smoke，而不是 readonly acceptance 的违规。
 4. 若静态工具缺少所需正则能力，改用小型本地 Python 文本切片并让断言失败即失败；不得将工具错误或不支持的模式当作“未命中”。
 
-任何上述问题均先创建仅文档的 principal correction task；修正后必须重新跑完整 Design Gate，才能创建 Implement。
+5. 对跨页 `path#fragment`，先分离路径与片段，从引用文件所在目录解析路径并与正式目标比对，再在目标中核显式 `id` 唯一或按实际渲染器核标题锚点。逐对比对要求的引用方向、版本和变更记录；只计链接总数会漏掉重复方向或错页。不要把带 `#fragment` 的整串当文件名。
+6. 通用检查非零时保留原始退出码，按文件、规则和实际目标或表格内容比较修前修后诊断，分开列新增问题、既有残余、已证解析误报和无法核实项。总数不变不证明没有回归；定向核验通过也不等于全文检查通过。缺少修前明细就说明差分未知，不追读越权材料。
+
+仅对核实的契约问题退回限域文档修订；解析误报不触发改文或重建任务链。强制检查未满足时保留阻塞，修订后须独立复审新候选才能放行 Implement。
 
 ### 1b. 生产副作用的 Activation 交接
 
@@ -76,7 +79,8 @@ Design 用文件级 delta 边界（某文件“净增 ≤N”“只改注册”�
 3. **先核事实生产者，再核 typed 载体。** 对每个“已核值”，先定位当前代码实际取得事实的 producer、原始输入与成功判据，再检查调用链每一环是否有显式、有类型、不依赖全局的载体。结构字段、opaque 类型或摘要只能传递与绑定已有事实，不能生产缺失的证据；只有派生金额、path/hash或人工断言时，不得将“补 typed 接口”当作事实核验已可实现。若链上缺载体，补齐结构字段、既有 options/上下文对象或构造点显式赋值；不得用运行时开关、余额配平或隐式全局绕过。
 4. **载体必须是同一个值而不是同一个语义。** 多处消费同一已核值时，各处拿到的必须是同一个实例/同一绑定值（同一 opaque 类型 + 同一绑定）；否则各点各自解析会漂移，且无法证明“同一 K”被一致消费。
 5. **新增结构字段的编译必需适配必须提前列。** Rust 等语言中新增字段后，所有结构字面量（含 `#[cfg(test)]` 模块内的构造器）都必须补初始化，且测试模块会被整体编译、selector 绕不开。Design 应把这类“机械适配”的文件与构造点数量写入 allowlist，避免实现期才撞上编译失败再回头扩范围。
-6. **Gate 核对方法**：把每条必需行为列成“行为 → 判定点 file:line → 该文件被允许的改动形式 → 能否达成”，任一行“不能达成”即 REVISE，并同步修正 RFC/SPEC/Design 三层的边界描述；不要把矛盾留到 Implement 再由 worker 自行裁决。
+6. **测试旁观也要核相位与制品身份。** 对比启用与禁用观测时的分支条件；若 task-local 槽的存在本身决定相位，该回执只能证明切换后的路径。要求在原成功判定点绑定同次调用、同一实例和实际消费结果，不能另读一次代替。再按每个普通目标的真实 `.d` 路径集、原始输入摘要和选择器核准改动；`#[cfg(test)]` 可不改变 ELF 却改变固定输入。区分普通目标与测试制品，核同 ELF 不同输入、异 ELF、跨组混搭、零匹配或多匹配的处置；不得借用旧清单或预填未构建的摘要。
+7. **Gate 核对方法**：把每条必需行为列成“行为 → 判定点 file:line → 该文件被允许的改动形式 → 能否达成”，任一行“不能达成”即 REVISE，并同步修正 RFC/SPEC/Design 三层的边界描述；不要把矛盾留到 Implement 再由 worker 自行裁决。
 
 ### 2a-容量. 用业务集合推导容量：先证明上界，再替换常量
 
@@ -225,7 +229,7 @@ Review 的状态、完成事件、`git diff --check` 或摘要中的 PASS/APPROV
 1. 尚有待修的 BLOCKING / MAJOR / MINOR 时，verdict 必须为 `FAIL` / `REVISE`，不得写“PASS/APPROVE with findings”。不影响 Gate 的观察只能标为 `NOTE`，且不得要求 T3 处理或改变契约。
 2. RFC、SPEC、Design 在签名、字段可选性、只读/写入路径、trace 或 Gate 语义上不一致，即为 Design Gate 失败；不得在 Implement body 中指定“以 Design 为准”或要求 developer 裁决。
 3. 任一分段审查 FAIL，synthesis 必须 REVISE；synthesis 必须读父卡正文及 metadata，而非只读 verdict 字段。
-4. 修订仅限明确 allowlist 文档，之后必须新建独立复审；新的 clean verdict 前，Implement、Activation、真实 Provider/Mongo、DDL/DML、生产写入持续关闭。
+4. 修订仅限明确 allowlist 文档；对修后摘要必须取得新的独立审查结论，不要求为尚未执行且可绑定该候选的审查重复建卡。新的 clean verdict 前，Implement、Activation、真实 Provider/Mongo、DDL/DML、生产写入持续关闭。
 5. 对 `_materialize()` 等真实代码方法名，逐行对照当前调用点；不得把它泛化为“持久化”从而绕过 query 与显式 refresh 的副作用边界。
 
 ### APPROVE-with-OPEN-MAJOR pattern (orchestrator-side gate)
@@ -250,7 +254,7 @@ A `REVISE` carrying `file:line` evidence is a claim, not a fact. Both unread dir
 
 1. **Open every cited artifact before acting.** Read the exact source lines, evidence JSON and run records the finding names, and confirm the quoted behavior actually holds there. If a cited “already verified sources” index turns out to hold only booleans, that is itself the finding — say so explicitly instead of inheriting the citation.
 2. **Record the verification on the verdict card.** One comment: what you opened, what it actually says, whether each finding holds, and the follow-up card ids. Later readers must be able to tell a confirmed gate from a contested one without replaying the session.
-3. **Close it in one pass.** Create exactly one correction card with `parents=[verdict card]`, quoting the whole closure ledger (each finding, its minimal closure, every affected section and matrix row) so the author cannot fix one occurrence and miss its equivalents; pre-create the re-review with `parents=[correction card]`. Do not relabel the verdict and do not start a parallel repair graph.
+3. **Close it in one pass.** Bind the complete closure ledger to one authorized correction and one independent review of the revised candidate. Inspect the existing graph first: reuse suitable held cards where supported, preserving every prior verdict and requiring a fresh run for the changed candidate. A blocked verdict is not a completed prerequisite; do not make its own correction wait for it to pass. Use the supported return path or, when replacement is necessary, cite the verdict and link the actual satisfied prerequisite. Do not alter history, bypass the review hold or duplicate Implement/Validate.
 4. **Reassess any effort estimate you already gave.** A pre-gate range is conditional on the consumer closure and test seams being feasible. After `REVISE`, identify which assumption changed and separate remaining design work from implementation and independent validation. If repeated findings invalidate the scope baseline, explicitly retire the old range and defer a replacement until the design closes; do not keep adding a small fixed surcharge to an unbounded estimate.
 
 ### Goal-judge failure containment for narrow document gates

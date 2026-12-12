@@ -4,12 +4,30 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.68；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
-| 本次决策 | #5008 只调整重复执行/验收层级，R27.4e 冻结 36 原 node 去向和未证结余。原 R27.4d 双 manifest、Unknown 与到期/直接续跑合同保留。 |
-| 作者 / 更新 | YQuant Principal，t_c28bdd07，2026-12-11，Asia/Shanghai；新接线待实现/待实测，不改旧失败。 |
-| 来源 RFC | [RFC V1.67：受限分层](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-5008-layering) |
-| 对应 Design | [Design V1.79：探针与执行顺序](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-5008-probe-and-order) |
+| 状态 / 版本 | V1.69；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
+| 本次决策 | #5100 只补成功 SEED 取证、一个离线 v6c 与 G6 受影响差量；保留 R27.4e 分层、Unknown、到期及直接续跑。 |
+| 作者 / 更新 | YQuant Principal，t_907b9a66，2026-12-12，Asia/Shanghai；待实现、待独验。 |
+| 来源 RFC | [RFC V1.68：同次消费与单一离线身份](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-5100-decision) |
+| 对应 Design | [Design V1.81：被动接线、身份与 G6](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-5100-wiring) |
 | 历史 | run4489 PASS_OFFLINE_MANUAL_RESTART仅其候选；305 fresh+181适用旧结果不是486全跑，不覆盖R27。旧planned/REVISE保留各时点，既有人工/3实现不重建；N/E、旧/2与legacy、历史FAIL/NO-GO及风险边界不变 |
+
+<a id="r27-5100-acceptance"></a>
+## R27.4f — #5100：离线证据的验收单位（不新增业务门禁）
+
+**S1 同窗同次。** 一次 `test_rr27_rotation_legal_public_chain` 复用原公开正链。普通 E 只验真实发送前止点；N2、N3 分开按候选、直接前驱、run/attempt、risk_window_id、authorization_ref 配对。每窗只认实际成功 observe → verify → 派发后原 child 的一次 `live::seed_predict` → 同 broker 安装；须由请求/完成、发布/轮换、调度、子进程及原件证明因果，不从标签生成序号。无观测、重入、多次、错窗、失败、漏槽、复用前槽或先装 baseline 均不成立。测试旁观不进入 `RECEIPT`，不改变原相位、时钟、控制流或生产协议。
+
+**S2 三类比较，不互相替代。**
+
+| 对象 | 每窗必须同时成立 |
+|---|---|
+| 已核输入 | 本窗原 S3、直接旧目标、账户、候选、批准、时限、K0 与独立 B 逐源绑定。D 为完整有序声明；从批准、两读请求、派发到 child 实装上下文及核验时逐项同序同值、不重不漏。核原 writer 的首读文件 SHA、attempt 原字节与 FINAL 的 verified_evidence_sha256、次读原件与实际 reconciliation 绑定；不要求两窗相等。 |
+| 稳定 Q1 | 两读各自 `restart_preparation` 和成功 SEED 在原核验通过处取得的 `btc5m-current-takeover-facts/1` 全对象逐字段同型同值，按原 canonical JSON + LF 各自重算 SHA256，核各槽实测摘要、本窗批准及 attempt 对应摘要；不拿期望值填实测。含 binding、old_target、safety_facts_sha256、account_facts（现金、gas、仓位与解释、挂单、settled_zero、retired_history_claims），原 Q1 数组顺序参与摘要。普通路径不得夹 recovery。 |
+| 原始消费和投影 | 对照实际历史及链读，逐唯一 token 验 market_id、condition_id、yes_token/no_token、inventory_atoms、chain_inventory_atoms、状态、payout 及适用 claim；不要求链库存恒等历史库存。与原 baseline 的 settled_zero 仅按 token 无重复配对六个共有字段（token、market_id、oracle_status、trading_status、outcome_status、payout_millionths），多重集含重数相同，非按数组下标；本正例两项、无 claimed_win/退休索赔。核身份、complete、positions_explained、无持仓挂单、实测抵押及会计现金等于批准 K0、无重复入账、开窗 claim credit 为零。 |
+| 各槽观测 | 各自新实例、实际 REST/RPC 与成功历史 GET 次数、逻辑订单数、缓存前态与命中、请求与完成序、独立时效/来源/文件摘要分别绑定。GET 按真实路径重数核，唯一历史键精确覆盖 D，跳过与复用均为零；HashSet 顺序不是声明或槽序。不可用 D 长度、手填零、旧冷读统计或第二余额源替代。只输出汇总和集合核对结果，不加逐单 trace。 |
+
+**I 唯一身份。** 在 R27.4d 原组之外仅预固定 `data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts-recovery-expiry-v6c.json` 及同主题 `evidence/artifacts/recovery-expiry-v6c/` 的双 ordinary 与对应两 `.d`。必须 fresh、只创建一次；相对 v6b 两份各 83 项输入仅 `src/service/predict_fun/account/runtime_claims/current_takeover.rs` 的测试旁观改变 raw SHA。两 ELF 分别与原对比较，均同仍须独立登记；任一异先停核因，未获针对实测对的明确批准不得登记或续跑。仅 live 键，reader 随同一清单；同 live 键只允许原两份加这一预定单项，异 live 键须未占用且只配该单项；两情形互斥。所有入选均须实际 path、双 ELF、两 `.d` 与各自完整 raw 映射含 Cargo、清单原字节和来源同时唯一成立。未知、零/多、单目标、跨组、缺失、超限、漂移或额外登记按原 `HISTORY_IDENTITY` / `HISTORY_REQUIRES_TAKEOVER` 拒；不扫目录、不动态学习、不改默认生产 pin。
+
+**G6 与结余。** 对照 g5056 `g6-seven-propositions.json` 与 g5096 `development-delta.md`（路径见 D6g）：stderr 要真受损流经原采集器；old-canonical-probe-reason 要当前 producer 单变绑定拒绝；exit-type、dispatch-extra、proof-order 仅保适用的类型、向量、槽序局部证据；seed-budget 要 writer 后实际 B 偏一原子；history-set 要原生少、多、重复消费反例。逐项记录合法对照、单变异、首门、实际拒因、已发生与未发生效果；未到目标只记该层，不以日志、假 receipt、旧固定资格或其它反例代签。g5091 RED/NOT_RUN 不变，g5096 十反例与一正控只按调用闭包复用。开发只补差量与 CL1–5 核心，同因首败停；606 是最终独验逐完整 nodeid 索引。G0–G7、M2、原声明勘误及全部资金、风控、锁、审计、发送义务不减。
 
 <a id="r27-5008-coverage-map"></a>
 ## R27.4e — #5008：36 原 node 的可执行分层映射（非 PASS）
@@ -31,8 +49,8 @@
 | C[identity-{observe,verify,seed}] / 3 | 各保入口，verify 当前 FAIL；诊断② | 原 RESTART_APPROVAL_DRIFT，observe另保 InvalidInput at run_context: 前缀；保冷读次数、原 NATIVE_REFUSED 和全部副作用；panic/EOF不是拒绝。 |
 | C[{expired,replay,latch}-{observe,verify,seed}] / 9 | 九项各保入口，未证；不因同名错误降层 | 三阶段原细因分别 RESTART_APPROVAL_EXPIRED / RESTART_APPROVAL_REPLAYED / RESTART_OCCUPANCY_UNKNOWN；保各自到期/重放/old_loss_latched输入和逐阶段读序、持久保护，不能用相同入口外壳互替。 |
 | C[source_shape-{observe,verify,seed}] / 3 | 有条件降至对应阶段真实组件；现未证，不删原node/断言 | 沿 n25_mutate_native_input 只改 safety.source_evidence_sha256[0].path 为 ../outside；原实际消费者及精确 RESTART_APPROVAL_DRIFT/字段谓词各阶段仍要实测。与同阶段 identity 入口的同拒绝分支/副作用证据合取，不以组件冒完整入口。 |
-| C[declaration-{observe,verify,seed}] / 3 | 同上，分别保三阶段真实组件，现未证 | 沿原 helper 把 safety.declared_orders 改成单个 0x＋64个9 的hash，与原真实声明不符；不得和 source_shape 合并成单个字段断言。seed 必经原 live::seed_predict，observe/verify 必经原 read_for_reconcile，不用早层解析失败代证。 |
-| P / 1 | 退役旧 archived-positive / 打印器正控；义务并入现有 test_rr27_public_e_n2_n3 一条入口正链，未证完整等强 | 保 E/N2/N3 直接前驱、新run/attempt、两次独立新批准/两轮各双读/各自时间与预算、完整seed、两次CAS读回及每轮单派发；迁入原 count/ordinals/seed实际统计，当前正链未含的 trace 断言不能凭已有 PASS 宣称已覆盖。 |
+| C[declaration-{observe,verify,seed}] / 3 | observe 原义务不变；仅 verify/seed 的入口前声明失配按首个真实绑定门验收（2026-12-12 勘误） | 沿原 helper 把 safety.declared_orders 改成单个 0x＋64个9 的 hash，保留实际有序声明，不与 source_shape 合并。observe 仍须原 read_for_reconcile。verify/seed 各以合法输入为对照：须因 `for_live → for_native → check_declaration` 的有序声明不等精确拒绝 `NATIVE_REFUSED:RESTART_APPROVAL_DRIFT`，不得安装该请求上下文；verify 未进 `read_for_reconcile`，seed 未建 broker、未进 `live::seed_predict`。保留 verify 前一次及 seed 前两次成功读的回执、顺序和已有 attempt；verify 未发布/轮换，seed 已有的发布、轮换/CAS、arm 及 seed 请求按原入口实记，不倒写为零。失败槽无成功输出、无新增 baseline、预占、签名或 POST；同阶段入口效果仍须配对，不能只凭错误串。仅此两项原晚拒因该变异不可达、经批准替代，不记 PASS；其它反控和合法正控仍须到原消费者。 |
+| P / 1 | 退役旧 archived-positive / 打印器正控；R27.4f 外层调用一次 test_rr27_public_e_n2_n3，非另跑 | 保 E/N2/N3 直接前驱、新run/attempt、两次独立新批准/两轮各双读/各自时间与预算、完整seed、两次CAS读回及每轮单派发；原 count/ordinals/seed 实测按 S1/S2，缺项不以已有 PASS 代签。 |
 
 **数量与执行口径**：从 cl5-delta 精确去重 36=17H+18C+1P；计划为 30 入口义务=17H+12C+1 共用正链，另 6 组件义务（字段断言不减）。只有同阶段同消费者、相同真实拒因/副作用且组件独有断言全部实证，才能少跑这 6 次完整入口；缺项每项回到原入口，故实际节省现为 0，入口上界仍可回到 36。三份早拒 PASS 若最终接线未触其调用/事实/副作用路径且有差量证据，可复用，届时待 fresh 入口义务 27＋组件6；否则每失效一项加回1。这是义务数，不是声称实际进程启动数或耗时；两诊断/两验证就是清单内的四项，成功回执可直接入账，不再为汇报重复跑。
 
@@ -57,7 +75,7 @@
 | 账务与现金 | 原末次对账完整、身份一致、读数在原双钟新鲜度及世代范围，账本与账户一致；估值 `COMPLETE/NONE` 且现金单独完整。已结持仓只按原严格零赔或已核实到账的 claim 处理，待付权益不是现金，无未结清或解释不明差额。 |
 | 审计与资格 | 原流连续、接受且耐久；FINAL 原生 `stop_reason=DEADLINE`、execution/cash/audit 均 complete 且 `takeover_required=false`；ended 与 FINAL、末次对账及 exit-facts 一致，子/launcher exit 0、无 signal/forced/incomplete。必须由原严格判定得到 `HEALTHY`→`NORMAL_COMPLETE`，不能由调用者指定。 |
 
-**离线验收**（待执行）：在冻结截止前、恰到截止和之后观测新增预占/签名/POST 增量，截止及之后均为零；真到期且全清的原生完整 finish 经原 writer、supervisor、collector 和严格 reader 得 N。由真实 `launch.main` 各带新批准依次产生普通 E、N2、N3，逐窗查直接绑定、20%/实测 K0、预算/期限、双冷读、写前复核、完整 seed（E 按发送前止点）及单 dispatch。无新批准、重放旧批准或已有接管标记的历史不能启动，不得创建新 run/attempt 或先读账户。先验明合法起点，再在同一普通 E 独立副本做[九项反控](#r27-direct-only)；G0–G7、M2 与 CL5 独立义务不减。
+**离线验收**（按证据适用性补差量）：在冻结截止前、恰到截止和之后观测新增预占/签名/POST 增量，截止及之后均为零；真到期且全清的原生完整 finish 经原 writer、supervisor、collector 和严格 reader 得 N。由真实 `launch.main` 各带新批准依次产生普通 E、N2、N3，逐窗查直接绑定、20%/实测 K0、预算/期限、双冷读、写前复核、R27.4f S1/S2 完整 seed（E 按发送前止点）及单 dispatch。无新批准、重放旧批准或已有接管标记的历史不能启动，不得创建新 run/attempt 或先读账户。先验明合法起点，再在同一普通 E 独立副本做[九项反控](#r27-direct-only)；G0–G7、M2 与 CL5 独立义务不减。
 
 分别注入提前 Deadline 后才到期、无 stop 的 finish、未知订单、待付现金、损失锁、到期前后反序的父失联/通道错误，以及 cleanup/tail 超时或输出失败。逐例记录实际到达的层级：原生无健康终态，或严格消费拒绝；不是把所有故障都要求为同一个 reason。保留 0942、232827、run4554 原拒及 run4554 九项未达合法起点的记录；起点失败时下游写 `NOT_PROVEN` / 未运行，不能计作早拒通过。
 
@@ -260,16 +278,16 @@ resumed9 Current14/L1九参数与resumed10 L2正控仅逐项适用复用；1013=
 <a id="r27-v6pair-manifest-and-unknown-injection"></a>
 ### R27.4d 两项限域决定的可执行判定
 
-本节为可执行合同；来源 [RFC R27.4d](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-limited-decisions-2026-12-11)，实现顺序与写范围唯一见 [Design 双manifest选择与注入叶](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-dual-manifest-and-unknown-injection)。本节不放宽既有任何资格、身份、锁、CAS、双读、seed、发送或验收门。
+本节保留 [RFC R27.4d](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-limited-decisions-2026-12-11) 原组回归与 Unknown 判定；[Design 双manifest选择与注入叶](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-dual-manifest-and-unknown-injection) 仅记录当时写范围。#5100 仅按 R27.4f、D6g；不放宽资格、身份、锁、CAS、双读、seed、发送或验收门。
 
-**（一）v6 同 ELF 对：双 manifest 唯一选择。** 适用键恰为 live `44d077d714afe171a2b55890eec021019ee8b9a3de853560d8ab15aaea919d97`；reader `c3f46d6f2bd522e436e4187aaeb27b50a4ac034d4a1fbd395e785d29898564f5` 经同一 manifest 的 `btc5m_reconcile` 目标绑定，不在 selector 另立键。候选集恰为两份预固定原件，均不可覆盖：
+**（一）v6 同 ELF 原组（历史双清单，仍作回归；跨组按 R27.4f I）。** 适用键恰为 live `44d077d714afe171a2b55890eec021019ee8b9a3de853560d8ab15aaea919d97`；reader `c3f46d6f2bd522e436e4187aaeb27b50a4ac034d4a1fbd395e785d29898564f5` 经同一 manifest 的 `btc5m_reconcile` 目标绑定，不在 selector 另立键。原组内恰为两份预固定原件，均不可覆盖：
 
 | 候选 | 固定路径（相对 ROOT） | raw SHA256 | depfile_inputs |
 |---|---|---|---|
 | 旧 v6 原件 | `data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts-recovery-expiry-v6.json` | `daec096ad82fff03393ef3dd242017e5ae344232f03aab3a841a1cf935106058` | 修前字节实测（`controlled.rs` 为旧摘要） |
-| 新 v6b 原件 | `data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts-recovery-expiry-v6b.json` | 落盘后实测登记一次，此后不可变 | 修后字节实测（`controlled.rs` 为当前摘要） |
+| v6b 原件 | `data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts-recovery-expiry-v6b.json` | `5583827ac33a490837f4bd4f2f14bceceb2227f1ff703df2c5a608f1b8cdf33f` | `controlled.rs` 修后、旁观修前 |
 
-选择证据与判定：对两目标各取该对原件 `.d`（`evidence/artifacts/recovery-expiry-v6/` 下 `polymarket-toolkits.d` 与 `btc5m_reconcile.d`）的输入路径集（BOT 相对化；出现越界/绝对残留/超 128 项即拒），并按当前 BOT 树实测各输入 raw SHA（含 `Cargo.toml`/`Cargo.lock`，字节数上限同原契约）。候选匹配当且仅当两目标同时成立：`.d` 路径集与候选记录键集相同，且实测 SHA 映射与候选 `depfile_inputs` 完全相等。恰有一个候选对两目标同时匹配才放行；零匹配、多于一个、仅单目标匹配、实测映射两个都不匹配（源被改）、任何输入缺失/超限、该键出现第三候选或未知新组，均按原拒绝词表（`HISTORY_IDENTITY`/`HISTORY_REQUIRES_TAKEOVER`）拒绝，不新增错误码。选择放行后其余检查逐项不变：manifest raw SHA 核对、二进制 path/ELF SHA/0500/nlink/owner、producer 摘要、因果源、child argv、唯一 E 因果、严格 A3/A4 FINAL 与完整声明。禁止按调用者指定路径/摘要、历史自称或目录扫描选取；默认生产 pin 不改；原 Design D5.4「同 ELF 键冲突不同 manifest 即 STOP」对其它一切情况继续有效。
+原组选择：对两目标各取该对原件 `.d`（`evidence/artifacts/recovery-expiry-v6/` 下 `polymarket-toolkits.d` 与 `btc5m_reconcile.d`）的输入路径集（BOT 相对化；出现越界/绝对残留/超 128 项即拒），并按当前 BOT 树实测各输入 raw SHA（含 `Cargo.toml`/`Cargo.lock`，字节数上限同原契约）。候选匹配当且仅当两目标同时成立：`.d` 路径集与候选记录键集相同，且实测 SHA 映射与候选 `depfile_inputs` 完全相等。恰有一个候选对两目标同时匹配才放行；零匹配、多于一个、仅单目标匹配、源漂移、输入缺失/超限、原组内第三项或 R27.4f I 之外的新组，均按原拒绝词表（`HISTORY_IDENTITY`/`HISTORY_REQUIRES_TAKEOVER`）拒绝，不新增错误码。选择放行后其余检查逐项不变：manifest raw SHA 核对、二进制 path/ELF SHA/0500/nlink/owner、producer 摘要、因果源、child argv、唯一 E 因果、严格 A3/A4 FINAL 与完整声明。禁止按调用者指定路径/摘要、历史自称或目录扫描选取；默认生产 pin 不改；原 Design D5.4 同键冲突 STOP 对其它一切情况继续有效。
 
 **（二）指定 case 的真实 Unknown 注入与到期必拒。** 仅离线 cfg(test) 叶 `capacity_tests/rr27_cash_pending.rs` 的 `PublicCashTransport::rest` 与同叶必要装配（env 白名单恰扩一值、新测试 node）：指定 case 的受控 POST 先真实委派 synthetic transport（原 sign/POST 账册照实记录），委派成功后丢弃回应并返回 Err；原 adapter 据此经真实错误路径形成 `Submission::Unknown`。禁止手填 Unknown 帧、改生产 transport/HTTP/wire 或联网。随后必须实证：预占不释放、无重试 POST；测试钟 UTC 与 elapsed 均推进到该窗已批准截止后，原 `observe_budget`/`stop_entries` 真实判 DEADLINE，执行原完整 finish（cleanup/sync/settle/tail/末次权威读回），`prepare_final` 因该 attempt 存在 Unknown 而维持接管/未闭合——最终不得被判 `NORMAL_COMPLETE`，该窗不能成为正常前驱；断言绑定严格 reader/launcher 的真实分类，不以布尔或入口提前拒绝代证。其余 fault 值与非指定 case 行为逐字节不变；capacity_tests 不属两 ordinary 真实 `.d` 输入，实现前须实测复核该前提（若复核不成立即停并报告，不重建普通制品）。原 fault/到期/finish/既有真实结果与生产 HOLD 保留。
 
@@ -1501,6 +1519,7 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.69 | 2026-12-12 | #5100 R27.4f：三槽、同次成功 Q1、唯一 v6c 及 G6 首门；配 RFC V1.68 / Design V1.81，不改旧结果。 |
 | V1.68 | 2026-12-11 | #5008 配 RFC V1.67 / Design V1.79；仅验收层级：36原node紧凑映射、条件30入口＋6组件、3PASS/4FAIL历史与27条件结余分列，不代签新候选PASS，不扩业务。 |
 | V1.67 | 2026-12-11 | 配 RFC V1.66 / Design V1.78；R27.4d 冻结 v6 同 ELF 对双 manifest 唯一选择判定/拒绝矩阵与指定 case 真实 Unknown 注入到期必拒合同。仅文档。 |
 | V1.66 | 2026-12-11 | 配 RFC V1.65 / Design V1.77；冻结到期即时停止与事后核清的分立判据、原生与入口正反控；旧故障不重判。 |

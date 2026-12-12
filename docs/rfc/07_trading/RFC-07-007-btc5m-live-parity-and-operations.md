@@ -4,12 +4,21 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.67；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
-| 本次决策 | Pascal #5008：仅合并重复执行/调整验收层级；保留业务、资金与风险断言。36 原 node 的有条件 30 入口＋6 真实组件映射、两诊断＋两验证及原测试探针限域接线见 R27.4e。不授生产。 |
-| 作者 / 更新 | YQuant Principal，t_c28bdd07，2026-12-11，Asia/Shanghai；旧版本、到期必停与直接续跑约束保留。 |
-| 对应 SPEC | [SPEC V1.68：36 node 逐组映射与结余](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-5008-coverage-map) |
-| 对应 Design | [Design V1.79：受控探针与执行顺序](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-5008-probe-and-order) |
+| 状态 / 版本 | V1.68；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
+| 本次决策 | Pascal #5099→#5100：同次普通 SEED 被动测试观测、一个离线制品身份及必要差量；非交易机制变更。 |
+| 作者 / 更新 | YQuant Principal，t_907b9a66，2026-12-12，Asia/Shanghai；原开发 t_c28bdd07。 |
+| 对应 SPEC | [SPEC V1.69：三槽证据与唯一匹配](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-5100-acceptance) |
+| 对应 Design | [Design V1.81：被动接线、身份与 G6](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-5100-wiring) |
 | 历史 | R26人工差量已有run4489候选离线验收，旧planned/REVISE为各自时点；305 fresh与181适用旧结果不是486全跑，也不覆盖R27。旧N/E、旧/2及legacy、历史FAIL/NO-GO与原风险门不变；不复活已SUPERSEDED旧事故链 |
+
+<a id="r27-5100-decision"></a>
+## R27.4f — #5100：证明本次消费，不改变被测行为
+
+依据 `data/reports/2026-12-12-btc5m-r27-selftest-convergence/report.md` §16:46（事实与建议，非授权）及 Pascal 2026-12-12 对原开发卡 #5099→#5100 的确认。两次冷读与最终余额相同，不能证明 child 用过同一批准下的历史和库存；开启旧回执作用域又会把 SEED 变成 FINAL。仅准在原核验成功点以独立 `cfg(test)` 旁观局部事实，在原测试叶按窗证明真实读取、无缓存、顺序和 broker 消费。禁止增加账户读、逐单 trace、第二余额源或修改时钟、相位、控制流、生产接口。
+
+测试代码仍改变两目标固定输入。只为此差量预留一个离线 `recovery-expiry-v6c`，按 R27.4f / D6g 实测重建、一次登记；v6/v6b 双清单作为原组只读保留。即使 ELF 相同也不能借旧身份；异 ELF 不自动获准。同键例外仅限明确登记的这一组，完整双目标不能唯一匹配就拒绝。无滚动、无默认生产 pin 或生产流程变化。
+
+一次新公开 E→N2→N3 正链合取两窗证据，G6 七命题按真实消费者补必要反例，不以正例、日志或历史自测代签。#5008 分层与独立验收保留。只认严格直接前驱，故障拒续、不自动续期；每窗新批，实测 K0、独立 B、期限、20%、旧风险与 LOSS_LATCH、双读、锁、majority、guard/CAS 读回、单派发及资金、订单、审计、预占、最后发送门全部不变。未证即停，不授账户或生产权限。
 
 <a id="r27-5008-layering"></a>
 ## R27.4e — #5008 受限测试分层，不改变业务合同
@@ -18,8 +27,8 @@
 
 - 36 原 node 全部有去向：计划 30 入口义务＋6 对应阶段真实组件义务；并非 6 项断言被删除。组件必须保独有字段反控及真实拒因，和同阶段入口代表的编排/副作用证据合取才等强；缺其中一项则该项仍 OPEN、回到原入口，不冒 PASS 或已节省执行。
 - 17 交接参数不因相同错误名或统计 tuple 相同而合并；observe/verify/seed 都保入口代表，到期/重放/风险锁各阶段保留。正常 E→N2→N3 仅共用一条公开正链并保原全部有效断言；旧 archived-positive/打印器不再作正控。
-- 当前事实仍为 #5004 同源 3 PASS / 4 FAIL，未通过的新接线不改判；606 仅历史索引，历史 PASS 提升数为 0。已闭 Unknown 不为进度重跑：Unknown/到期时预占保留，原完整 finish 权威核实成交后可释放；最终仍 cash=false / INCOMPLETE / takeover=true，不可正常续跑。
-- 本轮只改原三文档。开发在同卡按已批两个测试文件/精确符号做最小接线、先两诊断再两验证；本合同不是实现或测试通过。最终独验依赖及账户/生产 HOLD 均不变；文档完成后 block 交主控回派 developer，禁止 complete。
+- #5004 同源 3 PASS / 4 FAIL 为历史，未通过的新接线不改判；606 仅历史索引，历史 PASS 提升数为 0。已闭 Unknown 不为进度重跑：Unknown/到期时预占保留，原完整 finish 权威核实成交后可释放；最终仍 cash=false / INCOMPLETE / takeover=true，不可正常续跑。
+- #5008 当时的两文件、两诊断再两验证及原卡 block 交接仅属该阶段；本次范围与顺序见 R27.4f / D6g，不重启该批次。
 
 <a id="r27-unknown-takeover"></a>
 ## R27：重复UNKNOWN观测与直接续跑
@@ -145,9 +154,9 @@ L2允许明确测试用**未验证原始约束集合**及synthetic外部响应�
 <a id="r27-limited-decisions-2026-12-11"></a>
 ### R27.4d 两项限域决定：v6 同 ELF 双 manifest 唯一选择与离线 Unknown 注入（2026-12-11）
 
-来源为原 Implement t_c28bdd07 comment4993/4996 的真实阻塞与 Pascal 同日两项明确批准；本节仅契约增补，不实现、不构建、不运行业务。[SPEC R27.4d](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-v6pair-manifest-and-unknown-injection) 为可执行判定，[Design 双manifest选择与注入叶](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-dual-manifest-and-unknown-injection) 为唯一实现顺序与写范围。既有到期必停、直接续跑、身份/锁/CAS、双读/seed/发送门及全部历史结果不变；工程 INCOMPLETE_NOT_FOR_RELEASE、账户 NOT_ESTABLISHED、生产 NOT_AUTHORIZED / HOLD。
+来源为原 Implement t_c28bdd07 comment4993/4996 的真实阻塞与 Pascal 同日两项明确批准。[SPEC R27.4d](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-v6pair-manifest-and-unknown-injection) 保留原判定，[Design 双manifest选择与注入叶](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r27-dual-manifest-and-unknown-injection) 仅为当时的实现顺序与写范围，不叠加至 R27.4f。既有到期必停、直接续跑、身份/锁/CAS、双读/seed/发送门及全部历史结果不变；工程 INCOMPLETE_NOT_FOR_RELEASE、账户 NOT_ESTABLISHED、生产 NOT_AUTHORIZED / HOLD。
 
-1. **仅 v6 同 ELF 对的双 manifest 唯一选择。** 受控签名边界的 `controlled.rs` cfg(test) 三行使两个 ordinary 真实 `.d` 的 raw 输入改变而 ELF 字节不变（live `44d077d714afe171a2b55890eec021019ee8b9a3de853560d8ab15aaea919d97`、reader `c3f46d6f2bd522e436e4187aaeb27b50a4ac034d4a1fbd395e785d29898564f5`），旧 v6 manifest 不能认证新输入、同键新 manifest 触发原 Design D5.4「同 ELF 键冲突不同 manifest 即 STOP」条款。现仅限该原件对：候选集恰为两份预固定、不可覆盖的 manifest（旧 `artifacts-recovery-expiry-v6.json` 原件与新 create-new 固定路径原件），按两目标完整实测构建输入（各自真实 `.d` 路径集与原始文件 SHA/Cargo 输入）唯一选择其一。无匹配、多匹配、缺输入、单目标不符、源被改、未知新第三组均按原拒绝词表拒；其余键（ELF/path/mode/nlink/producer/因果/child argv/严格 A3/A4）按原契约。不得按调用者指定路径/摘要、历史自称或目录扫描选取；`control.LIVE_*` 与 `local_signer.RECONCILE_*` 默认生产 pin 不改；上述 STOP 条款对其它任何同键异 manifest 情况继续有效。
+1. **v6/v6b 原组（历史范围，仍作回归）。** `controlled.rs` cfg(test) 三行改变两 ordinary 真实 `.d` 的 raw 输入而 ELF 不变（live `44d077d714afe171a2b55890eec021019ee8b9a3de853560d8ab15aaea919d97`、reader `c3f46d6f2bd522e436e4187aaeb27b50a4ac034d4a1fbd395e785d29898564f5`）。该组仍恰两份只读 manifest，按双目标实测 `.d` 路径集与原始 SHA/Cargo 唯一选择。原组不得追加第三项；跨组仅按 R27.4f 接纳一个预固定 v6c。零/多匹配、缺输入、单目标、漂移、混搭及未知组拒；ELF/path/mode/nlink/producer/因果/child argv/严格 A3/A4 保留。不按调用者、历史自称或目录扫描选取；默认 `control.LIVE_*` 与 `local_signer.RECONCILE_*` 不改；D5.4 同键冲突 STOP 对其它情形继续有效。
 2. **仅离线测试叶的真实 Unknown 注入。** 公开 fixture 原运输只允许原成功 POST，无法经原 adapter 产生未知订单的完整计划到期否决证据。现仅授权离线测试 `PublicCashTransport::rest` 与同测试叶必要装配：在指定 case 一次真实委派 synthetic POST 成功后丢弃回应并返回 Err，由原 adapter 形成 `Submission::Unknown`，再经真实到期与完整 finish 检查不得成为正常前驱（不产生 `NORMAL_COMPLETE`，严格判定维持接管/未闭合）。禁止手填 Unknown、改生产 transport、联网或扩授权范围；原 fault 行为、既有真实结果与 HOLD 保留。该注入叶不属两 ordinary 真实 `.d` 输入（实现时须实测复核），不触发普通制品重建或新 manifest。
 
 <a id="r26-reusable-restart"></a>
@@ -691,6 +700,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.68 | 2026-12-12 | #5100 R27.4f：仅同次 SEED 取证、单一 v6c 与 G6 差量；配 SPEC V1.69 / Design V1.81。旧失败和独验不变。 |
 | V1.67 | 2026-12-11 | #5008 仅同步受限分层与探针接线授权；配 SPEC V1.68 / Design V1.79。36原node计划30入口＋6真实组件，等强未证不删；本卡仅文档，block交主控，不complete。 |
 | V1.66 | 2026-12-11 | t_c28bdd07 principal 限域增补：仅 v6 同 ELF 对按完整实测输入唯一选择预固定旧/新 manifest；仅测试叶一次真实委派 synthetic POST 后经原 adapter 形成 Unknown 并到期必拒。配 SPEC V1.67 / Design V1.78；仅文档，生产 HOLD 不变。 |
 | V1.65 | 2026-12-11 | 计划到期立即停新增，仅原生完整核清才可正常封存；后继仍独立批准。配 SPEC V1.66 / Design V1.77，run4554 不改判。 |
