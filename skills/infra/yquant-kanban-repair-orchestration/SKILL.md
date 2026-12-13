@@ -294,7 +294,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 2. 若缺失测试路径不在 allowlist，立即停止 Fix-N；不得凭“仅测试”扩展范围，也不得修改生产实现以迁就旧测试。
 3. 请求用户明确重锚：唯一新增路径、理由、保持的公共语义和禁止扩大项。若用户未授权，维持 BLOCK。
 4. 用户授权后先判断变化层次。若只为修复既有契约缺陷补充精确文件清单、没有改变字段/状态/接口/验收语义，且用户已确认最小范围，由主控只补 Design 的阶段专属 allowlist 与范围记录即可；不要自动重开 Principal 文档链或改动未受影响的 RFC/SPEC。保留上一实现阶段原清单及其历史归属，Fix 清单独立列出 exact N / no N+1。若公开语义、跨层权威或归属仍冲突，再走 **Principal-only scope reconciliation**，同步受影响正文、互引、职责矩阵和禁止项。
-5. 对齐后记录新文档 hash，并在 Implement 与独立 Validate 正文中同步唯一当前范围、精确替换值和被取代的旧 hash；读回确认后续接原卡。若仅为已冻结基线校正测试中的旧 HEAD 常量，先比较 traceback、测试原字节和当前冻结 HEAD，只授权这几处常量替换，保留精确相等断言，禁止动态自等、伪造 Git 身份或修改生产 pin 求绿。先核该测试是否属于实际 depfile 输入或发布 source identity：仅测试前提字面量变化、两者均未绑定时，只更新获准的 Design、原两卡及新轮测试证据，不重建或覆盖普通制品/manifest，也不自动分配新版本；测试修前副本及反向替换后的全文件 SHA 应精确相同。只有真实候选身份输入改变时，才按既有授权同步隔离候选与新轮最终输入 manifest；其余保护 SHA 沿用，旧失败日志保留。已有运行中的 Implement 和未开始的 Validate 能承载该差量时不另建 Fix；确需新候选或原卡无法续接时才按 R2/替代链规则处理。如异常语义已冻结为稳定错误码，修正测试断言，禁止将生产实现放宽回旧 `TypeError` 或 legacy 行为。
+5. 对齐后记录新文档 hash，并在 Implement 与独立 Validate 正文中同步唯一当前范围、精确替换值和被取代的旧 hash；读回确认后续接原卡。若测试固定的 HEAD 与实测不符，先区分测试常量已过期与冻结基线本身已漂移。后者先停旧执行包，取得针对精确新提交的一次性授权；再次漂移即停。仅替换获准的测试字面量，保留精确相等断言，不让预期值动态跟随 HEAD，不伪造 Git 身份或修改生产 pin。分别裁定普通制品、历史测试结果和待执行计划的适用性：制品可复用不代表旧计划仍可执行。按 [候选身份清单](references/candidate-identity-ledger.md#reanchor-plan) 核对各布局差量；若只获准静态准备，在原 Validate 正文写明交付物和停止点，解锁该卡不授予动态执行权。只能按既有授权更新受影响的隔离候选及新轮输入清单。已有运行中的 Implement 和未开始的 Validate 能承载该差量时不另建 Fix；确需新候选或原卡无法续接时才按 R2/替代链规则处理。如异常语义已冻结为稳定错误码，修正测试断言，禁止将生产实现放宽回旧 `TypeError` 或 legacy 行为。
 6. replacement Verify-N 必须重新运行原冻结回归，另外证明：显式新参数能使测试到达原本意图的分支、date/cache/side-effect 契约仍成立、且未触发任何真实 I/O。fresh Review-N 必须检查文档的 N 文件 allowlist 与最终 diff 一致，且 verdict 为 0 open blocker/major/minor 才可 Closeout。
 
 不要把该分支压缩成连续“窄文档修订”循环：每次范围改变必须有新的真实失败证据和用户重锚；同一公开契约反复发生范围漂移时，先向用户汇总 closure ledger，再决定是否继续。
@@ -360,7 +360,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 
 ## 定向 runner：选择范围与原生退出码分别核验
 
-- pytest 的整文件模式与 exact nodeid 模式必须互斥：有 selectors 就只传完整 nodeid，不再追加文件路径，否则 pytest 会连整文件一起收集。先用 `--collect-only -q` 核对实际选择集合，再运行受影响批次；修正 runner 不等于授权扩大测试范围。
+- pytest 的整文件模式与 exact nodeid 模式必须互斥：有 selectors 就只传完整 nodeid，不再追加文件路径，否则 pytest 会连整文件一起收集。仅获准静态准备时，解析计划中的 selector 和 argv，不运行 `--collect-only`，因为收集会导入测试模块并执行钩子。获准执行后先用 `--collect-only -q` 核对实际选择集合，再运行受影响批次；修正 runner 不等于授权扩大测试范围。
 - 分别保存外层 runner 退出码、原生测试退出码、实际收集数与完成计数。外层 timeout / exit 124 而未取得原生终态时，将 native result 记为 UNKNOWN；进度点、局部 passed 或编译成功都不能计作该批通过。
 - runner 修正后仅重跑未完成及受影响 selectors，历史失败与超时证据保留；按最终候选绑定分批证据，不把重复用例累计成新增覆盖，也不因日志整理重跑已适用全矩阵。
 
