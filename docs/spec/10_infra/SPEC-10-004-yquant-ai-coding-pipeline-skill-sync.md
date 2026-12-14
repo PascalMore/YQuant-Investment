@@ -7,35 +7,43 @@
 | 状态 | Accepted |
 | 作者 | YQuant-Codex-Principal |
 | 创建日期 | 2026-06-27 |
-| 最后更新 | 2026-11-14 |
-| 版本号 | V1.4 |
-| 来源 RFC | RFC-10-004-yquant-ai-coding-pipeline-skill-sync V1.4（沿用 V1.3 语义） |
+| 最后更新 | 2026-12-14 |
+| 版本号 | V1.5 |
+| 来源 RFC | [RFC-10-004 V1.5 §0](../../rfc/10_infra/RFC-10-004-yquant-ai-coding-pipeline-skill-sync.md) |
 | 目标模块 | infra / Hermes Kanban Pipeline |
-| 适配 Agent | YQuant-Developer-Engineer, YQuant-Test-Engineer, YQuant-Reviewer-Principal |
+| 适配 Agent | yquant, yquantprincipal, yquantdeveloper, yquantreviewer |
 | 关联 RFC | RFC-10-003-infra-architecture |
-| 关联 Design | DESIGN-10-004-yquant-ai-coding-pipeline-skill-sync V1.4 |
+| 关联 Design | [DESIGN-10-004 V1.5 §0](../../design/10_infra/DESIGN-10-004-yquant-ai-coding-pipeline-skill-sync.md) |
 
-## 0. V1.3 现行可执行契约
+## 0. V1.5 现行可执行契约
 
-来源：[RFC-10-004 V1.3 §0](../../rfc/10_infra/RFC-10-004-yquant-ai-coding-pipeline-skill-sync.md)；实现设计：[DESIGN-10-004 V1.3 §0](../../design/10_infra/DESIGN-10-004-yquant-ai-coding-pipeline-skill-sync.md)。以下契约仅用于后续新任务，旧卡继续原契约，不自动迁移。
+仅适用于后续新任务。旧卡保留原契约、依赖、作者与验收记录，不自动迁移、改判或重跑。§0.2 仅存史，早期报告不作执行清单。以下条款约束行为，不规定任务书格式。
 
 | 编号 | 行为与边界 | 可验证结果 |
 |---|---|---|
 | V-A-001 | 仅 Full/Light；Full=Intake → RFC/SPEC → Design → Implement → Validate → Closeout；Light=Intake → Implement → Validate → Closeout | 当前图/模板无默认 Quick、Verify→Review 或专门 Closeout worker |
 | V-A-002 | Full 保留 RFC、SPEC、Design 三文件和 RFC/SPEC→Design 两阶段；Light 把已明确契约与验收写 body | 三层文件独立且引用一致，不合并为 Plan；不为 Light 形式新增文档 |
 | V-A-003 | 原 Quick 按契约是否明确、风险是否可控去往 Light，否则 Full | 两种去向均可走查，不按文件数分流；旧链不自动迁移 |
-| V-A-004 | Full principal→principal→developer→reviewer 四卡；Light developer→reviewer 两卡；Validate=reviewer 60m/1，tester 仅旧链/必要专项 | assignee、预算、任务图一致，不修改运行配置或 profile 名称 |
-| V-A-005 | Intake 内依次拿到真实 task id 后创建下游，parents 指向实际上游，再读回核对；禁止占位 parent | Full/Light 各边有真实 id，不依赖通知回调才创建下一张；dispatcher 停机不等于 DB 自行运行 |
-| V-A-006 | Full/Light 共用 canonical SKILL 的统一 Validate：独立于实现者，必要实际测试＋真实消费者/反例审查＋契约/范围/数据合理性核对＋裁定 | PASS/REVISE 带 file:line/行为证据、候选 HEAD+工作树清单或 hash、命令/exit、覆盖/未验证项；未测不能 PASS，不改业务实现后自签 |
-| V-A-007 | 开发者自测不能代替独立验收；已有独立证据仅候选/输入/依赖/条件仍适用才复用，变化补跑受影响部分 | 不为整理报告重复运行；主控不第三遍全量跑；只缺登记的预算中断补登记，不伪造 PASS |
+| V-A-004 | 默认 Full principal→principal→developer→reviewer；Light developer→reviewer；Validate 由 `yquantreviewer` 承担（60m/1） | `yquanttester` 已退役，不派新任务；必要测试专项也由独立 reviewer 承担 |
+| V-A-005 | 普通依赖可按真实返回 id 预建并读回 parents；明确须主控先核或独立 Gate 放行时，通过后才创建受限阶段 | 无占位 parent、重复建卡或以自动推进代替审核；不新增默认 Gate |
+| V-A-006 | 按[统一 Validate](../../../skills/infra/ai-coding-pipeline/SKILL.md#unified-validate)实测并审查真实消费者、反例、数据合理性；对照必要项查缺口，对照范围查无依据扩张 | PASS/REVISE 给出 file:line 或行为证据、候选 HEAD+工作树清单或 hash、命令/exit、覆盖与缺口；建议不阻塞，必需项未验、真实未闭 blocker/major/minor 或契约冲突不得 PASS |
+| V-A-007 | 修后对新候选裁定，核实 reviewer 与实际作者分离；换卡不证明独立，开发自测不替代独验 | 仅复用对当前候选、输入、依赖和条件仍适用的独立证据，补验受影响部分；不为整理重跑，主控不第三遍全量跑 |
 | V-A-008 | Kanban 唯一状态源，无强制 state/body 镜像/全文 handoff/重复 Closeout 报告 | 小任务 Kanban 结论＋必要日志，复杂任务一份验收报告＋原始证据；遵循既有目录规则 |
-| V-A-009 | 本阶段验收已满足且有下游则 complete；同卡 review 用 request_review；缺必需验收/环境/授权则 block | 不因有下游 block、不固定时长盲目 unblock，缺陷退回 Implement 最小修复 |
-| V-A-010 | DB/schema、真实或模拟交易/交易配置、外发、调度、凭据、依赖升级/大重构授权不减；runtime 与卡面授权都需满足 | 安全拒绝停止相关动作，不换工具/路径；明确小型本地写入仍最小执行后读回，不因配置常量升级大工程 |
-| V-A-011 | 项目源唯一 canonical，不维护 profile cache；原 §§1–13 的 cache/Quick/Q-LINK 与旧链规则全部退役 | 不执行历史操作配方；仅修改本卡 allowlist 规则，不碰业务/运行配置/其他项目/秘密，不提交推送或新建任务 |
+| V-A-009 | 阶段验收齐且有预建下游则 complete；仅同卡审查用 request_review；实现缺陷退回 Implement 最小修复 | 纯进度不 block；必需验收、环境或授权确实受阻才 block，缺项不得标为 done |
+| V-A-010 | 资金、生产 DB/schema、真实或模拟交易及配置、外发、调度、凭据、依赖升级和大重构保留明确授权；卡面与 runtime 均须允许 | 按[动作级拒绝](../../../skills/infra/ai-coding-pipeline/SKILL.md#action-scoped-refusal)停止被拒动作及依赖分支，不绕行或代做；遵守停止/等待要求，可选项记 OMITTED，仅继续独立授权项，必需项受阻不 done |
+| V-A-011 | 项目源唯一，不维护 profile cache；§§1–13 的 cache/Quick/Q-LINK 与旧链规则退役 | 后续按权限分工，`skills/infra/ai-coding-pipeline/SKILL.md` 仅获授权的 Principal 可改；T1 不改技能 |
+| V-A-012 | Intake 在原载体写明目标、必要项、非目标、完成条件；简单任务不强制表格 | 必要项能追溯至用户要求、有效契约或缺之不可的技术/安全前提；去掉仍达标且安全的拟议工作不纳入 |
+| V-A-013 | RFC 说明取舍，SPEC 给可验证行为，Design 引用已验证基线，只设计缺口；跨层引用不抄写 | 已满足项不再派开发；先复用、修改或扩展，新增抽象须说明现有办法为何不能满足当下要求 |
+| V-A-014 | 固定行为、范围、授权和验收；开发者自选未冻结的内部实现，普通问题同卡自修并定向复验 | 不扩大文件范围、不突破显式冻结、不削弱断言；明确的小型本地写入最小执行后立即读回 |
+| V-A-015 | 正常编排归主技能；按需 Design Gate 核必要性、可实现性、可证伪性；异常增量恢复归 Recovery | 同一决策只有一处维护，其他入口引用；只合并真实重复，旧名仍可找到适用规则，可复用方法不丢失 |
+| V-A-016 | 异常先核实物和证据，只恢复未完成部分；仅缺登记不重跑，无新条件不重复派发或按时盲目解锁 | 同一公开契约连续两次窄修仍未闭合，第三次窄修前汇总未闭项、共同根因与最小选项，先与用户重新对齐，未确认不派修 |
 
 ### 0.1 验证与交接
 
-实际执行 `git diff --check`、受限 diff/文件清单、相对链接和现行规则定向扫描；文字走查 V-A-001/003/007/009/010 与旧链兼容。这里是规则静态验收，不创建测试 worker 卡、不宣称业务 E2E。候选和命令/exit 写在 Kanban 生命周期转换本身，不另造 handoff/state/report 副本。复杂任务需要的唯一独立验收报告由对应验收卡交付。
+本次规则变更限域检查 `git diff --check`、diff/status、现行语义、版本与链接；候选和命令/exit 随 Kanban 交接。用少量反例走查，不按行数、技能数或卡数验收，不新增模板、强制矩阵、角色或平台，不重放历史或声称 worker/业务 E2E。
+
+- 简单修复：范围内参数写错，原卡修正并定向复验，仍交独立 Validate；不能为将来复用强加抽象、表格或额外审查。
+- 真实约束：哪怕只改一个常量，若涉及交易配置仍需明确授权；未闭的真实 minor 不能改称建议放行，旧候选的 PASS 也不能替代修后裁定。
 
 ### 0.2 V1.4 结构收敛事实记录
 
@@ -451,7 +459,8 @@ Quick Flow 的阶段衔接必须满足以下契约：
 
 ## 14. 版本修订说明
 
-- 当前版本：V1.4
-- 修订日期：2026-11-14
-- 修订摘要：§0 定义 Full/Light、统一 Validate、最小证据与真实依赖契约；§§1–13 作为非生效历史，Quick/cache 操作规则不再用于新任务。
+- 当前版本：V1.5
+- 修订日期：2026-12-14
+- V1.5 互引（2026-12-14）：仅管理性同步 Design V1.5 指针，不改变 T1 已核条款与反例。
+- Changelog V1.5（2026-12-14）：§0 沿用 Full/Light 与独立 Validate，限定必要增量、开发自主权、职责归属和恢复条件。
 - Changelog V1.4（2026-11-14）：新增 §0.2 八块历史迁移、实际行数与跨技能口径对齐的镜像事实记录；沿用 V1.3 契约，不改历史正文。

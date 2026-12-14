@@ -94,7 +94,7 @@ Orchestrator Intake
 - 输入：最终候选 diff、验收契约、开发者自测证据；Full 另核对三份文档完整性与一致性。
 - 执行：按影响运行必要实际测试，审查真实消费者、异常/边界/反例、数据合理性、范围归属和授权边界。开发者自测不替代独立验收；具体规则只维护在 [SKILL 统一 Validate](../SKILL.md#unified-validate)。
 - 输出：PASS / REVISE、file:line 或行为证据、候选身份（HEAD + 文件清单或 hash）、命令/exit、覆盖与缺口；复杂任务仅一份验收报告及原始证据。
-- 通过条件：必需验收实际满足、无阻塞缺陷或未取得的必要授权；未运行不称 PASS。
+- 通过条件与修后裁定见[统一 Validate](../SKILL.md#unified-validate)。
 - 退回条件：偏离契约、真实路径/数据不合理、必需测试缺口、安全/可靠性问题。退回 Implement 最小修复，不改业务实现后自签。
 - 复用：既有独立证据只有候选/输入/依赖/条件仍适用才复用；候选变化补跑受影响部分。不因整理日志/报告重复跑，主控不第三遍全量跑。
 - 中断：先核对落盘与证据；只缺登记则补登记，未验证则明确缺口再续接。
@@ -118,7 +118,7 @@ Orchestrator Intake
 - Intake 根据 orchestrator 解析 `PIPELINE_WORKSPACE`：`yquant` 对应 `/home/pascal/workspace/yquant-investment`，`yinglong` 对应 `/home/pascal/workspace/yq-yinglong`。
 - 每个任务必须设置 `workspace_kind="dir"` 和解析后的绝对 `workspace_path=PIPELINE_WORKSPACE`。
 - 有前置阶段时必须在创建子任务时设置 `parents=[...]`，不要只在正文里写“等待某任务完成”。
-- 依次取得真实 id 再创建下游，禁止占位 parent；在 Intake 内完成依赖预建，不必等上游 done。阶段通过且有下游时 complete，不因存在下游 block，不盲目定时 unblock。
+- 阶段表表示依赖，不规定创建时点。普通预建与先核或先过 Gate 才能建卡的区别、真实 ID 与依赖读回见 [P-27](../SKILL.md#real-parent-ids)。阶段通过且有下游时 complete，不因存在下游 block，不盲目定时 unblock。
 - 创建后必须记录返回的 task id；没有 task id 就视为没有真实委派。
 - 如果 gateway 没运行，ready task 不会自动执行；记录环境阻塞，由具备明确授权的主控/operator 恢复，不自行重启或绕过拒绝。
 - 任务书命令与脚本按 [命令边界](../SKILL.md#command-boundaries) 固定 cwd、精确入口和副作用限制，保留测试 native exit；拒绝按 [动作级恢复](../SKILL.md#action-scoped-refusal) 裁定。可选动作记 `NOT_EXECUTED/OMITTED` 后只继续独立已授权工作，不等价重放或自动主控接管；必需验收受阻则 block 依赖分支，未齐不 done，工具明确停止/等待要求不可覆盖。普通测试/文件保护错误在原范围按原工具修复。

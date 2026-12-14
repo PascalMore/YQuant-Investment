@@ -7,46 +7,52 @@
 | 状态 | Accepted |
 | 作者 | YQuant-Codex-Principal |
 | 创建日期 | 2026-06-29 |
-| 最后更新 | 2026-11-14 |
-| 版本号 | V1.4 |
-| 来源 RFC | RFC-10-004-yquant-ai-coding-pipeline-skill-sync V1.4（沿用 V1.3 语义） |
-| 来源 SPEC | SPEC-10-004-yquant-ai-coding-pipeline-skill-sync V1.4（沿用 V1.3 语义） |
+| 最后更新 | 2026-12-14 |
+| 版本号 | V1.5 |
+| 来源 RFC | [RFC-10-004 V1.5 §0](../../rfc/10_infra/RFC-10-004-yquant-ai-coding-pipeline-skill-sync.md) |
+| 来源 SPEC | [SPEC-10-004 V1.5 §0](../../spec/10_infra/SPEC-10-004-yquant-ai-coding-pipeline-skill-sync.md) |
 | 目标模块 | 10_infra / Hermes Kanban Pipeline |
-| 关联 Design | 无；V1.4 沿用 V1.3 的 RFC-10-004 §0 与 SPEC-10-004 §0，原 Quick 设计为历史 |
+| 关联 Design | 无；原位修订，§0.5 与 §§1–7 仅存史 |
 
-## 0. V1.3 现行落地设计
+## 0. V1.5 现行增量设计
 
-依据：[RFC-10-004 V1.3](../../rfc/10_infra/RFC-10-004-yquant-ai-coding-pipeline-skill-sync.md)、[SPEC-10-004 V1.3 §0 验收契约](../../spec/10_infra/SPEC-10-004-yquant-ai-coding-pipeline-skill-sync.md)。仅后续新任务生效，旧任务不自动迁移。
+只修会改变执行结果的规则。以下为项目工作树的静态比对与后续实施边界，不是技能已更新或已放行的声明。路径相对 `skills/infra/`，行号仅定位修前证据。仅适用于后续新任务；旧卡、作者、依赖和失败证据不自动迁移或改判。
 
-### 0.1 控制流与任务图
+### 0.1 正常路径：先减范围，再定实现（V-A-001–005、012–014）
 
-```text
-Full:  主控 Intake → principal RFC/SPEC → principal Design → developer Implement → reviewer Validate → 主控 Closeout
-parents:             []                  [RFC/SPEC id]      [Design id]           [Implement id]
-Light: 主控 Intake → developer Implement → reviewer Validate → 主控 Closeout
-parents:             []                    [Implement id]
-```
+[主技能](../../../skills/infra/ai-coding-pipeline/SKILL.md) `ai-coding-pipeline/SKILL.md` 是正常编排唯一维护处。开头的 Full/Light、Quick 退役与再分流、三文件两阶段、独立 reviewer（含测试专项）、Kanban 单一状态源均已正确。保留原图、预算、阶段结束的主控文件核验及命令边界，不再复制任务图。
 
-Intake 中按依赖顺序创建、拿到真实返回 id 再创建下游，并用 kanban_show 读回 parents；这不是等上游 done 才临时建下游，不允许占位 parent。主控不默认另建 Intake/Closeout worker。Full 保留 RFC/SPEC 与 Design 两阶段和三个独立文件，不合并 Plan；Quick 无现行入口，原 Quick 按契约明确且风险可控→Light，否则 Full，不按文件数。
+- 将主技能现有的共享规则范围判断（220 起）前移至 Intake：在原需求或 body 说清目标、必要项、非目标、完成条件。去掉某项仍能安全满足用户要求和有效契约，就不做。先复用、局部修改或扩展；确须新增抽象才解释原办法为何不足。小型本地写入（210–218、部署段）只保留一处判据，保留立即读回、结果不明即停及敏感动作授权。
+- [P-27](../../../skills/infra/ai-coding-pipeline/SKILL.md#real-parent-ids) 已区分建卡与执行。`ai-coding-pipeline/references/pipeline.md:121` 的 Intake 内建完与之冲突，改引 P-27；阶段表是依赖关系，不是创建时点。普通依赖可取真实返回 ID 预建、读回 parents、防重；明确须先核 T1 或先过独立 Gate 的，放行前不创建受限阶段，不能先建再让 worker 自停。`hermes-kanban-orchestration.md:91–93` 已给出例外，不重写。
+- `ai-coding-pipeline/references/spec-from-rfc.md:12,57,100` 将代码归给 Design、要求固定表格和补全内部调用；`ai-coding-pipeline/references/agent-handoff.md:84` 的“发明方案”未分内外。收窄为 RFC 讲取舍，SPEC 固定可验行为，Design 引用基线、给缺口及最小验证；保留决策追溯、公开接口、兼容与反例方法，表格仅为表达选项。授权路径内未冻结的函数组织等由开发者决定；只有需改契约、范围、显式冻结或授权才退回，不越界、不削弱断言。`document-layers.md` 已有分层，不另写手册。
 
-### 0.2 定点变更与交接
+### 0.2 规划方法按需用，不增加阶段（V-A-013、015）
 
-- canonical SKILL：只替换现行分流、角色/预算表与任务图；统一 Validate 是唯一完整验收规则。旧 Quick、旧主动推进、P-5/P-27 冲突 SOP 明确退役，保留事故事实，不全面重构其他 pitfalls。
-- references/pipeline、agent-handoff、hermes-kanban-orchestration、document-layers 同步图、模板和交接；Quick 机制与旧验证报告仅加退役标识/必要去冲突。10-004 三文档同步 §0 及历史范围，不新增编号。
-- 根 AGENTS 仅保留启用、路由、独立性及硬授权边界，详细规则引用 canonical skill；reviewer/tester 的必要角色说明一致。受保护 AGENTS/SOUL 由具审批通道的主控修改，本卡只读核对，不写补丁副本；本卡改对应 reviewer/tester README。principal/developer 既有职责无冲突则不动。
-- 本轮仅使用任务 allowlist，不改 Hermes、profile 配置/模型/工具/调度、业务/子模块或其他项目，不读写秘密，不执行旧 cache 同步/删除，不创建框架/永久测试 runner、额外任务或提交推送。
+- **事实归基线。** [design-baseline-reconciliation](../../../skills/infra/design-baseline-reconciliation/SKILL.md) §2–3a 已区分已验证、已有但缺证、测试不足、实现缺口与外部/生产缺口。沿入口追至实际消费者：已满足项移出待办；缺证先补证，不重写；真缺口才给路径、缺失行为与能区分错误实现的测试。保留其兼容追链和基线漂移案例，只引用，不派改写。
+- **变更影响归 `pipeline-doc-consistency/SKILL.md`。** 主技能阶段决策同步（335–378、P-6）既按失真判断又说任何决定都回补；一致性技能 62–66、377 又将多文档、决策条数变成派卡条件。主技能只保留何时暂停/续接，引用一致性方法：仅修会失真或遗漏的有效层，检查互引、历史与现行同词异义；未改变契约的细节留在下一阶段，管理性指针不触发语义重审。保留明确适用的 T1 只读先核与批准要求，复用 `references/t1-rfc-spec-release-gate.md` 的检查；旧专题复盘只取方法。中断与重派段（141、418 起）转引恢复规则，不按故障名称另定替代链。
+- **按需 Design Gate 归 `design-gate-audit/SKILL.md`。** 把 69 的“用户要求最小才查”改为审计时都问：是否必要、现有路径与权限能否实现、哪种错误会被验收抓住？保留 157–175 的计划工作与真实缺陷区分、可达性和副作用检查。31、190、214–223 的一律另卡、固定分审再汇总，与 `references/design-gate-checklist.md:130–135` 的原卡优先不一致；改引恢复规则。`design-gate-audit/references/review-budget-recovery.md` 只保留分面取证方法，不固定拆卡数。`design-gate-audit/references/production-activation-transition.md:7–11` 将旧双阶段父链换为现行独验引用，保留原生产专项的授权、隔离和停止条件，不外推到普通本地写入。
 
-### 0.3 Validate 与证据落点
+### 0.3 独验与恢复的分界（V-A-006–010、015–016）
 
-`yquantreviewer` 按同一 [统一 Validate](../../../skills/infra/ai-coding-pipeline/SKILL.md) 执行必要实际测试、消费者/反例/数据合理性和范围检查，独立于实现者，不改业务实现后自签。预算沿用 60m/1；principal 60m/1、developer 75m/1，tester 45m/1 仅旧链/专项，不改运行配置。任务预算按当前接口实际参数设置，body 不是 runtime 配置或授权替代品。
+**实现验收归[统一 Validate](../../../skills/infra/ai-coding-pipeline/SKILL.md#unified-validate)。** 在此补明：核实际作者而非卡号；对必要项查遗漏，对实际差异查无依据扩张。无需改变交付即可达标的是建议，不阻塞；必需项未验、真实未闭 blocker/major/minor 或契约冲突不得 PASS，不能用摘要覆盖反例。`pipeline.md:97` 只引此判据，不另定“无阻塞缺陷”。实现缺陷回 Implement 最小修复；对修后候选重新独立裁定，既有证据按原适用条件复用，补验受影响部分，旧 PASS 不转移。规划审查、作者自测、主控核对均不替代它。
 
-Kanban 为唯一状态源，summary/metadata 带候选 HEAD+工作树清单或 hash、命令/exit、覆盖/缺口；小任务只需结论和必要日志，复杂任务只一份验收报告＋原始证据，遵循既有 data 目录规则。不强制 state/body 镜像/全文 handoff/重复 Closeout。开发者自测不能代替独立验收；既有独立证据在候选/输入/依赖/条件仍适用时复用，变化补跑受影响部分。主控不第三遍全量跑，不因日志整理重复运行。预算中断先读落盘，只有登记缺失就补登记，不伪造 PASS。
+**中断不等于失败。** [worker-budget-recovery](../../../skills/infra/worker-budget-recovery/SKILL.md#current-rules) `worker-budget-recovery/SKILL.md` 维护中断分诊：以真实 run、在写者、实物、原生回执和剩余缺口为准。只缺登记就补登记；缺验证只续缺项；无新条件不重派或定时解锁。保留候选抽查和有界续批方法，收窄 56 的主控默认复跑。主技能 P-27b/28/30/31 与 Gate 的强制重建配方只作案例，转引此处；无有效裁定不放行。
 
-### 0.4 验证、风险与回退
+**确认缺陷才进入修复。** [yquant-kanban-repair-orchestration](../../../skills/infra/yquant-kanban-repair-orchestration/SKILL.md#current-rules) `yquant-kanban-repair-orchestration/SKILL.md` 维护失败证据保全、差量修复、原图能否续用和重派条件。把 350 与一致性技能 94 的同一规则合在这里：同一公开契约连续两轮窄修未闭，第三次前先汇总未闭项、共同根因与最小选项，与用户重新对齐，未确认不派修；不是按超时次数计。两恢复入口的“tester 非默认”、重复归档与拒绝规则改引主技能：tester 已退役，测试专项也归独立 reviewer；旧失败不清零。超时取证转预算入口，拒绝一律回[动作级规则](../../../skills/infra/ai-coding-pipeline/SKILL.md#action-scoped-refusal)，不得借恢复代做。
 
-按 SPEC V-A-001–011 实际运行受限 diff、git diff --check、相对链接/三文档一致性检查，并文字走查 Full、Light、原 Quick→Light/Full、只缺登记的中断、安全拒绝、旧链兼容。静态检查不冒充 worker 或业务 E2E；独立验收使用既有下游卡，不另建流水线。
+修复技能 38、232、446、448 起及 779 仍把旧图当操作指引。保留旧名、路径、锚点与案例证据，旧派发指令改为历史说明和现行入口；不整篇搬迁。以下均在 `yquant-kanban-repair-orchestration/references/`，只处理可独立读成新派工命令的段落：
 
-缺陷退回 Implement 最小修复后再独立 Validate；必须授权或验收未满足不能 done。已有预建下游不是 block 理由，不定时盲目 unblock。安全拒绝停止相关动作，不换工具绕行。配置常量/小型明确本地写入不自动升大工程，但 DB/schema、交易执行/配置、外发、调度、凭据等授权与写后读回不减。回退仅经主控明确决定并按本次路径归属恢复，不 reset/stash/checkout 清共享树、不覆盖其他人变更，也不重启 Quick 为新默认。
+- `replacement-verification-chain.md`、`over-engineered-contract-replacement.md`、`shared-dir-late-completion-and-scope-reconciliation.md`、`real-platform-acceptance-triage.md`：去掉新派 tester 或串行双验，预建回引 P-27；保留原反例、最小信号、范围归属与真实输入核验。
+- `fixed-command-micro-verify.md`、`goal-mode-terminal-failure-recovery.md`、`timeout-candidate-reconciliation.md`：不把固定命令数、另建交接或 tester 复跑当恢复条件，保留候选校准、未跟踪文件及过程证据限制。
+- `auto-decomposition-contamination.md`、`shared-dir-baseline-loss-and-worker-stop.md`：保留污染隔离、可信基线与依赖检查，替代链不强拆 RFC 与 SPEC 为两卡、不重启 Verify→Review。
+
+### 0.4 交付与反例（V-A-011、SPEC §0.1）
+
+主控核实三文档后，获授权的 `yquantprincipal` 仅改 `ai-coding-pipeline/SKILL.md`（主技能 408）。`yquantdeveloper` 的路径上限为 §0.1 的 pipeline、spec-from-rfc、agent-handoff 三份引用，§0.2 的一致性与 Gate 两份 SKILL.md、Gate 的预算与生产两份引用，以及 §0.3 的两份恢复 SKILL.md 和末尾列出的直接引用。仅改仍冲突或重复的段落，不要求改满。保留各技能 frontmatter name 与原检索入口，只合并适用条件和结论相同的规则。
+
+按各自开工前像核差量，尤其保留已有基线、一致性及其 MongoDB-first、Phase 3 引用修改和 EOF 残余；若同段漂移先核归属。范围外冲突只报主控；不碰模板、角色、profile、缓存、平台、业务或其他项目。回退须获准且只反向撤本次差量，不清共享树。
+
+两部分汇合后，由未参与任一部分写作的 `yquantreviewer` 对最终整体做一次统一 Validate（60m/1）。从主入口与旧名分别追至同一裁定，核三层互引、直接引用和有效条款，区分旧史与现行指令；对授权路径做 diff/status、`git diff --check`，按 Kanban 原规则记录 HEAD＋工作树清单或 hash、命令/exit、行为证据及缺口。以 SPEC §0.1 反例走查：参数写错应在原卡修、定向复验再独验，不生平台或新 Gate；交易配置常量无批准仍停，修后真实 minor 即使旧版全绿也退回。再核普通预建与先核后建、只缺登记与缺实测两对分支。沿用全部冻结与生产授权、阶段完成和受阻规则；不以改动数量验收，不以静态检查声称 worker 或业务 E2E。
 
 ### 0.5 V1.4 结构收敛事实记录
 
@@ -559,7 +565,8 @@ N/A（无代码变更，仅文档和 skill 内容修改）。
 
 ## 9. 版本修订说明
 
-- 当前版本：V1.4
-- 修订日期：2026-11-14
+- 当前版本：V1.5
+- 修订日期：2026-12-14
+- Changelog V1.5（2026-12-14）：§0 从现有规则定位必要增量，区分普通依赖与先核放行、角色写权限、独立验收和异常恢复；§0.5 与 §§1–7 保留历史。
 - 修订摘要：§0 落地 Full/Light、统一 Validate、真实依赖与最小证据；§§1–7 保留为非生效历史，旧 Quick/cache/命令配方不再指导新任务。
 - Changelog V1.4（2026-11-14）：新增 §0.5 八块历史迁移、实际行数与跨技能口径对齐的镜像事实记录；沿用 V1.3 契约，不改历史正文。

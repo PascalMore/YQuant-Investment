@@ -5,7 +5,7 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 
 # Design Gate Audit
 
-在 Full Flow 的 T2 Design 完成、T3 Implement 创建之前使用。本 skill 的目标是确认 Design 不只是“文件存在”，而是真正可由不同实现者无歧义地实现、可由测试者证伪，且没有越过阶段或生产边界。
+在 Full Flow 的 T2 Design 后按需使用，不新增默认阶段。明确要求先过 Gate 时，按 [P-27](../ai-coding-pipeline/SKILL.md#real-parent-ids) 放行后才建 T3。审计设计是否必要、可实现、可证伪，且没有越过阶段或生产边界。
 
 后续新任务的实现后验收统一为 Implement → 独立 Validate（`yquantreviewer`）→ 主控 Closeout；本文 Review 指规划阶段 Design Gate 审查时仍保留原名，不等同于额外的实现后阶段。必要测试专项也由独立于实现者的 `yquantreviewer` 承担；退役 tester 的历史证据保留，不向其派发新任务。
 
@@ -28,7 +28,7 @@ description: 在 Implement 前审计 RFC/SPEC/Design 的阶段边界、文件范
 3. 检查工作树中实现目录与测试目录的新文件；将其与允许范围逐项比对。
 4. 文档任务只应留下文档。伪代码、类型签名、fixture 示例可以写在 Markdown 中；可导入的 Python、配置和测试属于 Implement，除非任务明确授权。
 
-若发现越界 stub：停止 T3，创建一个仅清理的 Design-correction task。清理卡只能删除精确列出的越界产物、保留合法文档、运行静态范围检查；不得顺便实现功能。
+若发现越界 stub：停止 T3，先核归属和清理授权，按[差量修复](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)优先续原卡。仅清理精确获准的越界产物、保留合法文档、运行静态范围检查；不得顺便实现功能。
 
 ### 1a. 核验 canonical 路径与 Markdown 检查边界
 
@@ -58,7 +58,7 @@ Design Gate PASS 只证明该候选满足进入离线 Implement 的技术前置�
 4. 检查每个 Phase 内承诺的分支都仍可被实现和测试；不得把 SPEC 已承诺的分支悄然下沉到未来 Phase。
 5. 对每个 warning/reason code/source trace 条目确认稳定格式、顺序和可断言性；不得用模糊子串断言替代公开契约。
 
-发现冲突时，停止 T3，创建仅文档的 principal correction task，要求同步公式、tier、reason code、行为矩阵、fixture 预期和必要的 RFC/SPEC 文本。
+发现冲突时，停止 T3，按下文 REVISE 流程由 Principal 仅修文档，同步公式、tier、reason code、行为矩阵、fixture 预期和必要的 RFC/SPEC 文本。
 
 ### 2a. 简化设计后的语义单义化（防止“表简化、契约仍复杂”）
 
@@ -66,9 +66,9 @@ Design Gate PASS 只证明该候选满足进入离线 Implement 的技术前置�
 
 1. **每个失败类别只能有一种可测试结果。** 逐项区分：参数非法、无已物化记录、输入数据质量失败、完整性不足、查询筛选为空。每项必须冻结为唯一的异常/错误结果，或唯一的 empty + warning 结果；`error/empty`、`empty 或 warning` 一类措辞是契约冲突，必须先修文档。
 2. **稳定 token 与顺序必须落字。** 若使用 warnings/source trace，定义其 token、顺序、是否写入以及对应 BuildOutcome 状态；测试要断言这些值，不得让 Implement 自行选择错误类型或 warning 文案。
-3. **用户要求“最小实现”时，审计实现间接层。** 除最小 domain/repository/service/test 外，新 protocol、fake client、全量常量表、实时侦测、backfill、生产 adapter 或 facade 都必须有当前阶段的直接验收必要性；没有则移入明确标记的 Future Gate，且 T3 allowlist 禁止创建对应文件。
+3. **每次审计都问三件事。** 去掉该项还能满足当前要求与安全前提吗？沿[已核基线](../design-baseline-reconciliation/SKILL.md)的真实消费路径，在现有权限内能实现吗？哪一种错误实现会被哪条断言抓住？例如新增 protocol、fake client、backfill 或 facade，须说明复用或局部修改为何不足；不必要的移出本期范围。
 4. **完整性不得用百分比偷换。** 若正式横截面要求完整 universe，采用显式 `observed == expected` 等精确规则；期望集合若尚未经真实数据 Gate 验证，应由调用方/fixture 注入，不能硬编码成未经验证的生产常量。
-5. **verdict 自洽优先于摘要词。** Review 的 summary 写 `PASS`/`APPROVE` 不能覆盖 metadata 中任何未闭合 MINOR/MAJOR/BLOCKING。即使标为“observation”，只要它要求 Developer 在 error/empty、字段、顺序或公共行为上自行裁决，就是真实 finding；Gate 必须 `REVISE`，先创建窄范围 Principal 文档修订并重新独立审查。
+5. **verdict 自洽优先于摘要词。** Review 的 summary 写 `PASS`/`APPROVE` 不能覆盖 metadata 中任何未闭合 MINOR/MAJOR/BLOCKING。即使标为“observation”，只要它要求 Developer 在 error/empty、字段、顺序或公共行为上自行裁决，就是真实 finding；Gate 必须 `REVISE`，由 Principal 限域修订文档后重新独立审查。
 
 ### 2a-1. 文件级 delta 边界必须能到达决定行为的代码（防“授权写了但实现者无路可走”）
 
@@ -187,7 +187,7 @@ Design Gate 必须区分两类内容，避免出现“APPROVE 但仍列 MAJOR”
    - `now >= deadline`：仅根据缓存的最后状态裁决；分别覆盖 failure count 达阈值（一次 `failed`）与未达阈值（不得伪造 `failed`）。
 4. **测试断言必须与 docstring 同强度。** 若文本写“预算内绝不 failed”，断言必须为 `status == "starting"`，不能写 `{ "starting", "failed" }` 这样的防御性集合。遇到这种不一致，即使全套 pytest PASS，也应列为 Gate blocker。
 5. **以真实调用边界验证 cadence。** mock monotonic 时序应覆盖第六轮完成、sleep 到 deadline、deadline branch；不仅断言最终 JSON，还要断言 `_probe_round_*` 的调用次数和无额外 round。不得把底层 runner/subprocess 的原始调用数等同于业务 probe round：一个 round 可包含 health、PID、listener、cgroup 等多个子调用，失败路径也可能追加补偿检查。底层调用数如需覆盖，应单列为内部实现测试，不能承担“deadline 后无第 N+1 轮”的契约证明。报告中明确“轮次起点、最后允许完成时间、deadline observer”三个时间点。
-6. **超时实现只算候选，不算交付。** 若 Developer 因 iteration budget 耗尽、timeout、gave_up 或未形成 `kanban_complete` handoff，尽管共享目录已有改动或事后评论声称本地全绿，也不得作为 Gate PASS 依据。保留共享树、不做 reset/revert；新建严格 allowlist remediation card，要求复现 RED、在 round-level seam 建立精确 spy、再产生正式 GREEN handoff。随后必须新建独立 Validate，不复用旧链探索性 Verify/Review 的结论。
+6. **超时本身不裁决候选。** 保留共享树、不做 reset/revert；按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核实缺口，不以自报全绿放行。若证实轮次缺陷，可在 round-level seam 用精确 spy 对比修前 RED 和修后 GREEN。
 
 此类问题若被 Gate 发现：先用一个严格 allowlist 的 Design Correction 同步 cap/deadline/threshold 定义，再由 Developer 按 RED→GREEN 修复代码与测试；旧链探索性 Verify 即使 PASS 也不得作为后续正式放行依据。修正后需重新独立 Validate，生产 activation 始终另行授权。
 
@@ -215,12 +215,7 @@ Gate 建议将实现拆成多张卡时，除按职责和单文件行数拆分外
 
 当单张 T2 Review 因范围过大而 `blocked`、timeout 或耗尽 iteration budget 时，**不得**把状态、clean exit 或 worker 摘要当作 `APPROVE` / `REVISE` / `BLOCK`。先读取该卡的 run、summary/metadata、评论、父卡和任何 synthesis 卡的真实证据；无明确 verdict 时，T3 仍冻结。
 
-1. 保留原 blocked 卡作为审计轨迹，并用 comment 写明精确原因；不要无变化地重复同一预算与范围。
-2. 按独立验收面拆成 2–3 张 reviewer 卡（架构/只读路径与注入；schema/freshness/provider；写语义/Gate/文档闭合），每张要求 `PASS` 或 `FAIL`、`severity + file:line + 是否阻断 + 最小修正验收`，并只跑 scoped whitespace/static checks。
-3. 创建一个 synthesis reviewer 卡，以全部分段卡为 parents：任何 blocker FAIL 必须 `REVISE`；任何父卡无明确 PASS/FAIL 必须 `BLOCK`；仅当全部 PASS 且三层文档一致才可 `APPROVE`。
-4. `REVISE` 后仅创建严格 allowlist 的 principal Design Correction；修订完成后必须重新独立复审，不能复用旧 verdict。
-
-尤其要交叉核对：query 的只读承诺与真实 materialize/cache 分支、adapter 的现有 key model 与业务唯一键/多记录写入、provider-success 与 persistence-success 的区别、Cache Gate、dataclass 字段数与 provenance/序列化闭合，以及是否把改变 schema/路由的 OQ 不当推给 T3。详见 `references/review-budget-recovery.md`。
+按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)优先在原卡补缺，可[分面取证](references/review-budget-recovery.md)，不固定拆卡或另派汇总。确认缺陷再按[差量修复](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)交 Principal 限域修订并重新独立复审。
 
 ### Verdict 自洽性与下游隔离
 
@@ -228,7 +223,7 @@ Review 的状态、完成事件、`git diff --check` 或摘要中的 PASS/APPROV
 
 1. 尚有待修的 BLOCKING / MAJOR / MINOR 时，verdict 必须为 `FAIL` / `REVISE`，不得写“PASS/APPROVE with findings”。不影响 Gate 的观察只能标为 `NOTE`，且不得要求 T3 处理或改变契约。
 2. RFC、SPEC、Design 在签名、字段可选性、只读/写入路径、trace 或 Gate 语义上不一致，即为 Design Gate 失败；不得在 Implement body 中指定“以 Design 为准”或要求 developer 裁决。
-3. 任一分段审查 FAIL，synthesis 必须 REVISE；synthesis 必须读父卡正文及 metadata，而非只读 verdict 字段。
+3. 若已有分段证据，综合裁定须读正文及 metadata，不能只读 verdict 字段或忽略任何一面未闭的 FAIL。
 4. 修订仅限明确 allowlist 文档；对修后摘要必须取得新的独立审查结论，不要求为尚未执行且可绑定该候选的审查重复建卡。新的 clean verdict 前，Implement、Activation、真实 Provider/Mongo、DDL/DML、生产写入持续关闭。
 5. 对 `_materialize()` 等真实代码方法名，逐行对照当前调用点；不得把它泛化为“持久化”从而绕过 query 与显式 refresh 的副作用边界。
 
@@ -239,14 +234,10 @@ Observations from live Phase 3 Design cycle (2026-07-21): a Review card can comp
 Detection (must run before creating any T3 card off a Review parent):
 
 1. Read the Review card's full `summary`, `metadata`, `findings`, `comments`, and any attached synthesis card. If the verdict field says `APPROVE` / `PASS` while any item with severity MAJOR or BLOCKING appears in the findings and is not closed by this same iteration, treat as **broken verdict**.
-2. File a `kanban_comment` on the offending Review card citing the exact MAJOR `file:line` from its findings; do **not** relabel `result` manually — that falsifies audit history. The corrected card will appear later in the chain.
-3. Apply the canonical close-loop (NOT endless reviewer re-runs with the same body):
-   - Create exactly one narrowly-scoped `Design Correction` card: assignee=`yquantprincipal`, allowlist = the single affected Design file (or RFC/SPEC when cross-doc residual), `parents=[broken Review card]`. Body must quote the unresolved MAJORs by `file:line` extracted from the broken review's findings.
-   - Create exactly one fresh independent Review card with `parents=[correction card]`; it may be pre-created to wait on the real dependency. Require the full closure ledger and verdict self-consistency, not just a changed summary. The reviewer must be independent of the correction author and implementer; a fresh review of a changed candidate may use the existing reviewer profile and must produce its own evidence rather than inherit the old verdict.
-4. **先建 closure ledger，再发一次修订卡。** 对同一公开契约（例如 `source_trace`）的一个 Gate finding，不要逐轮只修一处文本差异。Orchestrator 必须先汇总 RFC、SPEC、Design、伪代码和测试矩阵的全部等价表示，形成一张修订清单：枚举值域、分隔符/序列化格式、成功与失败路径、warning/error token、trace 顺序、元数据互引与逐字断言。Principal correction 必须一次性统一该清单；独立 Review 的 body 也必须检查整张清单。这样避免“修完值域 → 再发现分隔符 → 再发现成功行”的无限窄循环。
-5. **以作者分离与新证据判定独立性，不以更换 profile 代替。** 正常、自洽的 REVISE 后，允许原 reviewer profile 在新卡复审已修订候选，不额外索要换人许可或修改 profile/model。若上一 verdict 本身自相矛盾，主控先机械核对完整 closure ledger，并要求新审查逐项闭合；确需额外审查者时说明具体缺口，不默认增设角色。禁止无候选变化重跑同一 body、沿用旧 PASS，或由修订作者自签通过。
-6. Two independent review passes total is legitimate when a sub-decision shifted under correction. A **third consecutive** very-narrow correction on the same Design with the same class of residual = operating on a moving target; stop and re-anchor with the user before creating further corrections.
-7. If the correction card itself crashes / times-out (clean `rc=0` exit with no `kanban_complete` or `kanban_block`, dispatcher `protocol_violation`), do not treat it as done. Annotate via `kanban_comment` and create a replacement correction card from the actual last successful planning parent — never re-use the crashed one.
+2. 按下文 REVISE 流程回源核验并在原 Review 卡以 `kanban_comment` 引用未闭 MAJOR 的 `file:line`，不得改写原 `result`。
+3. **先建 closure ledger。** 主控汇总同一公开契约（如 `source_trace`）在 RFC、SPEC、Design、伪代码和测试矩阵中的等价表示：枚举值域、分隔符/序列化格式、成功与失败路径、warning/error token、trace 顺序、元数据互引与逐字断言。`Design Correction` 由 `yquantprincipal` 一次统一清单，仅改获准的受影响文档。主控核对整张清单后交独立 Review 逐项核实。
+4. **独立性看实际作者和新证据。** 可沿用原 reviewer profile，但审查者须独立于修订者和实现者，不继承旧 PASS；确需额外审查者时说明具体缺口，不默认增设角色。
+5. 修订中断（如 `rc=0` 但未登记、`protocol_violation`、超时）保留 run 和评论，按上文中断分诊处理，不凭退出码认定完成。
 
 ### REVISE with cited findings (orchestrator-side)
 
@@ -254,19 +245,18 @@ A `REVISE` carrying `file:line` evidence is a claim, not a fact. Both unread dir
 
 1. **Open every cited artifact before acting.** Read the exact source lines, evidence JSON and run records the finding names, and confirm the quoted behavior actually holds there. If a cited “already verified sources” index turns out to hold only booleans, that is itself the finding — say so explicitly instead of inheriting the citation.
 2. **Record the verification on the verdict card.** One comment: what you opened, what it actually says, whether each finding holds, and the follow-up card ids. Later readers must be able to tell a confirmed gate from a contested one without replaying the session.
-3. **Close it in one pass.** Bind the complete closure ledger to one authorized correction and one independent review of the revised candidate. Inspect the existing graph first: reuse suitable held cards where supported, preserving every prior verdict and requiring a fresh run for the changed candidate. A blocked verdict is not a completed prerequisite; do not make its own correction wait for it to pass. Use the supported return path or, when replacement is necessary, cite the verdict and link the actual satisfied prerequisite. Do not alter history, bypass the review hold or duplicate Implement/Validate.
+3. **Close it in one pass.** 按[差量修复与窄修计数](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)核原图及用户确认：同一公开契约连续两轮窄修未闭，第三次前须获用户确认。将完整 ledger 绑定到授权修订与修后候选的独立复审，优先续原卡，保留旧裁定。仅原图不可续时替换受影响节点，引用原裁定并挂实际已满足的前置，不让修订等待被它解除的 blocked Gate，不绕过审查或重复建 Implement/Validate。
 4. **Reassess any effort estimate you already gave.** A pre-gate range is conditional on the consumer closure and test seams being feasible. After `REVISE`, identify which assumption changed and separate remaining design work from implementation and independent validation. If repeated findings invalidate the scope baseline, explicitly retire the old range and defer a replacement until the design closes; do not keep adding a small fixed surcharge to an unbounded estimate.
 
 ### Goal-judge failure containment for narrow document gates
 
 For a narrow RFC/SPEC/Design correction or read-only review with deterministic acceptance, default its Kanban card to **`goal_mode=false`**. A goal judge is useful for genuinely open-ended work, but it adds an infrastructure dependency and must not turn a bounded document correction into repeated retries after the worker has already produced testable evidence.
 
-If a `goal_mode=true` card has already written its allowed artifact and then `kanban_complete` repeatedly fails at the judge layer:
+If `kanban_complete` fails at the judge layer after a `goal_mode=true` correction or read-only Gate:
 
-1. Preserve the artifact and add one concise `kanban_comment` containing the exact changed paths, verification commands/results, and the judge error class. Do not burn the iteration budget on repeated completion attempts.
-2. Mark the card blocked with the infrastructure reason where the board permits it. A blocked/timed-out card remains **not done**; its worker self-report is never a pass verdict.
-3. Create one fresh, **non-goal-mode**, independent read-only verification/review card with a tight acceptance checklist. It must inspect the shared-tree artifacts and run its own scope/diff/static checks; it cannot inherit PASS from the failed card.
-4. Do not start T3 merely because the failed correction's files look right. Proceed only after the independent verification/review gives an explicit, self-consistent verdict and the orchestrator records its evidence. If that replacement card also cannot complete, surface the infrastructure blocker rather than recursively creating equivalent cards.
+1. 保留原件、回执与裁定，用 `kanban_comment` 记录候选路径、验证命令/结果和 judge 错误类别，不循环尝试完成。
+2. 按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核对同一候选。有效独立裁定和证据齐、仅缺登记时只补登记，不重跑。缺实测或裁定时只补缺项，作者自述不算裁定；无新条件不重派，能续原卡不替换。
+3. 基础设施确实阻止收尾时记录阻塞，不递归建卡。主控核实并登记自洽的独立放行结论前，T3 仍冻结。
 
 This is a bounded recovery pattern, not a waiver of role separation, production authorization, or a required Design Gate.
 
@@ -274,8 +264,8 @@ Why bounded cycles, not unbounded re-reviews:
 
 - Verdict self-consistency is a stronger signal than "the review ran". Re-running the same reviewer against the same body rarely produces new evidence.
 - A narrow correction card makes each unresolved residual **discoverable by `file:line`** in the audit trail — far easier to reference when the next design or the next operator needs to know "why was this changed?".
-- A fresh independent card on the corrected file cleanly supersedes the broken verdict; the old card stays in history as evidence for **why** the correction existed.
-- This pattern sits alongside `references/review-budget-recovery.md` (which handles the alternative case — review that ran out of budget without verdict, requiring fan-out by acceptance surface). Both replace unbounded reviewer churn with bounded, evidence-linked correction cycles.
+- A fresh independent verdict covers the corrected candidate; preserve the broken verdict as evidence for **why** the correction existed.
+- For budget exhaustion without a verdict, see the optional [分面取证方法](references/review-budget-recovery.md) above.
 
 ## 历史实现与最新冻结契约的漂移检查
 
@@ -284,7 +274,7 @@ Why bounded cycles, not unbounded re-reviews:
 1. 从最新三层文档提取不可协商的行为向量：capability 是 fail-stop/stub/real-mappable、字段必须恒为 `None` 还是允许填充、refresh 在各注入状态是否可 fetch/upsert、真实 Provider 是否允许注册/调用，以及 query 的写入禁令。
 2. 只读检查现有 domain object、stub/default payload、fixture、service 的 query/refresh 分支和已有测试断言；不能只看文档互引，也不能把旧 task 的 PASS 当作当前语义的证据。
 3. 若最新契约要求“字段恒 None”“writer 已注入仍 NotImplementedError”“不得 fetch/upsert”等安全收敛，而历史 stub/fixture、mapper 或 happy-path 仍允许相反行为，即判为**契约—实现漂移**。即使仅发生在 fake/mongomock 路径，也会误导后续实现和测试，属于 T3 前阻断项。
-4. 发现漂移时，**不要**创建泛化 T3 或重复旧 Implement。先创建 Principal-only correction card，同步 RFC/SPEC/Design 的代码 allowlist、禁止路径和可证伪验收；随后运行新的独立 Design Gate。仅在 Gate APPROVE 后，才创建最小 allowlist 的 developer repair → fresh 独立 Validate 链。
+4. 发现漂移时，**不要**创建泛化 T3 或重复旧 Implement。按上文 REVISE 流程由 Principal 同步 RFC/SPEC/Design 的代码 allowlist、禁止路径和可证伪验收，重新独立审查。仅在 Gate APPROVE 后，才推进最小 allowlist 的 developer repair → 修后独立 Validate。
 5. 纠正卡必须把用户授权的副作用边界写成代码级行为：例如未注入 writer 的异常、已注入但未实现的异常，以及两条路径的 fetch/upsert 调用数均为零；不得用“只对真实 Mongo 禁止”偷换为“fake/mongomock 可以写”。
 
 此检查特别适用于 capability 映射、fallback/stub、持久化状态机、Provider activation 和字段语义变更，可防止“旧离线实现先行、最新契约后置”导致的重复开发或安全边界回退。
@@ -299,12 +289,12 @@ Why bounded cycles, not unbounded re-reviews:
 4. **修订后的 provenance 也属于契约。** RFC/SPEC/Design 任一层版本改变后，重新检查三层 metadata、source-RFC/SPEC pointers 与 changelog。一个 Design 继续指向已修订前的 SPEC 版本，是阻断性漂移，不是文档装饰问题。
 5. **日期表示一旦被探测，必须贯穿同一轮的全部 validator。** 若入口通过样本探测 `YYYYMMDD` / `YYYY-MM-DD`（或其他等价表示），Design 必须列出该值传给 coverage、缺失值检查、候选日筛选、canary 排除、报告格式化的全部 callsite；不得允许其中某个 validator 静默回退到硬编码默认格式。独立 Validate 至少要做两套 main/CLI 等价的 injected/mongomock 测试：每套均放入一个缺失 `close` 的 canonical symbol，并断言它既进入 `close_missing` 又不进入 canary；同时确认原默认格式路径未退化。仅测 helper 的显式格式参数不足以证明 main 调用链正确。
 
-这些项任一不一致时，创建覆盖所有受影响 RFC/SPEC/Design 文件的单张 closure-ledger Principal 修订卡；其后重新独立 Gate。不可用多张零散修订把同一执行语义逐轮推给 Implement。
+这些项任一不一致时，由 Principal 按同一份 closure ledger 修正受影响层，再重新独立 Gate。不可用零散修订把同一执行语义逐轮推给 Implement。
 
 ## 失败处置
 
-- **越界 stub / 实现文件**：先清理卡，随后重新运行本审计。
-- **数值、tier、行为矩阵冲突**：派 principal 文档修正卡，不派 Implement。
+- **越界 stub / 实现文件**：按上文授权清理后重审。
+- **数值、tier、行为矩阵冲突**：由 Principal 限域修正，不派 Implement。
 - **生产副作用未获确认**：可继续推进仅 fake/noop 的实现；真实写入任务必须拆分为确认后的受控阶段。
 - **RFC/SPEC/Design 任一层不一致**：修正所有受影响层后重审，不可只把临时决定塞进 T3 body。
 

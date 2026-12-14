@@ -8,14 +8,7 @@
 
 ## 恢复链
 
-1. 保留原 blocked 卡并 comment 记录“范围/预算不足”的精确原因；不要原样盲重试。
-2. 将 review 按可独立验收面拆成 2–3 张 reviewer 卡：
-   - 架构、query-read-only、注入、文件矩阵；
-   - schema、provenance、freshness、Provider 事实；
-   - explicit refresh 写语义、授权 Gate、安全边界、文档闭合。
-3. 每张分段卡要求 `PASS` / `FAIL`，每项包含 `severity + file:line + 是否阻断 + 最小修正验收`；仅运行 scoped `git diff --check` 与最小静态检索。
-4. 创建 synthesis reviewer 卡，parents 指向所有分段卡：任一 blocker FAIL → `REVISE`；任一无明确 PASS/FAIL → `BLOCK`；仅全 PASS 且三层文档一致 → `APPROVE`。
-5. `REVISE` 后仅创建 scope-locked principal Design Correction；修订后必须重新独立复审，绝不复用旧 verdict。
+按[中断分诊](../../worker-budget-recovery/SKILL.md#current-rules)定位缺证。可按架构与只读注入、schema 与来源时效、显式写入与授权边界等分面取证；分面不是派卡单位。以限域 `git diff --check` 和静态检索记录每面结论、严重性、file:line、是否阻断与最小修正验收，交[原 Gate](../SKILL.md)综合裁定。
 
 ## 高价值事实交叉检查
 

@@ -53,12 +53,10 @@
 
 ## 四、换链与隔离
 
-```
-M1 最小文档(principal) → M2 实现(developer) → M3 验证(tester) → M4 审查(reviewer)
-```
+按[原图续用条件](../SKILL.md#current-rules)判断是否确需换链；以下隔离针对已确认失效的旧链。
 
-- 每张卡内联同一份短裁定并指向完整冻结文件；勿复制整份历史契约或日志，长上下文会遮蔽本卡唯一差分。创建后将 live body 与镜像逐字核对，不把文件写好等同看板已更新。
-- 先按阶段语义画必要边，再逐张创建并保留真实 ID；使用 `--idempotency-key <稳定业务阶段键>` 防中断重建出重复卡，仍须读回 scope 与 parents，命中去重不代表旧卡正文已正确。
+- 正文内联短裁定并指向冻结文件，不复制历史契约或日志。读回实际 body，不维护镜像。
+- 按 [P-27](../../ai-coding-pipeline/SKILL.md#real-parent-ids)核创建时点与依赖；可用 `--idempotency-key <稳定业务阶段键>` 防重复，命中去重仍要核 scope 与 parents。
 - 若旧卡仍在运行，先 `reclaim` 并确认终止，再冻结；旧链卡不删除：状态允许时 `kanban_block`（附替代链 id）；`todo` 状态下 `kanban_block` 会被 API 拒绝，改用 durable `kanban_comment` 写 “SUPERSEDED / DO NOT DISPATCH: replacement chain = …”。
 - 旧链若已 `blocked`，保持 blocked 并加 comment；不要为了让看板变绿而解除。
 - 旧链的 `todo` 后代依赖未完成父卡才不会被 promote；隔离时确认这一点仍然成立。
@@ -97,5 +95,5 @@ M1 最小文档(principal) → M2 实现(developer) → M3 验证(tester) → M4
 ## 七、边界
 
 - 简化不得越过已授权的生产边界：真实重启、真实冷启动、权限变更仍需单独授权。
-- 简化不等于跳过独立验证：Implement → Verify → Review 仍由不同角色承担，Verify 仍为只读独立运行。
+- 简化不等于跳过独验：保留本例只读约束，按[统一 Validate](../../ai-coding-pipeline/SKILL.md#unified-validate)裁定。
 - 简化后的实现仍要保留原有脚本/组件的既有职责（参数、命令、日志格式、失败语义），不能因为“简单”把别人的职责丢掉。

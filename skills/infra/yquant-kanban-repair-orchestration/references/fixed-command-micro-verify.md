@@ -6,16 +6,13 @@ Use this only when a read-only Implement reconciliation or independent Verify ha
 
 ## Preconditions
 
-1. Freeze each old auto-retrying card with `kanban_block(kind="transient")`; add a durable comment naming its timeout and replacement.
-2. Confirm by real commands: exact allowlist including untracked files, staged-empty status, `git diff --check`, compilation of new Python files, and the targeted test count.
-3. Preserve the old cards as audit history. Do not call them PASS and do not mutate/reset the shared tree.
-4. A regular Verify card may have a completed Design parent directly. Its body must explicitly say it verifies a timeout-resident **candidate artifact**, not a formally completed Implement card.
+Follow [interruption triage](../../worker-budget-recovery/SKILL.md#current-rules). Distinguish a timeout-resident **candidate artifact** from completed implementation. Preserve runs and actual receipts, including untracked and staged status; never reset the shared tree or bypass dependencies.
 
 ## Replacement design
 
-Create one tester-owned micro-card. Keep its body short enough to fit one response. It must require the tester's first response to run exactly these four kinds of checks:
+Scope continuation to missing evidence. Examples for an offline Python candidate, not a command quota or a new stage:
 
-1. Targeted pytest command (the same candidate test set, independently rerun).
+1. Targeted pytest selection for uncovered behavior.
 2. `git diff --check` plus syntax/compile checks for untracked new Python files.
 3. Exact seven-or-N path status audit plus staged audit.
 4. A short local static-assertion script for the critical prohibited dependencies/default injection path.
@@ -24,9 +21,7 @@ No document rereads, architecture restatement, broad repository scans, real cloc
 
 ## Verdict gate
 
-- **PASS** only if all four commands ran successfully and the tester records real test count, exact candidate scope, staged status, static-check count, and `production_injection=false` / zero side effects.
-- **FAIL** on any failed command, scope mismatch, prohibited dependency, or real-I/O behavior. Block with evidence; do not repair.
-- After PASS, create a separately assigned reviewer card. It still must report `open_blocker=0`, `open_major=0`, and `open_minor=0` before Closeout.
+Record actual test and static-check counts, candidate scope, staged status and evidence of `production_injection=false` / zero side effects. Preserve failed commands, scope mismatches, prohibited dependencies or real I/O; stop unsafe actions and do not repair during validation. Process checks alone do not establish behavior. Apply [unified Validate](../../ai-coding-pipeline/SKILL.md#unified-validate).
 
 ## Anti-patterns
 

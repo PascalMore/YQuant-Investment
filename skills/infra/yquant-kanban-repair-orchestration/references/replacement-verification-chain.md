@@ -4,19 +4,8 @@
 
 1. Read the failed Verify, its latest run, pending descendants and exact candidate artifacts before routing work. Preserve the failed run and its reports, handoff and reproduction cases; never overwrite FAIL with PASS.
 2. State the smallest remaining delta with failing inputs, expected results and exact code/test paths. If these paths exceed the latest stage allowlist, obtain the necessary scope decision first. A user-approved path-only addition for an existing behavior is not automatically a new architecture phase: update only the affected Design scope, preserve prior stage ownership, and propagate the new document identity. Escalate to contract reconciliation only if public semantics or cross-layer authority changes.
-3. Choose the gate carrier before creating tasks. Reuse the original blocked Verify as R2 only when it never passed, R1 evidence stays separate, acceptance semantics remain applicable and recurrence limits permit. Otherwise create a replacement Verify and preserve the old card. Fresh evidence does not require a fresh card ID.
-4. Complete the bounded Fix, then run fresh independent verification of the unchanged original reproduction cases plus the original affected acceptance matrix. Passing developer regressions alone cannot close independently demonstrated failures.
-5. Add Review only when the original flow requires it. Reuse a never-run pending Review when its scope remains applicable; change its body to identify the current verification round, report and candidate.
-
-```text
-Option A — same-card R2:
-completed implementation → bounded Fix → original Verify (R2) → existing pending Review
-                                         R1 evidence retained
-
-Option B — replacement gate:
-historical failed Verify remains blocked
-bounded Fix → fresh Verify card → required Review → Closeout
-```
+3. Apply [repair and reuse criteria](../SKILL.md#current-rules) before creating tasks. Keep R1 evidence separate. Fresh evidence does not require a fresh card ID.
+4. After the bounded fix, cover the unchanged original reproductions and affected acceptance matrix in [unified Validate](../../ai-coding-pipeline/SKILL.md#unified-validate). Passing developer regressions alone cannot close independently demonstrated failures. Separate Verify and Review below refer only to legacy dependencies.
 
 ## Same-card independent revalidation recipe
 
@@ -30,11 +19,7 @@ bounded Fix → fresh Verify card → required Review → Closeout
 
 ## Reuse a pending Review without a dispatch race
 
-1. Confirm the old Review is still `todo`, has no run, and its scope remains applicable.
-2. Add the fresh Verify as a parent before removing the failed Verify parent.
-3. Replace stale body references with the current candidate, actual Fix and fresh Verify. Do not remove unrelated valid dependencies for cosmetic graph cleanup.
-4. Read back the exact parents and body. The Review must stay gated until the fresh Verify passes.
-5. If the Review already ran or its acceptance scope changed, preserve its evidence and use a new Review instead.
+Legacy edge-swap example only: for a never-run, in-scope dependent, bind the valid new parent before retiring a failed one. Preserve unrelated dependencies and existing evidence. Read back the exact parents and body, including candidate and evidence pointers, and confirm the dependent stays gated. Do not add a second acceptance stage.
 
 An operator-completed activation is not a reason to replay service mutations. Preserve its approved-call evidence and narrow remaining workers to independent read-back before resuming them.
 
@@ -42,15 +27,15 @@ An operator-completed activation is not a reason to replay service mutations. Pr
 
 1. Keep previously proved findings CLOSED and retain the Verify PASS for its exact candidate and tested scope. Record newly reproduced defects in one closed/open ledger; revoke overall release, not historical facts. A passing suite and a new independent counterexample can both be valid because the suite may omit that lifecycle boundary.
 2. After the user approves the complete remaining delta, freeze the bounded candidate's source and test bytes plus a path/hash manifest before editing. Hashes alone cannot reconstruct an uncommitted test baseline for later diff or reverse controls. Keep copies outside collected test roots and never roll back the shared tree to perform a comparison.
-3. Create the necessary bounded Fix from the last completed implementation, then fresh Verify and Review gates. Do not make the blocked failed Review a hard parent of its own repair; that would prevent dispatch. Pre-create dependent gates with returned real IDs so completion can advance the chain without another user prompt.
-4. Reuse a never-run production or Closeout card when its authorized action and scope are unchanged. Run `hermes kanban link <fresh-review> <pending-card>`, read back that both dependencies are present, then `hermes kanban unlink <failed-review> <pending-card>` and read back the final edge set. Replace its body mirror's stale report/candidate pointers without broadening the production action.
+3. Do not make a blocked validator the hard parent of its own repair. Follow [P-27](../../ai-coding-pipeline/SKILL.md#real-parent-ids) for creation timing and dependency checks.
+4. For a reusable pending node, link the valid new dependency and read back both edges before retiring the obsolete edge. Verify the final parents and candidate pointers without broadening production scope.
 5. Preserve any explicit operator HOLD while changing dependencies. An upstream APPROVE does not supply missing production-window facts or authorize execution automatically. Confirm the card remains blocked, later production edges remain unchanged, and the failed Review retains its evidence and no-rerun note.
 
 ## Reuse full Verify evidence without weakening independent Review
 
-1. Have the independent tester execute the original counterexamples, lifecycle controls and the final affected regression matrix after the last relevant edit. Record exact selectors, native exits, log hashes and source/test/contract identities.
-2. Before reusing that run, compare the current candidate and relevant execution prerequisites with the recorded identities. Read the raw logs, not only the handoff summary; keep overlapping batches and expected-failure controls separate.
-3. Let the reviewer independently execute the original failures plus small controls chosen from uncovered boundaries. Reuse the tester's full matrix only while it still applies, and label execution ownership explicitly. A collection/import error is not a behavioral RED; preserve it, correct only the invocation or fixture preparation, then obtain a real assertion result.
+1. Bind original counterexamples, lifecycle controls and affected regressions to exact selectors, native exits, log hashes and source/test/contract identities.
+2. Before reuse, compare the current candidate and relevant execution prerequisites with those identities. Read raw logs, not only summaries; keep overlapping batches and expected-failure controls separate.
+3. The independent reviewer covers gaps and uncovered boundaries, identifying actual execution owners. A collection/import error is not a behavioral RED; preserve it, correct only the invocation or fixture preparation, then obtain a real assertion result.
 4. If same-basename evidence modules collide during pytest collection, run the relevant evidence selection with `--import-mode=importlib` and a new log/basetemp. Do not edit old reproduction files, remove caches or change production behavior to fix test-module identity.
 5. A new counterexample revokes overall release, not already proved facts. Consolidate the remaining closed/open ledger and repair only the approved delta; do not reimplement closed findings or repeat a full suite without a relevant change.
 
@@ -104,7 +89,7 @@ This catches target-code-wide writeback that contaminates unrelated rows.
 Separate:
 
 1. **Delivered**: the exact code/rule/configuration delta now exists.
-2. **Evidence**: actual developer, fresh Verify and required Review results for that candidate.
+2. **Evidence**: developer checks and the independent Validate verdict for that candidate, with actual authors.
 3. **Production status**: which real OCR, database, service or rollout actions were executed, with read-back; what remains untested.
 
 Aggregate positive assertions, links and expected-failure controls separately. Do not call a failed RED assertion a positive PASS or double-count reruns as new coverage. Offline gates do not imply production activation or a cold-boot test.

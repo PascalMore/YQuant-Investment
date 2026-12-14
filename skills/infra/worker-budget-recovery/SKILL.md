@@ -14,9 +14,9 @@ metadata:
 ## 当前规则优先（2026-11-14） <a id="current-rules"></a>
 
 - 本技能及原有 `references/` 的唯一维护源为项目 `skills/infra/worker-budget-recovery/`，frontmatter name 不变，不保留 profile 同名副本；修复链配套见项目 [yquant-kanban-repair-orchestration](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)。
-- 后续新任务服从 [AI Coding Pipeline 统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)：仅 Full / Light，独立 `yquantreviewer` 同时负责测试、消费者/反例审查和裁定，tester 非默认；Full 仍有 RFC/SPEC、Design 两阶段及三份独立文件。下文及 references 的 Verify/Review 旧称与分离链仅保留旧任务兼容，不默认新增阶段。
-- 新任务的目标、范围、计划、负责人、依赖、进度、状态与交接摘要只在 Kanban，不创建或维护 `data/tasks/`、正文镜像、逐卡全文 handoff 或重复 Closeout 报告。下文及 references 中这些强制存档步骤仅属旧任务兼容，非新任务指令；原失败与历史证据不删除、不改判。小任务 Kanban 结论与必要日志，复杂任务一份验收报告及原始证据；目录按目标项目 AGENTS，YQuant 为 `data/reports/YYYY-MM-DD-short-topic/`。当前 profile scratch 仅临时探针/中间文件，不作第二状态源。
-- 保留“先核实物与证据、只恢复剩余 delta”的方法；只缺登记则复用仍适用证据，真实验收缺口不得补写 PASS。使用原生 `kanban_*` 工具优先，状态写后读回精确目标；旧命令、配置/模型/认证/生产恢复示例不授予本卡或未来任务权限，卡面与 runtime 均须允许。拒绝恢复统一引用 [动作级拒绝恢复](../ai-coding-pipeline/SKILL.md#action-scoped-refusal)与[任务书命令边界](../ai-coding-pipeline/SKILL.md#command-boundaries)：可选拒绝省略后继续独立已授权工作，必需验收缺口不 done；不覆盖工具停止要求、不等价重放、不自动接管。
+- 新任务编排和归档见[主技能](../ai-coding-pipeline/SKILL.md)，测试专项同归[统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)。下文及 references 的退役 tester、Verify/Review 分离链和镜像归档仅供旧任务追溯，原失败与证据不删除、不改判。
+- 中断不证明缺陷。核真实 run、在写者、候选、原生回执和剩余缺口：证据与有效裁定齐才补登记；缺实测或裁定只续缺项，未裁定不放行。无新条件不重派、不定时解锁；确认缺陷才转[差量修复](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)。
+- 优先原生 `kanban_*`，写后读回精确目标；旧命令及配置、认证、生产示例不授权。卡面与 runtime 均须允许，遵循[命令边界](../ai-coding-pipeline/SKILL.md#command-boundaries)和[动作级拒绝](../ai-coding-pipeline/SKILL.md#action-scoped-refusal)，不得借恢复代做。
 - `kanban-orchestrator` / `kanban-worker` 保留为原生技能名称引用，按实际发现加载；`kanban-verification` 为主控 profile-local 配套，不假定 worker 可见。新任务必需规则以内联卡面及本项目现行契约为准，不伪造项目内路径、不为发现限制迁入第三个技能。
 
 ## When to Use
@@ -52,8 +52,8 @@ metadata:
 | 证据目录 README 列出的文件**实际并不存在** | worker 常在预算耗尽前写下 README，列出计划中的 N 个证据文件却没来得及生成。收窄续接前先 `search_files`/目录列举逐个确认哪些真实存在，并在正文里点名「README 列出的 X/Y/Z 尚不存在」；禁止报告引用不存在的文件，也禁止 worker 声称已生成。要么允许补齐（重跑一次已获准的只读离线命令并重定向落盘），要么按实际落盘内容改写 README 并在报告中说明证据位置——不允许两边都留成互相矛盾的表述。 |
 | 预算耗尽，仅缺报告或有限检查 | 原地收窄同卡 body：已完成项、唯一剩余 delta、可执行命令、明确终止条件与交接预算；不要从最初范围再跑一遍。 |
 | worker 因原定必需测试或取证尚未完成而登记 needs_input，但没有新决策、契约冲突、安全拒绝或不可用前提 | 先核最新 run、完整缺项和现有测试，确认这些工作仍在原 allowlist/授权内，再在原卡明确恢复执行：补最小测试与受影响 GREEN、固定候选、更新唯一报告、完成后才释放独立验收。原任务书已完整且无冲突时用短 comment 澄清；需要改变现行范围或删除相反指令时才 edit 并完整读回。不得把“还有测试要写”当成人类输入缺失、重建任务图或转嫁给只读验收者；预算将尽仍未闭合则保存真实检查点，不能提前 done。 |
-| **实现已落盘且可用，但卡未收尾（无报告/无 complete）** | 先由主控**独立核验候选**（编译、回归全绿、契约形状、候选哈希、行数），再把续接正文写成「已落盘内容 + 唯一剩余 delta + 禁做事项」；明确写出“不得重写已实现部分”。这样续接 worker 只需做增量，不必重建。 |
-| 墙钟超时（`elapsed ... > limit ...`），候选已落盘但修复后测试/交接未完成 | 先核对最新 run 和精确 PID，确认没有新 worker 同时写共享树；主控运行原卡冻结回归并保存候选哈希。若全绿，将同卡收窄为“核对哈希 → 固定测试与 scoped diff → comment/complete”，禁止重读全模块或重写实现，再恢复。保留原超时 run 和既有下游独立 Verify；主控校准只用于选择恢复路径，不是 Tester 验收。 |
+| **实现已落盘且可用，但卡未收尾（无报告/无 complete）** | 主控核候选身份、契约和已有编译/回归回执；需续接时写明已落盘内容、剩余 delta 和禁做事项，不重写已实现部分。 |
+| 墙钟超时（`elapsed ... > limit ...`），候选已落盘但修复后测试/交接未完成 | 对齐最新 run、PID，排除并发写者，核候选哈希、scoped diff 与修后原生回执。仅对真实缺口由相应角色在原授权内同卡补验，不默认由主控复跑。保留超时 run 与下游独验，主控校准不是裁定。 |
 | 墙钟超时，**已落盘产物完好**（语法/编译通过、diff 在 allowlist 内、缺的是文档/交接/测试收尾） | 超时 ≠ 工作失败。先由主控**独立核验产物**（`git status --short --untracked-files=all`、scoped diff、语法/编译、交付物是否落盘），再用**steer comment** 把重试拉成“续做”而不是“重做”：逐条列出已改文件、已核验事实与其产出命令、已确认的实现要点（防止重写正确代码）、以及唯一剩余 delta。**不重建卡、不换 assignee、不改范围**。dispatcher 自动重试产生的新 run 是“继续”不是“重新开始”——两者对用户的表述不同，不要合并成一句“已重启”。 |
 | 墙钟超时，**产物残缺**（缺关键实现文件、测试未跑、交付物不存在） | 这才是真正的未完成。按真实产物重建卡正文：把已核实的只读结论内联（基线测试计数/exit、API 白名单、模板结构）并标注核实者，**显式禁止 worker 重跑这些核实**；给定向读取次数上限；写明墙钟纪律与“交接优先于完美交付”。重建的是同一张卡的范围，不扩大。 |
 | 同一卡收窄后再次超时，仍仅留下测试或少量候选，主体实现缺失 | 停止原样解锁整包任务；按真实产物拆出可独立验证的下层实现，原卡原地收窄为集成与完整收口。先创建下层卡，再将其真实ID设为原卡parent，更新原卡正文并读回，最后恢复原卡；下层未done时原卡应为todo，既有Verify/Review仍串接原卡。复用已落盘测试，不再从基线探索或重写测试开始；拆分只是调度恢复，不代表工程通过。 |

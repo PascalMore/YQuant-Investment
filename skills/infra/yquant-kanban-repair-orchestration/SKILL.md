@@ -23,10 +23,10 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 ## 当前规则优先（2026-11-14） <a id="current-rules"></a>
 
 - 本技能及原有 `references/` 的唯一维护源为项目 `skills/infra/yquant-kanban-repair-orchestration/`；不维护 profile 同名副本，frontmatter name 不变。
-- 后续新任务服从 [AI Coding Pipeline 现行契约](../ai-coding-pipeline/SKILL.md#unified-validate)：Full / Light 共用独立 `yquantreviewer` Validate（测试、消费者/反例审查与裁定），tester 非默认；Full 保留 RFC/SPEC、Design 两阶段及三份独立文件。修复沿已有图闭合，不因恢复默认新增 Verify→Review、设计或 Closeout worker。
-- 新任务的目标、范围、计划、负责人、依赖、进度、状态与交接摘要只在 Kanban；不创建或维护 `data/tasks/`、任务正文镜像、逐卡全文 handoff 或重复 Closeout 报告。小任务用 Kanban 结论及必要日志，复杂任务一份正式验收报告与原始证据；目录遵循目标项目 AGENTS，YQuant 为 `data/reports/YYYY-MM-DD-short-topic/`，临时探针/中间文件仅用当前 profile scratch，不作第二状态源。
-- 下文及 `references/` 中的 Quick、分离 Verify→Review、tester 默认验收、强制正文/交接镜像与独立 Closeout 卡均仅属旧任务兼容或原事故记录，不对新任务生效；原失败结论、file:line、报告与证据保留，不据旧配方批量迁移历史或新增门禁。仅缺登记时复用适用证据，不重跑；真实缺陷仍须最小修复与新候选的独立 Validate。
-- 下文历史中的配置/模型/认证操作、外部通知订阅、生产写入及 SQLite 兜底不构成本次或今后任务授权；须同时满足明确卡面授权与 runtime 限制。看板优先使用原生 `kanban_*` 工具；拒绝恢复统一遵循 [动作级拒绝恢复](../ai-coding-pipeline/SKILL.md#action-scoped-refusal)与[任务书命令边界](../ai-coding-pipeline/SKILL.md#command-boundaries)。可选动作记 `NOT_EXECUTED/OMITTED` 后只继续独立已授权工作，不自动主控接管；必需验收受阻则 block 依赖分支，同卡必需项未齐不 done。工具要求等待/不得替代、人类拒绝或 hardline/deny 不可覆盖，不换形态等价重放。旧卡失败与偏离保留，不追认或静默解锁。历史凭据注入示例服从当前凭据工具与项目边界，不复制秘密。
+- 编排与归档见[主技能](../ai-coding-pipeline/SKILL.md)，测试专项同归[统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)。下文及 references 中 Quick、退役 tester、分离 Verify→Review、镜像归档和独立 Closeout 卡仅供追溯旧任务，不迁移、改判或重放。
+- 超时、漏交接、缺实测先做[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)。确认缺陷才修：保留原 run、失败结论、file:line、反例和原始回执，按归属只修授权内未闭差量。原卡能绑定新候选、保留旧证据、维持独立性和有效依赖时优先续用；污染或依赖冲突等确使原图不可续，才替换受影响节点，按 [P-27](../ai-coding-pipeline/SKILL.md#real-parent-ids)核创建时点和依赖。修后交独立裁定。
+- 同一公开契约连续两轮窄修仍未闭合，第三次前汇总未闭项、共同根因和最小选项，与用户重新对齐；未确认不派修。按实际窄修轮次，不按超时次数计。
+- 优先原生 `kanban_*`；历史配置、凭据、生产和 SQLite 示例不授权，卡面与 runtime 均须允许，不复制秘密。遵循[命令边界](../ai-coding-pipeline/SKILL.md#command-boundaries)和[动作级拒绝](../ai-coding-pipeline/SKILL.md#action-scoped-refusal)，不得借恢复代做。
 - 配套 [worker-budget-recovery](../worker-budget-recovery/SKILL.md#current-rules)同为项目源。下文点名的 `yquant-agent-operations` 是主控 profile-local 配套，不假定 worker 可见；新任务所需边界应内联卡面或引用本项目现行契约，不为此迁入第三个技能。
 
 ## 恢复方法与旧任务兼容参考
@@ -35,7 +35,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 > 用户中途裁定某能力或历史回放移出本期目标时，按 `references/scope-scission-cascade.md` 核实裁定、同步受影响的现行契约并续接原独立门禁；不自动追加专用 scope 卡、master Re-baseline 或重复验收链。重点核对正文与卡面真正撤销了哪些要求、哪些安全义务仍保留。
 
-> 若严格 allowlist 修复卡被 auto-decomposer 擅自改派、重写 body、拆子卡或在共享树创建未追踪 `handoff/`，按 `references/auto-decomposition-contamination.md` 先止损、保全现场，并用可信上游 parent 重建源码实物驱动的 Verify → Review；不得把被污染 root 或其 child 当作通过依据。
+> 若严格 allowlist 修复卡被 auto-decomposer 擅自改派、重写 body、拆子卡或在共享树创建未追踪 `handoff/`，按[污染隔离](references/auto-decomposition-contamination.md)先止损、保全现场，核可信上游 parent 与源码实物；不得把被污染 root 或其 child 当作通过依据。
 
 > 研究类产出（多窗口汇总表、风险判定重算、指标载体）没有代码 bug 要修，只有一份产物要证明它对，因此**不需要完整修复链**。这类任务的验收角色分工、对拍基准生成规则、检查项数量控制与旧清单退役映射，按 `references/research-output-verification-role-split.md` 执行：由独立于实现者的 `yquantreviewer` 单角色承担统一 Validate（测试验证、消费者/反例审查与通过/退回裁定）；同一阶段内仅在「改了多层契约文档 **且** 涉交易/风控语义」时检查契约文档与实现/报告三处一致性及 diff 范围，技能文档修订与纯数值研究均不触发该专项检查，不另开复审角色或阶段。
 
@@ -193,7 +193,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 
 ## Timeout / iteration-budget 耗尽的恢复协议
 
-`timed_out`、`Iteration budget exhausted` 或 dispatcher reclaim **不是实现失败结论，也不是通过结论**。在创建重试或替代链前，Orchestrator 必须做一次当前树的证据校准：
+中断一律先按[预算恢复](../worker-budget-recovery/SKILL.md#current-rules)分诊。本节旧超时案例只用于定位实物、竞态和错误归属；其中复跑、冻结、换卡和重建指令仅描述历史处置，不是当前操作步骤。
 
 1. 先用 `kanban_show` 核当前 `task.status/current_run_id/completed_at`，再读 runs 的 outcome、error、metadata 与事件时间线。若任务已 `done`、有效 run 已 `completed` 且无新 run，随后到达的 timeout 或 `retry_status=ready` 只是迟到事件，不 block/unblock、不重跑实现、不另建恢复卡；继续核既有独立验收，其 PASS/REVISE 单独裁定。只有当前确有未完成 run 或新 retry 时才进入后续恢复步骤。**注意 dispatcher 竞态：timeout 通知到达时，dispatcher 可能已自动 claim 一个新 run。** 若新 run 只是对同一宽任务的 unchanged replay，先按受支持接口冻结该重复执行，再做盘点；不要让第二个 worker 在未校准候选产物和失败原因前继续修改共享树。
 2. 对共享工作树执行只读盘点：`git status --short --untracked-files=all`、path-filtered `git diff --stat` / `git diff --check`、候选文件存在性；必要时检查 worker PID 是否仍存活。不得 reset/stash/clean。
@@ -229,7 +229,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 - 工作树不包含超时卡的任何改动 → 这属于 *handoff gap*，不是“部分实现”，按“timeout/gave_up 卡 ≠ 实现缺失”段重跑校准；
 - 超时由 worker 崩溃引起，而非模型迭代耗尽 → 先修崩溃，不要再开新卡。
 
-本模式补充 `references/fixed-command-micro-verify.md`（候选已完整落盘、只需 tester 判定）和 “Verify-FAIL recovery” 链（候选不合格需要新修）；本模式处理“候选部分到位、单次窄 Fix 收尾”的中间情形。
+本模式处理已证实的局部缺陷；仅缺验证时参考[定向取证](references/fixed-command-micro-verify.md)，不要因中断推定需要 Fix。
 
 ### 运行时长上限截断（`elapsed Ns > limit`）不是 iteration-budget 耗尽
 
@@ -281,7 +281,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 1. `git log --oneline -5 -- <allowlist 文件>`：候选实现可能已被 auto-commit（如 277752e）完整提交，diff 早已不在工作树；
 2. **实跑原卡冻结回归命令**：对原卡所列测试文件执行 pytest，得到 165 passed 全绿。
 
-若校准后全绿 → 这是**交接缺口（handoff gap）不是实现缺口**：直接创建 Verify → Review 链验证既有 commit（Verify body 明确"验证已落地 commit，非重新实现"），**不要创建 Fix-N 重建链**，避免重复实现与重复建卡。只有校准后确实存在可复现失败，才进入 Fix-N 路径。
+校准全绿不等于已独验。先核既有 commit 与回执适用性，按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)只续缺项，不重复实现与建卡。只有确实存在可复现缺陷才进入 Fix-N 路径。
 
 ## 严格 allowlist 漏项：公共契约迁移影响既有回归
 
@@ -347,7 +347,7 @@ worker 因 body 自相矛盾而 `needs_input` block 不是 worker 缺陷，是�
 1. 从真实 public 消费入口沿调用链列出守卫顺序，逐项记录前提、稳定错误码、状态变更与末端副作用；把预期失败点与实际首次失败点对齐。异步发送须证明真实 permit 被调用，分别记录调用、handoff 和首次 poll 计数；入口早返或新候选拒绝不能证明已有在途许可被撤销。
 2. 在测试叶内先证明合法中间态确实建立，再注入目标异常。例如 Ready 需有真实非零 reservation、有效 owner/generation 和原签名绑定；不得清预占、填零账本、回拨版本、伪造 owner、手设 stop 或 mock 整条 native 成功路径来凑到后置分支。
 3. 若前置不变量与目标场景结构性冲突，保留精确失败及源码谓词；没有分支级证据时只称“存在阻断前提”，不要把同名错误码断定为唯一触发点。现金归因、Ready 前提拒绝和末端发送拦截分别取证，不交叉外推；精确前置拒绝不自动满足原后置识别契约。
-4. 只有维持既有验收语义的测试修正才在原 allowlist 内继续。若要改变成功标准，先列 closure ledger：已闭合、仍开放、旧证据适用性、新旧预期与最小边界；同一公开契约进入第三次连续窄修订前先向用户重锚，未确认不改口径、不派发。
+4. 只有维持既有验收语义的测试修正才在原 allowlist 内继续。若要改变成功标准，先列 closure ledger：已闭合、仍开放、旧证据适用性、新旧预期与最小边界；按[当前规则](#current-rules)重新对齐，未确认不改口径。
 5. 对 Unknown、tombstone、晚到成交等保留义务，先经原 submit/取消/成交消费路径建立非空记录与预占，再注入账户失败并走原拒绝入口，逐项比较完整 record、身份、数量、预占、tombstone 与账本；空集合相等或手插状态不构成覆盖。另经原晚 fill 消费路径证明有效增量只记一次、重复 delta 为零、仅已证实成交释放相应剩余预占，stop 与预算参数仍保持；不要把“拒绝时保留”误写成“后续合法成交也永不释放”。Unknown 保留与 partial 晚 fill 若来自独立 fixture 分支，明确分列，不宣称已覆盖 Unknown 本身收到晚 fill；只有契约要求联通二者时才补同一状态链。复用旧证据须有 exact selector、原生结果及最终候选适用性，开发自测不能替代独立 Validate。
 6. 核实确认工具的真实答复后才写“用户已批准”：使用 `clarify` 时检查 `outcome=submitted`、对应 response 的 `status=answered` 与实际 `user_response`。只有“已提问”提示、落盘路径、取消或超时不构成同意；需要时读取原始结果，但不得从助手摘要或已写入卡面的批准叙述反向证明授权。没有有效答复则保持原边界；合法的工具内用户回答无需再索取一条重复聊天确认。
 
@@ -443,11 +443,11 @@ Verify 因「缺外部凭据/缺会话」被 block 时：
 5. **三层文档用取代式新版本**：旧裁定被新裁定替代时，新增版本行并在正文写明"本节取代上一版路径方案"，旧版本行保留为历史；同一契约不允许同时有两个生效版本。同步范围只限路径、文件清单与守卫，不动业务语义。
 6. **目录迁移不等于重新执行**：已生成的报告、复现命令原文与结论逐字保留，不因移动重跑、改写或覆盖；只有新生成的报告才使用新路径。
 7. **路径守卫随新根收紧**：CLI 只接受实例根的**直接子目录**，拒绝更深嵌套、根外目录与 symlink 逃逸；测试要把被否位置写成负例，并保持原用例数不变。
-8. 迁移类的纯路径重组按 Light Flow（Developer Implement → 独立 Tester Verify → Closeout）执行，不因文件数量启动 RFC/SPEC/Design；Verify 独立复跑冻结回归并核对受保护 hash。
+8. 纯路径重组按[主技能](../ai-coding-pipeline/SKILL.md)分流，不按文件数升级；独验核冻结回归与受保护 hash。
 
 ## 标准替代任务图
 
-先确定原流程要求，再选择最小替代链。Quick/Light Flow 中根因明确、未改变公开契约且位于既有 allowlist 的修复，采用 `Fix-N → 独立 Verify-N → Closeout 自审`；下图适用于原流程已要求独立 Review 的情况。不要把修复图当作自动升级 Full Flow 的依据。
+以下仅为旧 Verify/Review 双阶段事故图，不是新任务派工模板。现行见[差量修复](#current-rules)和[统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)。
 
 ```text
 已冻结旧 Verify (historical evidence)
@@ -458,12 +458,7 @@ Verify 因「缺外部凭据/缺会话」被 block 时：
                                          └── Closeout (orchestrator)
 ```
 
-创建卡片时：
-- Fix-N 父任务为最后一个已完成、且包含待修契约的实现/修复卡。
-- Verify-N 父任务为 Fix-N；Review-N 父任务为 Verify-N。
-- 全部使用共享项目目录、严格 allowlist、明确禁止生产副作用。
-- 新 Verify body 必须写出旧失败的最小可复现数据矩阵和严格期望值。
-- 每张新卡创建后立即 `hermes kanban notify-subscribe <task-id> --platform <平台> --chat-id <会话ID> --delivery-mode wake` 绑定当前会话来源；完成/阻塞回传事件驱动交接，不轮询。
+旧图中的 Fix-N、Verify-N、Review-N 和通知订阅仅记录历史依赖与回传方式，不授权订阅。可复用的是共享项目目录内的严格 allowlist、禁止生产副作用、旧失败的最小复现数据与精确期望。
 
 ## 文档门禁失败时的替代链
 
@@ -471,11 +466,9 @@ Verify 因「缺外部凭据/缺会话」被 block 时：
 
 1. 用源文件与精确行号复核冲突，而不是只采信 worker 摘要；扫描主文档中所有重复表/章节，不能只修首次发现的一处。
 2. 将正在运行的 Implement 置为 `dependency` block，理由明确为“文档门禁失败，禁止对矛盾契约编码”；同时核对其尚未留下越界代码 diff。
-3. 创建 Principal 文档修正卡：RFC、SPEC、Design 各自独立或逐层修正既有三件套。验收必须要求主正文与 amendment 零冲突、关键词扫描覆盖旧表述、给出最终 code allowlist。
-4. 已被阻断的 Implement **不能解除后复用**。创建 replacement Implement → fresh Verify → fresh Review；Verify 先确认前置文档存在且旧冲突文本消失，再测代码。
-5. **不要把 `blocked`、`timed_out` 或 `gave_up` 误当作旧卡的终态。** Kanban 在 parent link 被补齐、parent 随后完成或 dispatcher 重新计算 ready 后，旧卡可能再次 `promote/claim`，甚至在先前显示 retries exhausted 后产生新的 completed run。每次收到旧卡状态通知都必须重新 `kanban_show`：核对最新 run 的开始时间是否晚于 document gate，并重查实际 diff 和测试证据。若旧卡确实在门禁通过后完成，仍不得跳过 replacement 链；由 replacement Implement 仅做 **path-filtered reconciliation**，把它作为候选产物重新归属，不得重复编码或直接放行。
-6. replacement Implement 的正文必须显式禁止 `git reset`、`git stash`、`git clean`。共享 `dir` 中历史 worker 的暂存或清理操作属于流程违规；替代 Verify 只能用当前工作树、路径过滤 diff 和可重跑测试重建证据。
-7. Closeout 只能依赖 replacement Final Review。若旧 Closeout 因既有 parent 已 done 自动启动，立即 block；创建 replacement Closeout 或追加真实 Final Review parent。不要以旧 blocked Review 作为新链 parent，避免依赖死锁。
+3. 由 Principal 修正[受影响层](../pipeline-doc-consistency/SKILL.md)，核主正文与 amendment 零冲突、旧表述及最终 code allowlist；取得所需放行后按[当前规则](#current-rules)续接。
+4. `blocked`、`timed_out` 或 `gave_up` 后仍可能因 parent 更新再次 promote/claim。收到通知核最新 run 是否在门禁放行后启动，按[迟到完成](references/shared-dir-late-completion-and-scope-reconciliation.md)核路径过滤 diff、归属和测试，不重写合格成果，不以 completed 放行。
+5. 共享树禁止 `git reset`、`git stash`、`git clean`。核有效依赖，避免旧 blocked Review 造成死锁或旧 done 提前触发收口。
 
 文档契约与代码契约不一致时，既有测试通过也不能证明实现正确；实现前 document gate 优先于吞吐量。
 
@@ -487,8 +480,8 @@ Verify 因「缺外部凭据/缺会话」被 block 时：
 2. 立即 block 所有依赖失效契约的旧 Implement，并追加 comment 记录丢失的文档版本/章节、当前 dirty 路径与禁止继续编码的原因。注意：`kanban_block` 后 parent recompute 仍可能自动 promote 旧卡，必须再次 `kanban_show`。
 3. 对每个仍在运行的 worker 核对精确 PID/命令行；若它继续写入共享树，先 TERM、仍存活才 KILL **仅该 task 的精确 PID**。不得按 profile 名或宽泛模式杀进程。
 4. 保留残余 dirty 文件，不得 reset/stash/clean；它们只是未验收候选，不能当作丢失文档的替代基线。
-5. 重新建立 **RFC → SPEC → Design** 串行恢复链；每层完成后以当前磁盘实物独立验收。不得直接复用失效 Design 的 in-memory handoff 或重新启动旧 Implement。
-6. 新 Design 通过后，如候选代码存在 allowlist 归属歧义，先 Principal-only scope reconciliation，再新建 replacement Implement → fresh Verify → fresh Review。所有生产 Gate 授权必须重新以恢复后的当前基线为准。
+5. 按[基线丢失处置](references/shared-dir-baseline-loss-and-worker-stop.md)恢复缺失的有效层，核磁盘实物，不复用失效 Design 的 in-memory handoff。
+6. 若候选代码有 allowlist 归属歧义，由 Principal 先对齐，按[当前规则](#current-rules)确认依赖再续。所有生产 Gate 授权必须重新以恢复后的当前基线为准。
 
 详细取证与任务图见 `references/shared-dir-baseline-loss-and-worker-stop.md`。当基线恢复同时伴随 P0 阈值/状态修正、迟到 timeout 通知或旧 worker 在 block 前已被 claim 的竞态时，追加执行 `references/document-gate-recovery-race.md`：以当前 card/runs/PID/磁盘为准，阻止旧契约继续传播，并仅杀精确 task PID。
 
@@ -509,7 +502,7 @@ Verify 因「缺外部凭据/缺会话」被 block 时：
 1. 从真实 Gate-1 report / dry-run 读取计划日期数、首日排除规则和实际查询范围；不得只依据 CLI 名称或文档宣称推断。
 2. 用 canary 的真实 `query_budget`（或受控最小复现）计算全量查询行数下界：`planned_days × 每日最小命中行数`；将该结果与共享 reader 的累计上限、单日上限和每次查询上限分别比较。
 3. 如果现有全局预算会在全量完成前确定触发，**禁止执行全量 apply**，即使该阈值看似“安全保护”。必须把它认定为生产工作流契约缺陷，而非通过提高阈值绕过。
-4. 先创建 Principal 文档校正卡，明确预算作用域（job / chunk / day）、数值上限、停止码、扫描保护不变量、日级原子与幂等恢复边界、以及 per-day 与总量审计字段；随后重新走 Design Gate → Implement → Verify → Review。
+4. 由 Principal 校正预算作用域（job / chunk / day）、数值上限、停止码、扫描保护不变量、日级原子与幂等恢复边界、per-day 与总量审计字段；所需 Design Gate 放行后按[主技能](../ai-coding-pipeline/SKILL.md)续接。
 5. 若 canary 已在失败后留下目标日期的行，重试只能使用已验证的唯一键幂等 upsert；禁止为“清场”擅自删除。后续全量仍须等待实际 canary retry PASS。
 6. Gate-4 或任何读路径激活始终以**实际全量 Gate-3 成功**为前置；文档修订、dry-run 和 canary 均不能替代该证据。
 
@@ -531,7 +524,7 @@ Principal / Review 卡因 iteration budget 耗尽而 `timed_out`，但已在共�
 2. **先做只读三层审计**：读取 metadata、主正文中的可执行条款、版本互引与 changelog；用 path-filtered diff、`git diff --check` 及关键词扫描区分历史 superseded 数字和仍在当前时态承担行为语义的旧表述。版本号更新、changelog 更新和依赖指针更新必须同时成立。
 3. **以实物 report 反证文档假设**：解析既有 Gate 报告，只输出计数/布尔摘要；重点验证 coverage、canary、全量范围、停止条件及实际 run 模式。不可从“canary PASS”推导“全量 backfill PASS”。
 4. **生产 Gate 前置证据不因文档修订而满足**：若 Gate-4/read binding 要求 Gate-3 全量成功，则文档对齐、dry-run 或单日 canary 一律只得出 `NO-GO`；不得提前生成 activation approval，也不得执行 binding、live-read、refresh 或 backfill。
-5. **建立短小替代 Principal-only closure 卡**：严格限定到已漂移的 RFC/SPEC/Design allowlist，要求 closure ledger、Gate 的 NO-GO 结论与可重跑静态/JSON 交叉检查；禁止改报告、代码、测试或任何生产资源。该卡完成后必须接 fresh Verify → fresh Review，而不是恢复原 timeout 卡。
+5. **Principal-only 限域修订**：严格限定到已漂移的 RFC/SPEC/Design allowlist，要求 closure ledger、Gate 的 NO-GO 结论与可重跑静态/JSON 交叉检查；禁止改报告、代码、测试或任何生产资源。按[当前规则](#current-rules)选择载体，修后重新独立审查。
 6. **NO-GO Closeout 与 production activation 严格分离**：closure 链的 Closeout 只能声明「文档/证据一致性已关闭，production gate 仍 NO-GO」，并列出未发生的 binding、backfill、refresh、DDL/DML、服务或调度动作。它不得成为后续生产卡的 parent authorization，也不得将 `APPROVE` 转述为 activation approval。真实路径必须由 Pascal 对一张新的、独立的生产卡逐项授权：先执行全量前置 Gate，再进行独立只读 Verify，最后才评估读绑定/activation。
 
 典型信号：文档将 Gate-1 `coverage_by_date` 的所有键误当作全量可用范围，但 100% exact-match 只允许 `ratio==1.0` 的日期；此时必须将主正文的日期数、累计预算、首日排除规则与 report 事实同步，而不是仅在 changelog 加一行校正。
@@ -745,7 +738,7 @@ Verify-N 必须只读，独立运行。它需要：
 
 ## Closeout 清单
 
-1. 新 Fix、Verify 均为 `done`，Verify=PASS；原流程要求 Review 时，还须对修复后候选完成独立 Review 且 done/APPROVE。可复用从未执行、范围未变并已重绑 fresh Verify 的原 Review 卡，但不能复用旧候选的 PASS；不要求 Review 的流程执行既有 Closeout 自审。
+1. 确认修复完成且修后候选取得[统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)通过结论。
 2. 检查修复链的实际测试、独立复现、diff 完整性与范围证据。逐项将失败反例映射到独立 Verify 的实际输入与期望/实际结果；任务正文要求检查某反例、worker 泛称“多根不覆盖”或现有测试全绿，都不是该反例已执行的证据。若 Closeout 发现新反例，保留已有通过事实但撤销整体放行，报告漏检的具体输入，不将其包装为新增用户需求。连续局部修复时先汇总 closed/open 验收清单，再在用户确认的既有范围内闭合，不重做已通过项。
 3. 在旧 Verify 的下游遗留卡添加说明：该卡由替代链取代，仅作失败审计，不得被重试或误报通过。
 4. 面向用户的结论区分：
@@ -772,11 +765,11 @@ Verify-N 必须只读，独立运行。它需要：
 
 共享 `dir` 中的旧 Implement 即使曾显示 `timeout` / `gave_up`，在补齐 parent 后仍可能被 dispatcher 重新 claim 并产生**晚于 document gate 的有效 completed run**。必须按最新 run 的时间、真实 diff 与测试判断其是否是可审计候选；但候选完成绝不免除 replacement/reconciliation 的独立门禁。
 
-若 fresh Review 报告功能 PASS/APPROVE，却同时保留任何 scope、allowlist 或 provenance 的 `MINOR`，该裁定自相矛盾：立即冻结所有 Closeout，并走 **Principal-only scope reconciliation → fresh Verify → fresh Review**。不要删除正确的测试来制造范围合规；Principal 必须为每个实际变更确定唯一责任阶段，并使 RFC/SPEC/Design 的 allowlist 与互引显式支持该归属。新的 Review 只有明确写出 `0 open blocker/major/minor` 才能放行。
+功能通过但 scope、allowlist 或 provenance 仍有真实 `MINOR` 时暂停收口。按[范围归属核对](references/shared-dir-late-completion-and-scope-reconciliation.md)处理，不删除正确测试制造合规。
 
-同一原则适用于被标作 `OBS` / “非阻塞观察”的**文档契约漂移**：若 Review 指出版本指针、伪代码、默认行为、真实 I/O 授权边界或 smoke 条件与实现不一致，则它不是可以由 Closeout “顺手修正”的备注。立即冻结 Closeout，创建 **Principal 文档对齐 → 独立 Verify（路径范围 + 定向回归）→ 独立 Review（明确 APPROVE、open_findings=0）**。修订只能触及相关具体 RFC/SPEC/Design 产物；不得借文档对齐改生产代码、测试、依赖或配置。Closeout 仅依赖该补救链最终审查，且仍要把未授权真实 Provider/Mongo/DDL/DML/cron/smoke 作为残余风险，而非完成能力。
+`OBS` 若实际指向默认行为、伪代码、真实 I/O 授权或 smoke 条件的契约冲突，同样不能放行；纯管理指针按[文档影响](../pipeline-doc-consistency/SKILL.md)区分。由 Principal 限域对齐相关有效层，不改生产代码、测试、依赖或配置；修后按[统一 Validate](../ai-coding-pipeline/SKILL.md#unified-validate)裁定。未授权真实 Provider/Mongo/DDL/DML/cron/smoke 不算完成。
 
-详见 `references/replacement-verification-chain.md` 的任务图、Closeout 文案和三行隔离示例，以及 `references/shared-dir-late-completion-and-scope-reconciliation.md` 的迟到完成、scope minor 与替代收口流程。对「Implement 超时但共享树已有候选文件、无 handoff」的固定 T3R 归属/交接模式，见 `references/timeout-candidate-reconciliation.md`。若 T3R 或长 Verify 因 iteration budget 超时、而候选实物已由 Orchestrator 校准，改用 tester 的固定四命令 micro Verify；详见 `references/fixed-command-micro-verify.md`。若 goal-mode worker 已落地实现但 `kanban_complete` judge 失败或 iteration budget 用尽，必须冻结旧卡、以源码与实测为准启动独立 Verify，禁止连续创建同角色重跑卡；详见 `references/goal-mode-terminal-failure-recovery.md`。
+[差量复验](references/replacement-verification-chain.md)保留 Closeout 文案和三行隔离示例。[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)可按需参考 [T3R 候选归属](references/timeout-candidate-reconciliation.md)、[micro Verify 定向取证](references/fixed-command-micro-verify.md)和 [goal-mode 收尾失败](references/goal-mode-terminal-failure-recovery.md)；旧名不指定派卡、命令数或重跑。
 
 ### 终态关闭被 kanban_complete 拒绝时的窄授权 SQLite 兜底（2026-08-07）
 

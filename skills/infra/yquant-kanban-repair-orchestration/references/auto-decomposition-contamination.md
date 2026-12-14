@@ -16,8 +16,8 @@
 3. **保全现场**：运行 `git status --short --untracked-files=all` 与 `git diff --check`；对污染目录只记录路径、不得读/改/删，也不得作为实现或验收证据。
 4. **重新取证**：以当前磁盘的受控 allowlist 文件为唯一候选实现，独立重跑定向测试、关键运行时断言、以及离线 dry-run。worker summary 只能作线索。
 5. **完成事件不是洗白**：若污染 root 随后显示 `completed`，必须再次 `kanban_show` 核对 events。只要存在自动改派、body/parents 重写或 child 拆分，`done` 仅说明平台接受了某次 run，**不恢复原角色链的合规性**。可接受其磁盘产物作为候选事实，但不得把该 root 或其自动 child 作为正式下游 parent；在 parent-gated child 被自动 promote 前立即 `kanban_block(kind="needs_input")`，并核对/停止该卡的精确 PID。
-6. **替代链**：先创建一个 `yquantprincipal` 的 **non-goal-mode、只读 replacement T1**，重核当前 RFC/SPEC/Design 实物、路径范围与冻结契约；其完成 handoff 才是合规新链的唯一 parent。随后从该 replacement T1 新建 Design → Implement → fresh Verify → fresh Review。不要以被污染 root 作 parent，也不要依赖其 completed 状态；也不要把旧下游卡解除后复用。
-7. **收口前审计**：Review 需将污染目录列为 hygiene anomaly，明确不混入代码 allowlist；并核验异常子卡没有留下新的受控文件修改。最终 Closeout 只引用 replacement Verify/Review。
+6. **替代链**：只读核实有效契约实物、路径范围和可信 parent，不以污染 root 或其 completed 状态为依据。按[差量修复](../SKILL.md#current-rules)评估未污染节点能否续用，确需替换时遵循 [P-27](../../ai-coding-pipeline/SKILL.md#real-parent-ids)。
+7. **收口前审计**：[统一 Validate](../../ai-coding-pipeline/SKILL.md#unified-validate) 将污染目录列为 hygiene anomaly，不混入代码 allowlist；核验异常子卡没有留下新的受控文件修改。
 
 ## 目标循环/判定服务异常的选型
 
@@ -29,7 +29,7 @@
 
 ```text
 禁止自动拆分、改派、重写任务 body 或创建 handoff/交接文件。
-若出现自动 decomposition：立即停止，不得修改共享工作树；只记录 task id、子卡 id、PID、未追踪路径，等待 Orchestrator 创建 replacement Verify/Review。
+若出现自动 decomposition：立即停止，不得修改共享工作树；只记录 task id、子卡 id、PID、未追踪路径，等待 Orchestrator 核定可信依赖和剩余缺口。
 ```
 
 ## 常见误区

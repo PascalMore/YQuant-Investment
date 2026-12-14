@@ -23,7 +23,7 @@ Load this skill when:
 
 Late user decisions that change **how the system is designed** are not implementation details. They must be synchronized back into every affected planning layer before developer work starts.
 
-For new work, post-implementation acceptance is Implement → independent Validate (`yquantreviewer`) → orchestrator Closeout, with no default Closeout worker. Planning-stage Design Gate Review remains distinct; tester / Verify is retained only for legacy chains or explicitly needed test specialties. Existing cards keep their original contracts.
+For new work, post-implementation acceptance is Implement → independent Validate (`yquantreviewer`) → orchestrator Closeout, with no default Closeout worker. Keep planning-stage Design Gate Review distinct. Route new specialist testing to the independent reviewer, not a retired tester. Preserve legacy evidence and outstanding obligations.
 
 Common examples:
 
@@ -59,11 +59,12 @@ Common examples:
    - Preserve historical alternatives only in Alternatives / Out of Scope sections and label them as not selected.
 
 5. **Run a consistency review**
-   - For non-trivial multi-doc sets, create a real reviewer Kanban task.
+   - Compare the decision with current consumers and cross-references. Correct only active layers that would mislead or omit a requirement; distinguish historical uses of the same terms. Leave unfrozen implementation details downstream. Administrative pointers alone do not trigger semantic review.
+   - Follow [decision sync](../ai-coding-pipeline/SKILL.md#decision-sync) and any required [T1 read-only release check](references/t1-rfc-spec-release-gate.md). Document count alone does not require a task. For an explicitly required independent gate:
    - Require `PASS` or `REVISE`, with separate open blocker/major/minor counts. Any unresolved finding or contract conflict keeps the gate closed; do not use `PASS_WITH_FIXES` to release Implement.
    - Separate failures of the current contract from historical or inapplicable checker findings. For each reported failure, record the predicate/anchor, file:line, baseline-versus-delta attribution and current consumer impact. A targeted delta check can pass while a generic checker remains red; report both boundaries rather than claiming whole-document ALL CLEAN or widening the task merely to make the checker green.
 
-6. **Create the first Implement task only after blockers are cleared**
+6. **If independent planning approval is required, release Implement only after a clean PASS**
    - Include precise document paths.
    - Include hard constraints and forbidden writes.
    - Keep Phase 0 small; do not let developer implement multiple phases at once.
@@ -87,13 +88,15 @@ Design 层修正在 Full 流程中最常见的浪费，是把上游文档的指�
 3. **版本链逐层前进且互引一致。** 上游升 V 后，下游 Design 的 source-pointer 同步升到同一版本；只升一端就是 provenance 阻塞（见下节）。关闭时由主控重算三份文档 SHA 并做 scoped `git diff --check`，作者自报的静态计数不能代替这次核对。
 4. **续接卡正文冻结候选 SHA。** 每张续接/复审卡的 body 都写明三份文档的当前版本与 SHA 作为唯一输入，避免 worker 拿中间态（上一轮未收口的候选）继续实施。将精确路径与直接计算的完整 SHA 组成映射，再用该映射生成正文、评论及制品清单，避免手工转写多份长摘要产生假漂移；经支持接口写入后，读回 exact task 并逐字段核正文身份与依赖。修前 SHA 只绑定修前候选，不要求合法修订后的文件仍与其相等。
 
-## Gate REVISE 的修订粒度：一次闭合全部台账
+## Verdict Self-Consistency：一次闭合全部未决项
 
-独立 Gate 返回 REVISE 时，findings 是**一份台账**，不是一个可以逐条消化的待办清单。
+先用 `kanban_show` 对照同一候选的 verdict、正文、metadata 和实际证据。REVISE、PASS_WITH_FIXES、仍有未闭 blocker/major/minor 或契约冲突均不放行。若 PASS 与证据矛盾，用 `kanban_comment` 记录位置和影响，保留原裁定；无有效裁定的中断按下文 Worker-Crash 分流，不作业务失败。
+
+连续窄修未闭时，遵循[修复技能的用户重新对齐规则](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)，不要靠重复派审消耗预算。
 
 - **先逐条回源核验被引证据**再建修订卡：打开被引的 file:line、报告路径、JSON 字段，确认问题成立、位置准确。审查结论也会错，把一条不成立的 finding 写进修订卡，会让 worker 去改一个没坏的地方。
 - **一张修订卡承载全部 open finding**，body 内嵌完整 closure ledger（每条：file:line、期望、实际、最小闭合方式、不得扩大的范围），并显式禁止逐点窄修与“只修一条就交”。逐点派卡会让同一片契约反复开放，每轮都重跑一次门禁预算。
-- **修订完成后取得对新候选的 fresh 独立 Gate 裁定**，只复核 ledger 是否闭合、是否引入新冲突；fresh 指新版本/SHA 上的独立运行，不必然要求新卡 ID。原 Gate 已存在、旧 REVISE/run 可保留且已获原卡续接授权时，更新并读回其唯一当前任务书后复用，不重复建审查图；只有原卡不能安全承载修订范围时才建替代 Gate。不得在未修订的旧输入上盲重试，也不以作者自检代替裁定。
+- **修订完成后取得对新候选的 fresh 独立 Gate 裁定**，只复核 ledger 是否闭合、是否引入新冲突；fresh 指对新版本/SHA 产生独立证据；审查者须独立于修订者，不要求为此更换原独立审查者、模型或卡号。原 Gate 已存在、旧 REVISE/run 可保留且已获原卡续接授权时，更新并读回其唯一当前任务书后复用，不重复建审查图；只有原卡不能安全承载修订范围时才建替代 Gate。不得在未修订的旧输入上盲重试，也不以作者自检代替裁定。
 
 ## Metadata / Provenance Pointer Gate
 
@@ -116,8 +119,8 @@ If RFC/SPEC bodies contain new capability contracts but their metadata still adv
 1. Immediately hold the existing Implement task as a real dependency; do not let the developer infer the intended version baseline.
 2. Confirm the live worktree has no new implementation paths before reporting the hold; preserve any concurrent unrelated diff.
 3. Create a Principal docs-only correction card with an allowlist limited to the three concrete RFC/SPEC/Design files. It may update metadata, version history, and version/source pointers, but must not silently alter the capability's business semantics.
-4. Create a fresh independent Reviewer card after that correction. The review must reject stale pointers, unresolved cross-layer semantic conflicts, or a PASS/APPROVE verdict that lists open Major/Minor issues.
-5. Add the new review card as a real parent of the held Implement task. Completed earlier Design cards remain historical evidence only and cannot retroactively gate the new correction.
+4. For a blocking provenance conflict, apply the Verdict Self-Consistency procedure to the corrected candidate. Check pointers and semantic agreement; distinguish administrative pointer updates on already-reviewed semantics as described above.
+5. Verify the applicable review is a real parent of the held Implement task. A completed earlier Design cannot gate a later correction retroactively.
 
 A metadata-only fix still requires the same zero-production boundary: no provider/network/Mongo/.env/service/DDL activity and no unrelated code/config changes.
 
@@ -136,7 +139,7 @@ A metadata-only fix still requires the same zero-production boundary: no provide
 
 发现任一阻断项时，**先向用户报告问题概要和影响**。若为 high/major 语义、数据模型、持久化边界或外部 API Gate 问题，必须在用户看到问题后明确确认“继续修订”，再创建仅文档 allowlist 的 T1.x correction card；笼统的先前开发授权不替代这次知情确认。修订卡优先以实际完成的审计卡为parent，并在修订后由**新的独立 reviewer task**重新审计；文档作者的self-check或旧候选PASS不可放行T2。若缺口由仍blocked的Design发现、没有已完成的独立审计卡，以最近已完成且适用的契约阶段为parent，并引用Design的真实阻塞证据；不要让修订依赖它将要解除的blocked Design，造成死锁。将新独审作为原Design的真实parent，待主控核对后再续接。**不得**先派T2再以task body备注弥补门禁。
 
-共享 worktree 的范围证明必须针对 allowlist 路径执行（如 `git diff --check -- <paths>`、`git diff --name-status -- <paths>`）；无关的全局脏状态只能记录为背景，不能归因于此修订卡或让其作出无法证明的全局 allowlist 声明。无产物的 worker/gateway 失败卡只保留作审计记录，必须创建自包含替代卡，不能 blind retry 或作为后续有效 parent。
+共享 worktree 的范围证明必须针对 allowlist 路径执行（如 `git diff --check -- <paths>`、`git diff --name-status -- <paths>`）；无关的全局脏状态只能记录为背景，不能归因于此修订卡或让其作出无法证明的全局 allowlist 声明。无产物的 worker/gateway 中断先按下文 Worker-Crash 分诊；[T1 先核清单](references/t1-rfc-spec-release-gate.md)第 5 项的自包含替代卡仅适用于分诊后确认必须替换的情形。
 
 详细的可复用检查与决策规则见 `references/t1-rfc-spec-release-gate.md`。
 
@@ -209,7 +212,7 @@ Run this companion gate before releasing an Implement task after any material De
 3. **Pseudocode is contractual:** scan tables, prose, and all snippets for conflicting verbs/tokens such as `combined`, `merge`, `BOTH`, `append`, and “do not modify”. A prose prohibition does not cure contradicting pseudocode.
 4. **Independent release evidence:** after a Principal correction card is done, the orchestrator must run path-scoped format checks and targeted residual searches independently. Do not resume Implement based solely on the worker handoff.
 
-If a contradiction survives, keep Implement blocked, create one bounded Principal T2.x correction card, and add it as a real new parent of Implement. Earlier completed Design cards are historical evidence only. After two consecutive narrow corrections for the same design area, stop blind repair loops and require a fresh end-to-end Design audit before release.
+If a contradiction survives, hold Implement behind the applicable correction and review dependencies. Follow Verdict Self-Consistency for the whole unresolved set; do not open a separate correction chain per contradiction.
 
 ## Version-history-table cells are dangerous patch anchors — re-read first
 
@@ -372,7 +375,7 @@ stock framework    -> 08_research_stock_*
 3. **三层语义分离**：业务资产、可追溯物化数据集、短 TTL query cache 必须分别定义，禁止把物化 == 缓存。
 4. **Phase 依赖**：Task Center 的最小契约（Task/Job/Execution + 幂等 + 重试 + 审计）必须在 Unified Data 物化写入之前可用；DSA adapter / `StockDaily` 从 roadmap 移除。
 
-> 文档同步规则延伸：用户在同一会话里以 ≥3 条架构决策确定新基线后，主控（orchestrator）必须立刻把决策登记进 backward-reference 卡片（`kanban_comment` + `summary`），并创建真实 Kanban 修订任务（assignee=principal，workspace=项目目录）。P-7 “编排层不能改模板 / 全局规约源” 与此并不冲突：本次允许直接 patch 已生效的三层具体文档，但不允许 patch 文档模板或跨项目的全局 SKILL.md。
+> 上述专题仅示范如何追踪受影响的契约，不按决策条数派卡。按本文一致性检查定位遗漏或失真；旧例不授权修改模板或跨项目规则。
 
 ## Replacement Chain Gate: Late Document Fixes Must Gate Only Future Work
 
@@ -415,23 +418,23 @@ When a user changes a project-wide engineering standard during an active pipelin
 
 ## Worker-Crash Replacement Gate for Document Verification
 
-When an independent document Validate worker (or legacy Verify worker) crashes or reaches its retry limit **without producing commands, findings, or a verdict**, treat that as a runtime-execution failure—not evidence that the documentation passed or failed.
+文档 worker 中断先按[预算恢复](../worker-budget-recovery/SKILL.md#current-rules)核实证据。以下仅针对独立 Validate（或旧 Verify）崩溃或耗尽重试且无产物、无裁定的情形：这不是文档 PASS/FAIL，不能放行。
 
 1. Inspect the failed Kanban task attempts. Distinguish a documented contract failure from bare process metadata such as `exit 1` with no captured stderr or report.
 2. Preserve the failed task as audit evidence. Add an orchestrator comment that no validation result was produced; do not relabel the crash as PASS/FAIL or blindly reopen the same retry loop.
-3. Create a replacement independent Validate card from the last successful, satisfiable planning parent (normally the completed Principal document task), **not** from the blocked/crashed validation card. This prevents an unsatisfiable dependency chain.
+3. 无新条件不重派。条件改变后优先续原卡，只补缺项；确实不可续才替换该节点。替代独验挂最近已完成且适用的规划 parent（通常为 Principal 文档卡），不挂 blocked/crashed 验收卡。
 4. Carry forward the frozen acceptance criteria and require path-scoped `git status --untracked-files=all`, `git diff --name-status`, `git diff --check`, plus exact semantic searches. In a shared worktree, attribute scope only within the allowlist rather than treating unrelated global dirtiness as a breach.
 5. Preserve independence from the documentation author; new Validate defaults to `yquantreviewer`. Legacy recovery may use a different specialist profile when appropriate (for example Reviewer after Tester retry exhaustion). A replacement Validate may close a documentation-only gate only after it actually runs the evidence checks.
-6. Status reporting must say exactly that the previous verifier crashed without a verdict and that replacement independent review is pending; never claim the original verification retried successfully or was retroactively repaired.
+6. Report the failed attempt and missing verdict separately from the current state read back from Kanban. Say replacement review is pending only if a replacement actually exists and is pending; never rewrite the failed run.
 
 ### Model Override Integrity (Kanban Runtime Field Is Authoritative)
 
 When a replacement task requires a specific model/provider to restore independence or bypass an exhausted fallback chain:
 
-1. Put the required provider/model in the `kanban_create(model={"provider": ..., "model": ...})` call. A task-body statement such as “force Codex” is not executable configuration.
-2. Immediately inspect the created task and verify its **actual** `model_override` field matches the requested provider/model before treating the task as a valid retry.
-3. If `model_override` is null or differs, preserve that card as an invalid runtime attempt, annotate the mismatch, and create a new replacement card with the real override. Do not interpret its crash as a review verdict.
-4. Before spending another retry budget, run one minimal, read-only one-shot probe using the exact profile/provider/model combination (for example, a literal `PONG` response). This separates credential availability from the document or code under review.
+1. Check the installed `kanban_create` schema and supply the authorized override as separate `provider=...` and `model=...` strings. Prose does not configure routing.
+2. Read back both override values with `kanban_show` before dispatch. If absent or mismatched, stop and reconcile the existing card rather than spawning duplicates.
+3. Distinguish requested routing from the model actually served: check the bound worker session for provider/model and fallback transitions; report unknown if no execution evidence is available.
+4. If availability remains uncertain, use existing runtime evidence first. Only perform a minimal provider probe within explicit network and cost authorization; a probe does not establish what served the task.
 5. Do not change profile config, credential pools, fallbacks, or authentication as a workaround without the user’s explicit approval; those are profile-level operational changes. Prefer a per-task model override when already-authorized credentials work.
 
 ## Implementation Order Heuristic
@@ -447,60 +450,11 @@ For a stack where stock analysis depends on data and task orchestration:
 
 Reason: stock framework consumes canonical data; task center schedules work but does not replace the data service. Implementing stock too early creates mocks and later rework.
 
-## Verdict Self-Consistency and the "Narrow Correction + Single Re-Review" Close-Loop
-
-Across T1/T2 review chains, the most common procedurally broken state is a Reviewer card whose Verdict says `APPROVE` (or `PASS`) while its body / metadata still lists unresolved MAJOR or BLOCKING items. This was observed live during the Phase 3 Design cycle (T2.3 returned APPROVE while still flagging H2=MAJOR). Treat any such combination as a governance defect, not a wording preference.
-
-### Symptom to detect
-
-A Reviewer task whose `result` / `summary` / `metadata.verdict` field says PASS/APPROVE, but whose `findings` or `metadata.major_detail` still lists items with severity ≥ MAJOR that were not fixed in this iteration. The same defect applies to `PASS_WITH_FIXES` / `REVISE` whose attached list contains blocking items that "acknowledge without resolving".
-
-### Required orchestrator response
-
-1. Do not pass the verdict through. The Design Gate is still closed; the next stage (T3 Implement or downstream Design correction) **must not be created** on a verdict that contradicts its own evidence.
-2. File an orchestrator `kanban_comment` on the offending card citing the exact MAJOR `file:line` from its findings; do **not** relabel `result` manually — that falsifies audit history. The corrected card will appear later in the chain.
-3. Apply the **canonical close-loop** instead of endlessly re-running the same Reviewer:
-   - Create one narrowly-scoped `Design Correction` card (assignee=`yquantprincipal`), allowlist = the single affected Design file (or RFC/SPEC when cross-doc), with parents = the offending Review card. Its body must explicitly extract the unresolved MAJORs by `file:line`.
-   - After the correction completes, create **one** new independent Review card (parents = the correction card; different `assignee` workers, not a re-spawn of the same review profile pair) whose only job is to confirm the residual items are closed and verdict self-consistency now holds.
-4. If a correction card itself crashes / times-out without verdict (clean exit, no `kanban_complete`/`kanban_block`, gateway `protocol_violation`), do not treat it as done. See "Worker-Crash Replacement Gate for Document Verification" above and add an orchestrator comment noting the dispatcher state mismatch.
-5. The chain may legitimately need **two** independent review passes (e.g., when correctness shifts a sub-decision) before T3 can be created; a third pass is allowed only if the second surfaced new evidence that wasn't visible earlier. **Three or more** consecutive "very narrow corrections" on the same Design with the same class of residual = pipeline is operating on a moving target; stop and re-anchor with the user before creating further corrections.
-
-### Why this close-loop, not endless reviewer re-runs
-
-- Verdict self-consistency is a stronger signal than "review ran". Re-running the same Reviewer with the same body rarely surfaces new evidence; it burns budget without moving the gate.
-- A narrowly-scoped correction card makes the residual item discoverable in the audit trail by `file:line`, instead of being absorbed into a longer review summary.
-- A fresh independent card on the corrected file replaces the earlier verdict cleanly; the old card stays in history as the audit trail for *why* the correction was needed.
-- This pairs with `design-gate-audit` §"审查预算耗尽或无有效 verdict 的恢复": both substitute **bounded, evidence-linked correction cycles** for unbounded reviewer fan-out.
-
 ## References
 
 - `references/mongodb-first-doc-sync-2026-07-12.md` — session-specific details and exact SOP from the 9-document review / MongoDB-first synchronization case.
 - `references/internal-first-shared-mongo-2026-07-14.md` — shared TA-CN Mongo + internal-first + Task Center 前置最小化的回检 SOP（comments、决议登记、文档一致性检索清单）。
 - `references/cross-doc-residual-gate.md` — 2026-07-17 worked example: cross-doc CLI/namespace token residual and timed-out Implement with partial uncommitted diff (audit commands, retry-vs-reject decision rules, audit checklist).
-- `references/verdict-self-consistency-2026-07-21.md` — *(pending)* worked session log of Phase 3 T2.3 verdict-self-contradiction → T2.4 narrow correction → T2.5 single re-review close-loop, including the clean-exit dispatcher protocol-violation recovery. Create on demand from the close-loop section above when a fresh incident recurs.
 - `references/phase3-contract-gate-pattern.md` — Historical contract-dispute SOP: freeze REVISE, require Principal adjudication, and retain the three-layer status-reporting rule; its old Implement → Verify → Review chain is legacy only. New work uses Implement → independent Validate → orchestrator Closeout.
 
-## Verdict Self-Consistency and the "Narrow Correction + Single Re-Review" Close-Loop
 
-Across T1/T2 review chains, the most common procedurally broken state is a Reviewer card whose Verdict says `APPROVE` (or `PASS`) while its body / metadata still lists unresolved MAJOR or BLOCKING items. This was observed live during the Phase 3 Design cycle (T2.3 returned APPROVE while still flagging H2=MAJOR). Treat any such combination as a governance defect, not a wording preference.
-
-### Symptom to detect
-
-A Reviewer task whose `result` / `summary` / `metadata.verdict` field says PASS/APPROVE, but whose `findings` or `metadata.major_detail` still lists items with severity ≥ MAJOR that were not fixed in this iteration. The same defect applies to `PASS_WITH_FIXES` / `REVISE` whose attached list contains blocking items that "acknowledge without resolving".
-
-### Required orchestrator response
-
-1. Do not pass the verdict through. The Design Gate is still closed; the next stage (T3 Implement or downstream Design correction) **must not be created** on a verdict that contradicts its own evidence.
-2. File an orchestrator `kanban_comment` on the offending card with `file:line` evidence from the findings block; do not relabel the card as REVISE/BLOCK manually — that would falsify audit history.
-3. Apply the **canonical close-loop** instead of endlessly re-running the same Reviewer:
-   - Create one narrowly-scoped `Design Correction` card (assignee=`yquantprincipal`), allow-list = the single affected Design file (or RFC/SPEC when cross-doc), with parents = the offending Review card. Its body must explicitly extract the unresolved MAJORs by `file:line`.
-   - After the correction completes, create **one** new independent Review card (parents = the correction card; different `assignee` workers, not a re-spawn of the same review profile pair) whose only job is to confirm the residual items are closed and verdict self-consistency now holds.
-4. If a correction card itself crashes / times-out without verdict (clean exit, no `kanban_complete`/`kanban_block`, gateway `protocol_violation`), do not treat it as done. See "Worker-Crash Replacement Gate for Document Verification" above and add an orchestrator comment noting the dispatcher state mismatch.
-5. The chain may legitimately need **two** independent review passes (e.g., when correctness shifts a sub-decision) before T3 can be created; a third pass is allowed only if the second surfaced new evidence that wasn't visible earlier. **Three or more** consecutive "very narrow corrections" on the same Design with the same class of residual = pipeline is operating on a moving target; stop and re-anchor with the user before creating further corrections.
-
-### Why this close-loop, not endless reviewer re-runs
-
-- Verdict self-consistency is a stronger signal than "review ran". Re-running the same Reviewer with the same body rarely surfaces new evidence; it burns budget without moving the gate.
-- A narrowly-scoped correction card makes the residual item discoverable in the audit trail by `file:line`, instead of being absorbed into a longer review summary.
-- A fresh independent card on the corrected file replaces the earlier verdict cleanly; the old card stays in history as the audit trail for *why* the correction was needed.
-- This pairs with `design-gate-audit` §"审查预算耗尽或无有效 verdict 的恢复": both substitute **bounded, evidence-linked correction cycles** for unbounded reviewer fan-out.

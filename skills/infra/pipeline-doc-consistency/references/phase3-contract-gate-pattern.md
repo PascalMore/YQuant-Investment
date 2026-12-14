@@ -12,7 +12,7 @@ Apply when Full Flow Review finds a mismatch between an implemented public contr
    - implementation is wrong: repair implementation/tests to the canonical document; or
    - implementation is accepted: amend the canonical Design, plus RFC/SPEC whenever they define the old shape normatively.
 4. Principal handoff must name the chosen canonical shape, amended sections, compatibility impact, and downstream assertions.
-5. Create a new bounded Implement → independent Verify → independent Review chain. Pre-adjudication Review results are historical evidence only and cannot close the new gate.
+5. Inspect the existing graph and apply the parent skill’s Replacement Chain Gate to the affected work only. Use independent Validate for new implementation work; preserve original obligations on legacy cards. Pre-adjudication evidence alone cannot establish the revised contract.
 6. Do not close out while any blocker/major/minor remains unresolved or merely “downgraded” by a reviewer without a principal-backed canonical decision.
 
 ## Status reporting

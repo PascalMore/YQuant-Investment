@@ -7,8 +7,8 @@
 | 状态 | 已采纳（Accepted） |
 | 作者 | YQuant-Codex-Principal |
 | 创建日期 | 2026-06-27 |
-| 最后更新 | 2026-11-14 |
-| 版本号 | V1.4 |
+| 最后更新 | 2026-12-14 |
+| 版本号 | V1.5 |
 | 所属模块 | 10_infra（基础设施 / Hermes Kanban Pipeline） |
 | 依赖 RFC | RFC-10-003-infra-architecture |
 | 替代 RFC | 无 |
@@ -24,30 +24,36 @@
 | V1.2 | 2026-06-30 | Quick Flow 衔接机制由 orchestrator 串行创建改为 Intake 一次性预创建 T1-T4，与 Full Flow 同源 | YQuant-Codex-Principal |
 | V1.3 | 2026-11-14 | 新任务仅 Full/Light；统一独立 Validate；Kanban 唯一状态源；旧 Quick/cache 操作规则明确退役 | YQuant Principal |
 | V1.4 | 2026-11-14 | §0.5 记录八块历史原样迁出、现行旧链措辞对齐与三文档镜像；结构收敛，不改变 V1.3 契约 | YQuant Principal |
+| V1.5 | 2026-12-14 | Pascal 批准最小充分实现与职责收敛；对齐 tester 退役、前置放行和动作级拒绝 | YQuant Principal |
+| V1.5（互引） | 2026-12-14 | 仅管理性同步 Design V1.5 指针，不改变 T1 已核决策 | YQuant Principal |
 
-## 0. V1.3 现行决策
+## 0. V1.5 现行决策（仅后续新任务）
 
 ### 0.1 动机与边界
 
-Pascal 批准以最小规则修订消除重复阶段和重复记账，不建立新的平台、执行器或文档编号。项目源目录继续是唯一 canonical source，所有 profile 均不维护同名运行态 cache；本次只同步规则文件，不修改 profile/config、Hermes、业务代码、DB、凭据、外发或调度，不执行下方历史迁移命令。
+先收敛需求和设计，再消除重复劳动。缩短文件或合并技能并不能证明少做了无用功：若去掉某项拟议工作仍满足用户目标、有效契约和安全要求，就不做。不以行数、技能数或卡数验收，不新增默认 Gate、角色、模板、强制矩阵或平台。
+
+Intake 在原载体讲清目标、必要项、非目标和完成条件。只有用户要求、有效契约或当前目标直接必要的技术与安全前提能进入范围。RFC 解释取舍，SPEC 定义可验行为，Design 从已验证基线推出最小增量；引用已有结论，不逐层抄写。先复用、修改或扩展现有能力，不为假想需求新增抽象。
 
 ### 0.2 流程与独立性决策
 
 - Full：Intake → RFC/SPEC → Design → Implement → Validate → Closeout；RFC、SPEC、Design 三份独立文件，RFC/SPEC 与 Design 保留两个阶段，不合并为 Plan。
 - Light：Intake → Implement → Validate → Closeout；契约明确、范围受限、风险可控即可，不按改动文件数机械划档。
 - Quick 新入口和专用强制规则退役。原 Quick 请求若契约明确且风险可控转 Light，否则 Full。旧任务按原契约继续，不自动迁移。
-- 两流程共用 `yquantreviewer` 的统一 Validate：必要实际测试、真实消费者/反例审查、契约/范围/数据合理性与独立裁定。实现者不能自签验收；`yquanttester` 仅旧链兼容或必要专项，不增删改名 profile。
-- Intake 与 Closeout 由主控处理，不另建默认 worker。Full 四张卡为 principal RFC/SPEC → principal Design → developer Implement → reviewer Validate；Light 两张卡为 developer Implement → reviewer Validate。
+- 主控负责 Intake 和 Closeout，不另建默认 worker。普通执行依赖可预建；明确要求主控先核或独立放行的阶段不得提前创建，自动推进不能替代审核。
+- 固定行为、范围、授权和验收，不替开发者选择未冻结的内部实现。普通问题在原卡自修，不突破显式冻结。两流程均由独立于实际作者的 `yquantreviewer` 验收，同时查漏做和无依据扩张。`yquanttester` 已退役，测试专项也归独立 reviewer。
 
 ### 0.3 证据与状态决策
 
-Kanban 为唯一任务状态源，不强制 pipeline-state.md、任务正文镜像、逐卡全文 handoff 或重复 Closeout 报告。小任务用结论与必要日志；复杂任务一份验收报告及原始证据，目录仍遵循项目 AGENTS。候选身份与证据适用性必须明确；未测不能称 PASS。开发者自测不替代独立 Validate；主控不第三遍全量跑，不为整理日志重复执行。预算中断先核对落盘，只缺登记则补登记，不重做已完成工作。
+一项决策只在一处维护：主技能负责正常编排，按需使用的 Design Gate 判断设计是否必要、可实现、可证伪，Recovery 只处理异常后的增量恢复。只合并适用条件和结论都相同的重复规则，保留可复用方法及旧名兼容；入口兼容不恢复退役流程。
+
+Kanban 是唯一任务状态源。证据能否复用取决于候选和验证条件，不取决于是否换卡。只缺登记就补登记，不重跑；真实缺口不得补写 PASS。同一公开契约连续两轮窄修仍未闭合，第三次窄修前须与用户重新对齐，避免重复派工掩盖契约分歧。
 
 ### 0.4 风险与验收原则
 
-主要风险是历史 Quick/旧 Verify→Review 链重新成为当前指令，因此本文件 §§1–12 整体降为历史，保留事实和编号但不再生效。现行可执行契约见 [SPEC-10-004 V1.3](../../spec/10_infra/SPEC-10-004-yquant-ai-coding-pipeline-skill-sync.md)，落地设计见 [DESIGN-10-004 V1.3](../../design/10_infra/DESIGN-10-004-yquant-ai-coding-pipeline-skill-sync.md)。
+精简不能削弱资金与生产授权、动作级拒绝或独立验收。建议不阻塞；真实未闭的 blocker、major、minor 或契约冲突均不得放行。用受限静态检查及少量反例验证，既防止简单修复扩项，也防止真实约束被降级。
 
-验收需核对 Full/Light、原 Quick 两种去向、只缺登记的预算中断、安全拒绝和旧链兼容；用受限 diff、相对链接、现行规则搜索检查一致性，不把静态检查声称为 worker/业务 E2E。真实 parent 依次创建；完成阶段不因下游而 block、不定时盲目 unblock。DB/schema、真实或模拟交易/交易配置、外发、调度、凭据及依赖/大重构授权不减；runtime 拒绝停止相关动作，不换工具绕行；小型明确本地写入仍最小执行后立即读回，不因配置常量自动增加架构工程。
+现行契约见 [SPEC-10-004 V1.5 §0](../../spec/10_infra/SPEC-10-004-yquant-ai-coding-pipeline-skill-sync.md)。增量设计见 [DESIGN-10-004 V1.5 §0](../../design/10_infra/DESIGN-10-004-yquant-ai-coding-pipeline-skill-sync.md)，不代表已实施。§0.5 与 §§1–12 仅存史；早期报告不是执行清单，不重放历史。
 
 ### 0.5 V1.4 结构收敛事实记录
 
@@ -438,6 +444,6 @@ T6 Closeout           assignee=<orchestrator>    parents=[T5]
 
 ## 14. 版本修订说明
 
-- 当前版本：V1.4
-- 修订日期：2026-11-14
-- 修订摘要：现行仅 Full/Light，共用独立 Validate；取消强制重复记账和默认 Closeout worker；§§1–12 保留为非生效历史，旧任务不自动迁移。
+- 当前版本：V1.5
+- 修订日期：2026-12-14
+- 修订摘要：§0 在 Full/Light 内限定必要工作、决策归属和独立验收边界，旧任务不自动迁移。

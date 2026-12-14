@@ -29,7 +29,7 @@ YQuant 同时规划三条主线：`unified_data`、`task_center`、`stock framew
    - unified_data: `03_data_ud_*`
    - task_center: `10_infra_tc_*`
    - stock framework: `08_research_stock_*`
-5. 正式进入 Implement 前，派 reviewer 做“9 份文档一致性审查”；若 verdict 是 `PASS_WITH_FIXES`，orchestrator 先修 blocking，再创建首个 Implement task。
+5. 对受影响文档执行独立一致性审查，按主技能 Verdict Self-Consistency 判断是否可以进入 Implement。
 
 ## 低成本修复清单示例
 
@@ -52,12 +52,4 @@ YQuant 同时规划三条主线：`unified_data`、`task_center`、`stock framew
 
 ## Review task shape
 
-For a 9-doc review, ask reviewer to return:
-
-- `verdict`: PASS / PASS_WITH_FIXES / REVISE
-- blocking issues with file path and locatable text
-- non-blocking suggestions
-- first recommended Implement task
-- residual risks
-
-If `PASS_WITH_FIXES`, orchestrator may directly fix document blockers, then create the first Implement task without a second review if the fixes are mechanical and verified by search.
+Ask for the reviewed versions, `PASS` or `REVISE`, open counts by severity with exact anchors, and residual risks. Separate optional suggestions from unresolved findings. A token search verifies spelling, not independent acceptance.

@@ -4,11 +4,11 @@
 
 ## 放行条件不是上线许可
 
-Design Gate 放行只允许创建离线 Implement。即使 Independent Verify 和 Review 后续均通过，也必须由用户针对具体生产动作、目标对象、影响和停止规则明确授权，才能创建独立 Activation 卡。
+Design Gate 放行只允许创建离线 Implement。即使[独立 Validate](../../ai-coding-pipeline/SKILL.md#unified-validate)通过，也必须由用户针对具体生产动作、目标对象、影响和停止规则明确授权，才能创建独立 Activation 卡。本专项不适用于[小型本地写入](../../ai-coding-pipeline/SKILL.md#local-write)。
 
 ## 独立 Activation 卡
 
-- `parents` 只链接到已完成的 Independent Review；不可混入 Implement / Verify / Review。
+- `parents` 只链接到已完成且通过的独立 Validate；生产动作不混入实现或验收。
 - 固化唯一 allow-list、禁止对象、最小权限身份、命令顺序、停止条件与非敏感证据。
 - 用户授权不等于可以读取或记录凭据；只允许冻结脚本做最小存在性 preflight，禁止环境变量或 `.env` dump。
 

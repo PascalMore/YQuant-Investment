@@ -17,18 +17,26 @@ description: "YQuant / 应龙共享 AI Coding 流水线：Full 或 Light，两�
 - 已创建的旧任务保留原验收契约、依赖、历史 runs 与作者，不自动改判或重跑；主控逐卡核实：有证据证明冗余、误派、错误或已无效的卡可用受支持 archive 保留历史，无需为迁移改正文、修复或重跑；仅旧/blocked/todo 不构成无效证据。真实未完成且有效的验证职责才迁至独立 reviewer，保状态/依赖、不因迁移 unblock；接口不支持原态改派时停止并报告，不直写数据库。退役不取消生产/验收/REVISE 缺口。本文明确标为历史的段落只保留事故事实，不是新任务指令；不得据其重启 Quick 或执行旧事故配方。
 - Kanban 是唯一任务状态源；新任务的目标、范围、计划、负责人、依赖、进度、状态与交接摘要只在 Kanban 管理，不创建或维护 `data/tasks/` 管理档案、pipeline-state.md、body 镜像、逐卡全文 handoff 或重复 Closeout 报告。小任务用 Kanban 结论与必要日志；复杂任务保留一份验收报告和原始证据，报告及必要证据目录沿用目标项目 AGENTS（YQuant 为 `data/reports/YYYY-MM-DD-short-topic/`）。临时探针与中间文件使用当前 profile scratch，不作为第二状态源或任务正文档案；既有 `data/tasks/` 与证据按旧任务原契约保留，不自动删除、迁移、改写或批量归档。
 
+### 三层 scope 纪律（Pascal 2026-09-01 多次纠正）
+**Intake 先定必要范围（2026-12-14）**：主控在原需求或任务 body 说清目标、必要项、非目标和完成条件，简单任务不强制表格。逐项问：去掉这项拟议工作，仍能安全满足用户要求和有效契约吗？能就不做。
+
+1. **用户要求和有效契约**：保留明确要求与已冻结的行为、授权及验收；退役条款（如旧 Quick SPEC §13.x）不作依据。
+2. **当前目标直接必要的前提**：说明缺了它哪项行为或安全要求无法满足。先复用、局部修改或扩展现有能力；确须新增抽象时，说明现有办法为何不足。
+3. **Agent 的建议**：仅为假想风险或未来复用的增强不纳入交付，不升级为门禁。修改本技能等共享规则时，新增条款也按此判断。
+
 ### 统一 Validate（Full / Light 共用） <a id="unified-validate"></a>
-默认 `assignee="yquantreviewer"`，独立于实现者；同时负责必要实际测试、真实消费者路径与反例审查、契约/范围/数据合理性核对，最终给出 PASS 或 REVISE。
+由 `assignee="yquantreviewer"` 执行。核对实际作者，验收者不得参与被验收候选的编写或修复，换卡不证明独立。规划审查、作者自测和主控核对均不能替代独立验收。
 
 - 按变更影响选择定向、集成或端到端测试；文档任务执行静态检查，不伪称业务 E2E。产出数据的任务需用真实用户输入检查真实路径和输出合理性；缺权限/环境时明确缺口，不以 fixture 替代真实验证结论。
-- 开发者自测不替代独立 Validate。主控核对覆盖与结论，不第三遍全量跑；不为报告或日志整理重复执行。
+- 沿真实消费者路径审查契约和反例，对照必要项查遗漏，对照实际差异查越界或无依据的扩张。给出 PASS 或 REVISE 及 `file:line` 或行为证据，指出退回时所需的最小修复，不能用摘要或测试总数覆盖反例。
+- 无需改变交付即可达标的改进是建议，不阻塞。必需项未验、真实未闭的 blocker / major / minor 或契约冲突均不得 PASS，不能改称建议放行。
 - 记录候选身份（HEAD + 工作树文件清单或 hash）、命令/exit、覆盖与未验证项。既有独立证据仅在候选、输入、依赖和运行条件仍适用时复用；变动后补跑受影响部分。若按多轮 JUnit 汇总覆盖，以含参数化标识的完整 nodeid 去重，并逐项核对候选及夹具适用性；明确标为“逐用例适用的最新结果合并”，保留各轮 native exit、失败/error/skip，不把合并覆盖率写成一次全套执行成功。独立 Validate 仍运行本卡要求的最终候选测试，不以开发者汇总替代。未测不得称 PASS。
-- 发现缺陷退回 Implement 并给最小修复、file:line/行为证据；不得改业务实现后自签通过。未满足必需验收或授权时不能 done。
-- 本阶段必需验收齐备即登记；有预建下游时 `kanban_complete(summary=..., metadata=...)` 释放下游，仅需同卡 review 时 `kanban_request_review`，真实外部阻塞用 `kanban_block`。预留收尾调用预算，不因仍有预算而继续探索，不因存在下游而 block，不按固定时间盲目 unblock。
-- 预算中断先核对已落盘候选与证据：只缺登记则补登记，不重跑；续接只传当前候选、仍适用证据和剩余缺口，不从头探索或为整理日志重跑。真实验证未完成则保留缺项，不能补写 PASS。
+- 确认实现缺陷则退回 Implement 做[最小修复](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)，对修后候选重新独立裁定，旧 PASS 不转移。主控核对覆盖与结论，不第三遍全量跑，不为整理报告或日志重跑。
+- 本阶段必需验收齐备即登记；有预建下游时 `kanban_complete(summary=..., metadata=...)` 释放下游，仅需同卡 review 时 `kanban_request_review`。必需验收、环境或授权确实受阻时记录缺口并 `kanban_block`，不得 done。预留收尾调用预算，不因仍有预算而继续探索，不因存在下游而 block，不按固定时间盲目 unblock。
+- 中断按 [worker-budget-recovery](../worker-budget-recovery/SKILL.md#current-rules) 区分缺登记、缺实测与缺裁定；无有效裁定不放行。
 
 ### 授权不随流程简化
-生产 DB / schema、真实或模拟交易执行、交易配置、外部消息、长期调度、凭据、依赖升级及大范围重构仍服从项目明确授权边界。卡面授权不等于 runtime 允许，runtime 允许也不等于卡面授权。安全拒绝按下方动作级规则停止被拒动作及依赖分支，不换工具或路径绕行；只改配置常量不自动触发架构工程，但不免除对应授权及独立 Validate。
+资金、生产 DB / schema、真实或模拟交易执行、交易配置、外部消息、长期调度、凭据、依赖升级及大范围重构仍服从项目明确授权边界。卡面授权不等于 runtime 允许，runtime 允许也不等于卡面授权。安全拒绝按下方动作级规则停止被拒动作及依赖分支，不换工具或路径绕行；只改配置常量不自动触发架构工程，但不免除对应授权及独立 Validate。
 
 ### 动作级拒绝恢复（2026-11-17） <a id="action-scoped-refusal"></a>
 
@@ -190,7 +198,7 @@ find /home/pascal/.hermes/profiles /home/pascal/workspace/yquant-investment \
 - 偏离默认值时，必须在 body 里写明实际值和原因。
 - 超时属于 dispatcher 的调度事实，不等于工作失败。恢复处理按 [worker-budget-recovery](../worker-budget-recovery/SKILL.md#current-rules)：先看已落盘的产物，再决定是行政收尾还是收窄后续接，不要盲目重跑。
 
-完整流程必须创建依赖链（依次取得真实 task id 再创建下游，禁止占位 parent）：
+以下两图表示阶段依赖，不规定一次建完；创建时点、真实 ID 与回执核对见 [P-27](#real-parent-ids)。完整流程必须创建依赖链：
 ```text
 T1 RFC/SPEC       assignee=yquantprincipal
 T2 Design         assignee=yquantprincipal   parents=[T1]
@@ -210,21 +218,10 @@ T2 Validate       assignee=yquantreviewer    parents=[T1]
 默认目标是以**完成当前工作所需的最少步骤**收束，而不是为小问题附加完整流程。
 
 - **小型代码或测试问题**：根因明确、范围局限、低风险且在当前 allowlist 内时，在同一张 Implement 卡修复并运行受影响的定向测试或最小复现；沿用既有独立 Validate，不另起设计或多层流水线。
-- **小型、可逆的本地写入或元数据修正**：对象、动作和范围明确时，在当前 Implement 卡写入并立即读回/定向核验；沿用独立 Validate，不因“发生写入”额外增加验收阶段或复杂门禁。
+- <a id="local-write"></a>**小型、可逆的本地写入或知识库元数据修正**：对象、动作和范围明确且已获授权时，在当前 Implement 卡最小写入并立即读回核验；结果不明或核验失败即停，不自动重试。沿用独立 Validate，不因写入默认增加零写 preflight、一次性 token 或 Activation 卡。
 - 除统一 Validate 外，只有现有契约或用户要求才增加额外设计或专项卡；不得把“更安全”的自行建议包装成必经步骤。
 
-需要额外设计时，应说明尚未冻结的契约或不可替代的技术前提；敏感数据、外部发送、资金/账户安全、批量或不可逆写入仍取得对应授权与最少保护，不因风险关键词机械扩展成完整工程。
-
-**真实写入也默认最小化**：对对象、动作、范围已明确的小型本地写入或知识库元数据修正，采用“当前 Implement 卡执行 → 立即读回/定向核验”，随后沿用统一独立 Validate；不默认要求 fresh 零写 preflight、一次性 token、额外验收阶段或 Activation 卡。只有删除/覆盖不可恢复数据、外部发送、资金或账户安全、敏感/隐私数据、批量影响，或现有契约明确要求时，才按该风险取得明确授权并增加对应的最少保护。写入结果不明或核验失败时 STOP，不自动重试。
-
-### 三层 scope 纪律（Pascal 2026-09-01 多次纠正）
-编辑 AI Coding Pipeline 或同级共享规则时，必须按以下三层审查每一行新增内容，**且前两层只能由现有契约或用户要求触发**：
-
-1. **现有契约明确要求**（可直接落地）：来自已冻结且现行生效的 RFC / SPEC / Design；10-004 的旧 Quick SPEC §13.x 已退役，不能作为现行授权来源。
-2. **当前目标直接必要**（可作为必经门禁）：来自当前 task 的验收 / 风险 / 用户已声明需求。
-3. **Agent 自行推导的“更安全”建议**（**禁止包装为必经门禁**）：来自“万一出错/万一误用”等防御性假设。
-
-只把 1 + 2 列入正式条款；3 只能写入实现正文或边界说明，**不得进入升级门禁**。升级门禁历史经验上会被反复反转（Pascal 在 2026-09-01 同一会话内连续两次从升级清单中删除“跨模块行为变化”和“权限/授权模型变化”两项）——任何看似“必备”的升级条件都应先质疑是否属于第 3 类。
+需要额外设计时，应说明尚未冻结的契约或不可替代的技术前提；敏感或隐私数据、外部发送、资金/账户安全、批量或不可逆写入（如删除、覆盖不可恢复数据）及契约明定的动作仍须取得明确授权并落实对应保护。
 
 ### 共享规则改后必须去重（canonical 单一源守则）
 当修改任意**跨 session 共享**的规则条款时，在本次获授权路径内定向检索 canonical skill、references、相关正式文档和角色说明，确认无同时生效的冲突。历史实例/日志不批量清理，明确非生效即可；发现范围外副本只报告主控，不扩权读取私有 session/记忆或删除其他项目/profile 内容。
@@ -316,56 +313,33 @@ Full / Light 均使用真实 parent links 自动衔接，不以主控持续在�
 5. 估算不是承诺，也不构成下调验收范围的理由。
 
 ## 生产部署/上线/模式切换：最小范围
-只修改已明确的配置常量时不自动升成大工程；按契约明确程度选择 Light 或 Full，仍保留独立 Validate 和项目要求的授权。小型明确本地写入沿用当前 Implement 执行后立即读回/定向核验，不默认新增 preflight/token/Activation 卡。
+按契约明确程度与风险选择 Light 或 Full。即使只改一个交易配置常量，也须先取得明确授权，保留独立 Validate；[小型本地写入](#local-write)不豁免生产要求。
 
 ## Orchestrator 主动推进规则
 - 主控负责授权内编排、补齐必要上下文和核对交付，不默认代写代码、代跑被拒动作或预先包办全部诊断；worker 自主完成授权内实现及自测，独立 Validate 保留。确需接手须有对应明确授权、如实记录实际执行者，且不能违反动作级拒绝规则。
-- Intake 完成分流后，按真实依赖顺序创建当前获准的任务并保存返回 id；普通依赖可预建，明确要求先由主控审核或独立 Gate 放行的阶段须等待该前置，不以自动 promote 代替审核。按 P-27 读取完整创建回执并核 exact task，不使用占位或推测 parent；已有下游不重复创建。
-- 通过 `kanban_show` 核对 exact task 的 parents、状态与产物；已有下游由 dispatcher 按真实依赖推进，不重复派卡。没有预建下游时补齐合法任务，不盲目 unblock。
+- Intake 分流后按 [P-27](#real-parent-ids) 创建或续接获准的任务，保存真实返回 id；通过 `kanban_show` 核对依赖、状态与产物，不以自动 promote 代替审核。
 - Validate PASS 后主控直接 Closeout，核对结论/覆盖/风险，不另建默认 Closeout worker 或重复全量测试。
-- REVISE 给明确缺陷与最小修复，回 Implement 后再独立 Validate；超出现有授权的范围、成本或高风险动作先取得用户决定。用户不继续时明确未完成项，不宣称 PASS。
-- 按[动作级拒绝恢复](#action-scoped-refusal)区分可选省略与必需阻塞：可选拒绝不自动整卡 blocked 或主控接管；缺必要验收、授权或环境的分支保留 blocked，同卡必需项未齐不 done。已通过且不阻塞的残余风险进入 summary/metadata；只缺登记的预算中断补登记，不能重跑或伪造结论。
+- REVISE 按[统一 Validate](#unified-validate)退回；超出现有授权的范围、成本或高风险动作先取得用户决定。用户不继续时明确未完成项，不宣称 PASS。
+- 按[动作级拒绝恢复](#action-scoped-refusal)区分可选省略与必需阻塞；已通过且不阻塞的残余风险进入 summary/metadata。中断分诊见[预算恢复](../worker-budget-recovery/SKILL.md#current-rules)。
 
 ### 三层文档强制规则
 Full 中 RFC、SPEC、Design **必须分别产出独立文件**，存放在各自目录下；RFC/SPEC 与 Design 分阶段。不允许将 SPEC 或 Design 内容合并到 RFC 中；Light 不为形式新增三层文档。详细规则见 `references/document-layers.md`。
 
 ## 阶段决策同步门禁（用户决策变更时）
-**核心原则**：**用户决策在 T1/T2 阶段拍板后，编排层（orchestrator）必须在 T3 Implement 派发前，把这些决策同步到对应阶段的产出物中**。任何 T1/T2 完成后的用户决策变更，必须先评估"是否需要回头修订 T1/T2 文档"，再决定是否放行 T3。
+<a id="decision-sync"></a>
 
 ### 判定规则
-**问：这条决策是否会让已完成的 RFC / SPEC / Design 章节"不准确"或"遗漏关键设计"？**
-
-- **是** → 触发同步门禁（按下面的处理流程）
-- **否** → 直接写进 T3 body（或下一阶段 body），不回头修订
+主控按 [pipeline-doc-consistency](../pipeline-doc-consistency/SKILL.md) 判断影响，核对互引、历史与现行同词异义，不按决策条数或涉及文件数量派卡。
 
 ### 决策类型 → 影响范围 → 同步策略
-| 决策类型 | 典型例子 | 影响范围 | 必须在 T3 派发前同步到 |
-|---|---|---|---|
-| **设计类** | 用什么数据库 / 集合命名规范 / 隐私分级模型 / 三方凭据占位 | RFC + SPEC + Design | T1 body（派发时），或 T1/T2 完成后用 `kanban_comment` 同步 |
-| **架构类** | 1+N Skill 拆分 / 文件清单 / 阶段门禁 / 模块边界 | SPEC + Design | T2 body（派发时），或 T2 完成后补 `Design §3.x` 章节 + `kanban_comment` |
-| **细节类** | CLI 参数命名 / 配置默认值 / 错误码文案 / 函数名 | Design | T3 body 内"实现约束"段；不回头修订 T1/T2 |
+- 已有 RFC / SPEC / Design 会失真或遗漏关键约束时，暂停依赖该决策的阶段，只修受影响的有效层。即使只是参数默认值，也不能用下一阶段 body 或评论替代契约修订。
+- 不改变契约的细节留在下一阶段；仅同步管理性指针不触发语义重审。
 
 ### 同步处理流程（编排层责任）
-```
-用户提决策
-   ↓
-[决策分类判断] 问：这条决策会不会让已完成的 RFC/SPEC/Design 章节"不准确"？
-   ↓
-  是 → 同步门禁触发：
-       1. 找出该决策影响的所有已完成阶段（T1 已 done？T2 已 done？）
-       2. 若 T1/T2 仍在跑：用 `kanban_comment` 通知 worker（"已采纳新决策：xxx，请在文档中体现"）
-       3. 若 T1/T2 已 done：编排层直接补章节（patch 文档），并在下一阶段 body 顶部声明"前置决策增补：见 [path]#[section]"
-       4. 后续阶段：必须等 T1/T2 补完后才能派发
-   ↓
-  否 → 直接写进 T3 body，不回头
-   ↓
-[同步完成后] 才能派 T3（Implement 阶段）
-```
+需修订时，主控通知在途 worker，先取得所需批准，再由获授权者修订；核实修订结果及适用的独审结论后，按 [P-27](#real-parent-ids) 续接。适用 [T1 只读先核](../pipeline-doc-consistency/references/t1-rfc-spec-release-gate.md) 时，主控核准后才建 T2；`done` 不代替放行。
 
 ### 与 P-1~P-5 的关系
-- 这是**编排层行为**的规则，不是 worker 行为——worker 不需要主动检查"用户决策是否同步过"
-- 但 worker **必须**在开始工作前 read 编排层的 comment（"前置决策增补"），把这些决策作为输入
-- 与 P-5（worker blocked 卡住）正交：P-5 是状态机问题，本规则是"决策追溯"问题
+主控在下一阶段 body 或已有卡的 `kanban_comment` 引用生效路径与章节，worker 开工前读取。阶段登记仍按 P-5。
 
 ### 历史教训（2026-06-28 应龙 RFC-16-001 案例）
 
@@ -375,7 +349,7 @@ Full 中 RFC、SPEC、Design **必须分别产出独立文件**，存放在各�
 - T2 Design 由编排层直接补 §3.8 持有化层（8 个子节）
 - T3 comment 显式引用 §3.8 章节作为设计依据
 
-**预防**：本节规则要求，**任何 T1/T2 完成后的用户决策，必须先回头补 T1/T2 文档，再放行 T3**。
+该案例中的补写只针对当时遗漏的持久化决策，不是所有变更的前置步骤。
 
 ## 文档模板变更守则（2026-06-28 新增）
 
@@ -633,17 +607,7 @@ kanban_create(
 
 **症状**（2026-06-28 应龙 RFC-16-001 历史案例，T5 Review 为当时阶段）：用户在 T1 done 后提出"应龙要有专属 MongoDB"——这是影响 RFC §5、SPEC §4.4、Design §3.x 的**设计类决策**。但编排层在 T3 派发时只把决策写进 T3 body，没回头修订 T1/T2。结果 T2 Design 文档里 0 次出现 yinglong-db 关键词，T5 Review 找不到"为什么这样设计"的依据，事实文档与设计依据脱节。
 
-**根因**：编排层把"用户决策"等同于"细节微调"，误判其影响范围。其实判定的标准是**"这条决策会不会让已完成章节不准确"**，而不是"这条决策大不大"。
-
-**预防**：
-- 详见本文档"**阶段决策同步门禁（用户决策变更时）**"小节
-- 操作上：T1/T2 完成后用户提决策，先问"是否影响已完成的章节"；若影响，必须先回头补章节再放行 T3
-- 已 done 阶段由编排层直接补；用 `kanban_comment` 通知下一阶段 worker "前置决策增补在 [path]#[section]"
-
-**P-6 与其他 Pitfalls 的关系**：
-- P-1~P-5 都是"运行时坑"（worker crash、fallback 透明、状态机错误等）
-- P-6 是"流程坑"——编排层行为问题，不是 worker 问题
-- 修复动作是"补文档"，不是"改代码"
+**根因与预防**：编排层误把持久化契约当成内部细节。暂停与续接见[阶段决策同步门禁](#decision-sync)；历史补写方式不授予修改权限。
 
 ### P-7: 编排层越界直接改文档模板
 
@@ -658,9 +622,8 @@ kanban_create(
 - principal 改完后，编排层负责 `cp` 同步到其他项目（yinglong、yquant 等）
 
 **P-7 与 P-6 的区别**：
-- P-6：编排层补"已 done 任务的文档"是**允许**的（补救）
+- P-6：编排层可在明确授权内补救具体文档，见[阶段决策同步门禁](#decision-sync)
 - P-7：编排层补"跨任务的模板/全局规约"是**禁止**的（必须委派）
-- 简单判定：改**当前流水线实例的产出物** = OK；改**所有流水线实例的规约源** = 不 OK
 
 ### P-8: 跨项目复用前必须先发现目标项目命名约定
 
@@ -737,13 +700,13 @@ kanban_create(
 
 **触发**：T1 完成 → dispatcher claim → T2 claim 后 0 秒 spawn → exit_code=1 立即崩溃。
 **真因**：T1 retry 进程没死透，worker pid 仍持 host lock "Pascal-Laptop:89124" 等 Kanban DB 互斥锁；T2 worker 启动时获取同一锁失败 → watchdog SIGKILL。
-**Fix**：`ps aux | grep <run_id>` 看僵尸 worker → `kill -9 <pid>` → `kanban_block(原 task, kind=capability)` → create T_redo parent=[原 t_teid]。
+**历史方案**：终止进程、阻塞原卡和另建任务是旧配方。现按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核实实际 run 和在写者，不凭旧 PID 操作。
 
 ### P-28: T3 final2 长 retry 残留进程 + judge 误判
 
 **触发**：`kanban_complete` 后 dispatcher 自动起 retry run，worker 进程不杀，run 跑 30+ 分钟超时报废，judger 错判为"需要更多 turns"。
 **真因**：`kanban_complete` 不清 retry queue 残留 worker；judger 自身 fallback 模型链也限流，无法稳定判定任务已完成。
-**Fix**：manual finalize 必先 `kill -9 <pid>` + `kanban_block(kind=capability)` 原卡 + create 续接卡 parent=[上一级 done]，不依赖 judge force close。
+**历史方案**：停进程、阻塞和另卡续接是旧配方。现按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核实进程与交付，不因 judge 异常重建链。
 
 ### P-29: Reader/Writer 包级导入与 sys.path 注入不对称的 ImportError
 
@@ -755,13 +718,13 @@ kanban_create(
 
 **触发**：Full Flow T3 6 task 在 fallback `zai/glm-5.3-flash` 上 60 turns 仅落盘 4/9 文件。
 **真因**：130K tokens 输入 + 长 prompt 上退化，300-400s/turn latency；fallback 链对大任务既慢又不稳。
-**Fix**：大任务拆 ≤4 交付物/卡；Pascal 拍板时优先 A3 路径（亲手写关键代码，worker 写测试）规避单 worker 超时。
+**历史方案**：每卡 ≤4 项及须 Pascal 拍板的 A3 分工（主控写关键代码、worker 写测试）只属当时方案。现按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核实剩余缺口，不按固定数量拆卡或默认接手。
 
 ### P-31: judge RateLimitError 已产物 finalize
 
 **触发**：`kanban_complete` judge 连续 3 次 RateLimitError，但产物已 100% 落盘可独立验证。
 **真因**：judger 自己的模型链也限流，系统卡在"judge 不可用 → 不能 finalize"单点。
-**Fix**：不再依赖 judge force close，改用脱钩续接（新 task parent=[上一级 done]）+ 人工 mark done with real artifacts（grep 文件 + ls 落盘目录）。
+**历史方案**：当时提出脱钩续接和人工登记。现按[中断分诊](../worker-budget-recovery/SKILL.md#current-rules)核实原生回执与裁定，文件存在不等于验收通过。
 
 ## 参考资料
 

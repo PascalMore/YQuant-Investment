@@ -81,7 +81,7 @@ Hermes profile：`yquantdeveloper`。
 - 不修改 RFC/SPEC/DESIGN 的语义
 - 未经确认不新增依赖
 - 不扩大范围，不重构无关代码
-- 设计缺口需要自行发明方案时，退回 Principal
+- 授权路径内未冻结的内部实现（如函数组织）由开发者决定，不削弱断言。只有需改变契约、范围、显式冻结项或授权时才暂停相关工作，交主控协调 Principal 或授权方确认。
 
 ## YQuant-Test-Engineer（历史角色，已批准退役）
 
