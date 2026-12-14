@@ -34,10 +34,25 @@ An operator-completed activation is not a reason to replay service mutations. Pr
 ## Reuse full Verify evidence without weakening independent Review
 
 1. Bind original counterexamples, lifecycle controls and affected regressions to exact selectors, native exits, log hashes and source/test/contract identities.
-2. Before reuse, compare the current candidate and relevant execution prerequisites with those identities. Read raw logs, not only summaries; keep overlapping batches and expected-failure controls separate.
+2. Compare the candidate and execution prerequisites against authorized native receipts. Check the read boundary before opening any artifact: if raw logs or mixed outputs are sealed, use only permitted independent attestations that prove the required fields. Never reopen sealed material to filter or hash it. Mark unsupported claims unproven; keep overlapping batches and expected-failure controls separate.
 3. The independent reviewer covers gaps and uncovered boundaries, identifying actual execution owners. A collection/import error is not a behavioral RED; preserve it, correct only the invocation or fixture preparation, then obtain a real assertion result.
 4. If same-basename evidence modules collide during pytest collection, run the relevant evidence selection with `--import-mode=importlib` and a new log/basetemp. Do not edit old reproduction files, remove caches or change production behavior to fix test-module identity.
 5. A new counterexample revokes overall release, not already proved facts. Consolidate the remaining closed/open ledger and repair only the approved delta; do not reimplement closed findings or repeat a full suite without a relevant change.
+
+## Repeated reads: bind each delivery to its own authority <a id="repeated-read-binding"></a>
+
+1. Trace each independent read from the producer through the verified source facts to the delivered projection and its first consumer. Check both obligations: `delivery[i] == project(verified_facts[i])` for each read, and stability across reads where required. Comparing the two deliveries and the two sources separately misses identical corruption in both deliveries.
+2. Establish a legal nonempty control using the same producer and prerequisites. For unordered projections, require unique contract keys and compare the multiset of shared fields, including multiplicity. Do not collapse duplicates into a set or a last-write-wins map. Preserve canonical source order, signed bytes and digest rules; permute only the layer declared unordered.
+3. In an authorized isolated test, keep the original captures intact and vary only the delivery before its first publication. Choose cases by the obligation:
+
+| Case | Change | What to verify |
+|---|---|---|
+| Persistent corruption | Omit the same record on both deliveries, then separately duplicate one on both | The first affected read rejects before the next protected write. If it stops there, do not force a second read. |
+| Later drift | Keep the first delivery valid; change only the next one | Identify the actual first guard and any already-persisted state. A cross-read mismatch alone does not prove per-read binding. |
+| Whole replay | Supply the untouched first envelope at the second delivery boundary; retain the genuine second capture separately | Distinguish freshness, phase/schema and identity checks. Relabeling the envelope changes the experiment. |
+| Allowed reordering | Permute only the permitted projection while preserving every record | Verify acceptance, not just the absence of a particular error. |
+
+4. Keep injected transport status, real child exit and public consumer result separate. If the requested nonempty state cannot be produced under the current contract, leave that assertion open; a different lifecycle state with the same amount is not an equivalent control.
 
 ## Stateful data-pipeline boundary checklist
 

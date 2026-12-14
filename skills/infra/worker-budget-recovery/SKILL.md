@@ -29,7 +29,7 @@ metadata:
 
 ## 1. 先核实当前状态，再解释通知
 
-1. 用 `hermes kanban show <task-id> --json` 读取当前状态、parents、最近 run、summary/comments；用 `hermes kanban log <task-id> --tail <字节数>` 查看对应执行尾部。先把日志中的 session 标记与最新 run 的绑定事件对齐：同一卡日志可能串接旧轮完整退出摘要，而最新 session 只有标题、尚无正文；不能把旧失败清单当作新轮结果，也不能据此判断新轮停滞。此时转查该轮已指定证据目录中的原生命令回执及完整 JUnit/stdout，按候选与 selector 判定增量，不为刷新进度重跑测试。优先精确读原卡及已知 Gate，不展开整板长正文。需要解析大 JSON 时，在尚未遭到相关拒绝前，用 CLI 直接重定向到当前 profile 的 scratch 文件，再单独解析原始文件；工具自动保存的截断展示日志不保证仍是合法 JSON，不能把解析失败当作看板损坏。相关命令若已被拒绝，先取得新授权，不用重定向或文件解析替换来复现被拒动作。
+1. 用 `hermes kanban --board <board> show <task-id> --json` 读取当前状态、依赖、最近 run、交接与事件。**先核读权，再选证据。** 下文所有日志、JUnit、原始流、清单成员、会话与摘要复算步骤仅限获准读取的整件；涉密或隔离材料不能先打开、搜索、复制或哈希再过滤。只允许外层回执时，按计划精确定位，核候选、完整 selector、原生退出、超时、重试和断言命中；缺必要事实则保留缺口，不扩读或重跑。仅当允许且有必要时用 `hermes kanban --board <board> log <task-id> --tail <字节数>`，将 session 与最新 run 绑定事件对齐，避免把拼接日志中的旧摘要当作新结果。优先精确读原卡及已知 Gate，不展开整板长正文。需要解析大 JSON 时，在尚未遭到相关拒绝前，用 CLI 直接重定向到当前 profile 的 scratch 文件，再单独解析原始文件；工具自动保存的截断展示日志不保证仍是合法 JSON，不能把解析失败当作看板损坏。相关命令若已被拒绝，先取得新授权，不用重定向或文件解析替换来复现被拒动作。
 2. 将通知与最近 run、最新 event 及其 actor/comment 对齐；旧标题、旧 blocked/gave_up 通知可能晚到。通知中的“will retry”不是调度事实，以当前 status 和是否出现新 run 为准。最近 run 的新拒绝仍须处理，不能只因卡片暂显示 running 就称通知过时。先将最新 run 的 ID、session 与 PID 对齐，再查进程身份；不同返回可能把 `worker_pid` 放在 task 或 run 中，task 字段为空不证明没有 worker。只核与该 run 绑定的 PID、启动时间及命令身份，并结合当前 claim/事件判断；PID 数字存在或历史字段非空也不单独证明当前 worker 活跃。
    - 若通知对应主控刚写入的 block/comment，且没有新 run、产物变化或新决策，只读核验后简短说明“本次登记触发的通知，无新增故障”；不再次 block/comment、建卡、重跑测试或重发整份进度。重复状态写入会触发新的通知，形成自激反馈循环。
    - 给分片错误归属到具体批次前，核对 `last_attempt_at` / `updated_at` 与该批执行时间；现存旧错误标记不是本批新增失败，不能只凭错误码仍在库中就重开修复。
@@ -303,7 +303,7 @@ hermes auth reset <provider> [credential-id]
 - **先自己核验，不要把 worker 自述当事实**。worker 的 summary 是自报，不是证据。先完成上文拒绝扫描与定向契约抽查；只有当前授权允许且不复现被拒动作时，主控才运行候选的必要编译/回归校准。不能执行的检查明确标为未验证，既不能当 PASS，也不能为了取得校准结果绕过审批。结合实际产物、哈希/行数及可取得的独立结果，再决定行政收尾或有界续接；自述与实物/实跑不一致时保留差异。
 - **续接正文要分清三类内容**：① 已落盘且已核验的事实（可直接引用）；② 唯一剩余 delta（带精确文件/行号）；③ 禁做事项（不得重写已实现部分、不得越 allowlist、不得真实调用/读凭据）。第③项能直接避免 worker 重新实现一遍已经完成的工作——这是预算耗尽最常见的真实原因。
 - **把已定位的根因与证据写进正文**，并要求 worker 只做增量：包括实测命令、实际输出要点（错误码、消息）、源码行号。否则 worker 会重新做一遍探索，而探索正是耗尽预算的主要来源。
-- **主动识别“其实不需要 worker 做的事”**：若剩余 delta 只有“核对哈希 → 跑一次固定测试 → 写交接 → complete”，那是行政收尾而非工程任务；主控自己做更快、更可靠。若剩余 delta 含真实代码/研究工作，才派卡。
+- **按缺失的证明而非命令复杂度区分行政收尾。** 必需实测与有效独立裁定均已存在、仅缺索引或登记时，主控可核对后代登记。即使只差一次固定测试，只要要求独立执行或裁定，就由原独验角色续接；主控核对摘要不能代签。
 - **区分“产物齐全”与“产物残缺”的判据是产物本身，不是通知措辞**：预算耗尽通知不区分两者。
   - 齐全：每个应有步骤都有**可定位的落盘输出**（文件路径 + 时间戳 + 可核对的字段），
     且步骤之间**逻辑自洽**（前一步的输出是后一步的输入）。此时只差收尾调用 → 行政收口。
@@ -375,13 +375,12 @@ hermes auth reset <provider> [credential-id]
 
 同一卡在同一 block kind 上反复 block→unblock 会触发看板的解锁循环熔断：`block_recurrences` 达到上限后卡片被送入 `triage` 列（事件 `block_loop_detected`），且计数跨 unblock 保留。先比较各次实际 reason、候选增量与最新交接，不把相同 kind 当成相同根因：旧输入已解决、后一次仅为实现未完成时，应恢复剩余代码工作，而不是再次索要旧输入或重开设计。熔断是调度保护，不证明代码失败或看板损坏，不运行 repair 代替原因分类。
 
-- **triage 状态不接受 unblock/promote/schedule，直接 complete 也可能返回 unknown id or terminal state**；当前CLI实测 `reassign` 可在triage中修改assignee，但不会解除triage，不能当恢复执行。不要把它当缺ID或加force重试。已冻结正文的原卡，优先使用 Hermes Dashboard 卡详情的 `→ ready`（先核 board、精确卡 ID、无活跃 run、父依赖已满足）；它不改任务书，也不生成子卡。操作后按 exact `show` 回读正文、依赖和模型，再核新 run。`hermes kanban specify <task-id>`（或 `decompose`）是需求尚待澄清时的 CLI 入口，会调用辅助 LLM，并不是冻结卡恢复的必经步骤。若用户已裁定只需行政交接，先把原卡正文收窄为只读裁定与登记、禁止重跑实现/测试/研究，再specify；它可能立即被dispatcher派发，恢复冻结正文并精确读回后，若已出现行政worker就让其按窄正文收尾，不强制覆盖活跃claim。登记者按实际角色记录，不因主控启动恢复就写成主控执行。
-- **specify 会用辅助 LLM 重写标题和 body**。调用前先归档旧正文，将最新候选、已核事实、必要剩余 delta 和禁做事项写入当前镜像，用 `hermes kanban edit <task-id> --body "$(</absolute/path/current-body.md)"` 写回并精确读回，再执行 specify。成功后立即用 edit 同时恢复原定 title 和镜像 body，读回正文、parents、状态及最新事件。对照 edited 与 claimed 的先后确认 worker 领取的是哪版输入；若 claim 早于正文恢复，须明确通知活跃 worker 使用现行契约，不假定数据库编辑会自动刷新其已加载提示。恢复后只报告已排队或已取得新 run/运行证据，不把 specify 成功当实现通过。
-- **主控已接手完成、仅需从triage行政收口时，防止specify后启动重复worker。** 先核完整产物、最终原生测试与候选hash，写明真实实现者和独立下游；暂时 `reassign <id> none` 并读回，再specify退出triage、恢复精确标题/仅行政正文，确认ready且unassigned后complete。随后可将done卡reassign回实际实现者并读回；metadata保留actual_implementer，旧失败不追认。不要为了保留assignee标签让dispatcher先启动一份重复实现；暂时unassigned不等于产物无人负责。
-- specify 依赖 `auxiliary.triage_specifier` 配置的辅助模型；辅助链不可用时它会超时或跳过而非改卡——不要把“specify 没生效”误判为卡坏了，也不因此反复重发。但 `--json` 返回 `ok:false` 且 reason 是瞬时 LLM 错误（如 APIConnectionError）时，卡未被改动，重试一次是正确动作；区别于“辅助链长期不可用”（反复超时/跳过），后者才应停止重发。它可能跑满 120 秒以上，放在后台跑并轮询读回状态，不要占前台超时。
-- **辅助链长期不可用时，triage 的受支持出口是同一个底层转换。** `hermes kanban specify` 只是辅助 LLM 改写 title/body 后调用 `kb.specify_triage_task`；当 codex 传输错误 + 备用 provider 额度上限让辅助链持续不可用时，直接调用 `kb.specify_triage_task(conn, task_id, author=...)` 可只翻转 `triage -> todo` 并保留正文逐字节不变（调用方不传 title/body 即无字段被改）。这避免让 LLM 重写主控精心冻结的契约正文。调用方式：用 Hermes 运行时解释器 + `PYTHONPATH=<hermes repo>:<PM generation site-packages>` 跑一个小脚本（`kanban_db` 需要 `ruamel.yaml`，store Python 裸跑会 ImportError），并在脚本内读回 before/after 的 status/body/title 断言未变。注意 `promote`/`unblock` 只接受 todo/blocked，triage 状态直接调会报 “promote only applies to 'todo' or 'blocked'”。翻转后 `recompute_ready` 会按 parents 决定是否立刻进 ready/被派发，因此正文必须先冻结成最终契约再翻转。
+1. **区分预算预停与同一错误反复发生。** 对串行验收，比较本轮 `run.started_at + 墙钟上限 − 下一段调用前时间` 与该段超时上界之和加约定核验余量，不用卡片首次启动时间、交接结束时间或平均耗时。若前缀有新增有效回执、下一段未启动且余时不足，记为预算预停，非测试超时、产品失败或新的人类审批。若整轮预算也装不下下一段，停止原样派发，交回具体预算差额；不跳到较短尾段。
+2. **先收窄，后释放。** 确认 `runs` 完整且无活动尝试、无遗留写入，核父依赖与本轮连续成功前缀。用原计划核各段与用例的对应关系，确认下一段没有启动标记或输出占用；有断档、部分启动或冲突则留在断点。用 `hermes kanban --board <board> edit <id> --body <正文>` 只保留未消费且已核准的连续后缀、前段成功条件和止点。继承用户已定的后续范围，不因换轮更改本批参数、独验角色、隔离或预算。读回完整正文、依赖及交接评论再释放。仅需行政登记时，不把卡送回可自动执行的队列。
+3. **冻结卡只做状态转换。** 不使用会重写任务书的模型驱动 `specify` 再抢先恢复正文，调度器可能在两次写入之间领取错误版本。核实当前 Hermes 的 `kanban_db_connect.connect` 与 `kanban_db.specify_triage_task` 签名及实现；确认支持后，在正确 board 连接上复核 `triage`、无活动领取、父项就绪、正文相符，调用 `specify_triage_task(conn, task_id, author=author)`，不传标题、正文或 assignee。无可验证的保正文入口则维持原状态，不直写数据库。
+4. **读回再决定是否派发。** 状态转换会重算就绪性。复核标题、正文、角色、父子边、工作区、模型和预算未变；已被领取就复用新 run。仍需手动派发时先 `hermes kanban --board <board> dispatch --dry-run --max 1 --json`，仅在唯一命中目标且无自动阻塞、临发前仍为唯一就绪卡且无活动领取时去掉 `--dry-run` 执行一次。预览不保留名额。读回实际 run；排队、已领取和新增测试结果分别陈述。
 - **工程与生产输入可分离时，不让已知生产HOLD反复中断离线修复。** 若同卡还有明确未实现代码，而外部writer静默等输入只影响生产执行，恢复正文应内联已验证候选与精确缺口，先完成授权范围内的离线实现/假边界验证，生产分支明确HOLD且不读凭据/连接；不能把这一分离称作前提已满足。离线闭合后只登记`OFFLINE_READY + 生产待输入`并保持整卡未验收，不用done提前释放要求真实数据的下游；工程仍不齐则继续披露NOT_COMPLETE，禁止拿绿色总测试数替代契约覆盖。不要仅因同一个已知HOLD在修复中途反复block→unblock触发熔断。
-- **解 triage 前先修真实输入，不要只恢复派发**：熔断后同一原因再触发即证明恢复方式没解决真实输入。常见根因是卡内冻结的执行契约本身有误（解释器名、依赖位置、函数范围）；恢复前先用普通只读命令实测正确值（如 `.venv/bin/python -m pip show`、读源码调用链），把修正写进 Design 与卡镜像，再 specify → 恢复标题/body → 让 dispatcher 重派。修复任务失败 ≠ 依赖未装：先查冻结命令的解释器是否本来就有该依赖的仓库本地 venv。函数范围同理：冻结「仅允许改函数X」与「错误E必须到达调用方」前，必须读调用链——若内层函数已 catch-and-fallback，该 allowlist 不可满足，worker 拒绝伪造是对的；应扩最小 catch 位点或弱化行为，而不是反复恢复派发撞同一堵墙。
+- **同一断点无增量时查真实输入。** 定向核对冻结解释器、依赖位置、函数调用链和允许修改范围。若内层已捕获并吞掉目标错误，先指出哪个约束使验收不可达，再申请必要的最小变更；不自行放宽断言。仅交接写错时修原卡，只有实际契约发生变化才同步相应文档。
 - 熔断计数只在 `complete_task` 时清零，unblock 不清。恢复后再次熔断时，按实际原因重锚：同一未解决输入不得原样硬拉；仅有已授权代码尚未完成且有真实增量时，校准候选后收敛剩余实现，不把历史计数误报为仍缺用户决策。正文应要求预算内直接补已知缺口；新输入冲突、必需验收因安全拒绝受阻或预算将尽仍未完成时保存交接并 block；可选拒绝省略后继续独立已授权工作，避免刚恢复就因同一待办清单立即自锁。
 
 ## 4a.1b 主控侧终端审批也会超时（Hermes runtime）
