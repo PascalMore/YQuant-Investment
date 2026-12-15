@@ -31,6 +31,7 @@ description: "YQuant / 应龙共享 AI Coding 流水线：Full 或 Light，两�
 - 沿真实消费者路径审查契约和反例，对照必要项查遗漏，对照实际差异查越界或无依据的扩张。给出 PASS 或 REVISE 及 `file:line` 或行为证据，指出退回时所需的最小修复，不能用摘要或测试总数覆盖反例。
 - 无需改变交付即可达标的改进是建议，不阻塞。必需项未验、真实未闭的 blocker / major / minor 或契约冲突均不得 PASS，不能改称建议放行。
 - 记录候选身份（HEAD + 工作树文件清单或 hash）、命令/exit、覆盖与未验证项。既有独立证据仅在候选、输入、依赖和运行条件仍适用时复用；变动后补跑受影响部分。若按多轮 JUnit 汇总覆盖，以含参数化标识的完整 nodeid 去重，并逐项核对候选及夹具适用性；明确标为“逐用例适用的最新结果合并”，保留各轮 native exit、失败/error/skip，不把合并覆盖率写成一次全套执行成功。独立 Validate 仍运行本卡要求的最终候选测试，不以开发者汇总替代。未测不得称 PASS。
+- **隔离被硬编码的真实数据根。** 测试夹具递归列举真实项目数据目录时，仅改 cwd/TMPDIR 不构成隔离，也不能为求全绿在真实目录裸跑。确认 `bwrap` 可用后，在当前 profile scratch 新建只含合成标记和夹具所需子树的 probe，用 `bwrap --die-with-parent --ro-bind / / --bind "$TMPDIR" "$TMPDIR" --bind "$probe" <仓库>/data --dev /dev --proc /proc --chdir <仓库> .venv/bin/python -B -m unittest discover ...` 仅在子进程把 probe 挂到真实路径，先核原失败用例与标记文件、确认真实目录内容不可见，再跑全量；不改旧断言、不暴露私人文稿。隔离不可用或测试另有真实前提时保留“全量未验”缺口并阻塞该阶段，不用定向通过替代全量。
 - 确认实现缺陷则退回 Implement 做[最小修复](../yquant-kanban-repair-orchestration/SKILL.md#current-rules)，对修后候选重新独立裁定，旧 PASS 不转移。主控核对覆盖与结论，不第三遍全量跑，不为整理报告或日志重跑。
 - 本阶段必需验收齐备即登记；有预建下游时 `kanban_complete(summary=..., metadata=...)` 释放下游，仅需同卡 review 时 `kanban_request_review`。必需验收、环境或授权确实受阻时记录缺口并 `kanban_block`，不得 done。预留收尾调用预算，不因仍有预算而继续探索，不因存在下游而 block，不按固定时间盲目 unblock。
 - 中断按 [worker-budget-recovery](../worker-budget-recovery/SKILL.md#current-rules) 区分缺登记、缺实测与缺裁定；无有效裁定不放行。
@@ -77,6 +78,7 @@ description: "YQuant / 应龙共享 AI Coding 流水线：Full 或 Light，两�
 - 命令和脚本仍经过正常 runtime 审批。类别许可或 dry-run allow 只证明相应检测层的判定，不保证内容扫描、Tirith 或无人值守路径通过，不能称完整 E2E；不得为证明获准而执行被拒探针或放宽权限。
 - 运行依赖原生二进制的测试文件前，先读其夹具要求，显式绑定所需测试制品和 target 目录；用实际二进制的 `--list` 确认完整 selector，再执行大批量用例，并核对实际回执命中的用例数，因为 Rust 可能以匹配零项且 exit 0 结束。直接调用 helper 的测试须显式提供平时由 CLI 填充的上下文；修夹具时保留原业务断言，不靠放宽断言补绿。
 - 记录测试真实 argv、cwd、覆盖与进程 native exit；管道末端 exit、启动回执或工具拒绝码不等于测试 exit。未取得测试原生结果则明确 UNKNOWN/NOT_VERIFIED，不能补造通过。
+- 大任务给最终验证、读回和交接留预算；实现已落地后不要再次整份加载超长 skill/设计文档或复述已完成实现，只定向读取尚未验证的条款。否则容易在收尾阶段触发上下文压缩崩溃，误把已落盘工作当成未实现。
 - 使用 skill 内容前核对返回的来源路径是否在任务允许范围；同名解析到其它项目时停用该来源、不追读或复制，并记录流程偏差，因为名称匹配不保证项目归属。不要为当前业务任务顺手改解析配置，也不要把一次来源偏差固化成该工具永久不可用。
 
 ## 配套 skill：sanity-check

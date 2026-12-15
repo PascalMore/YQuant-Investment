@@ -4,9 +4,9 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.81 + E1 + E2 + E3 + E4 + E5 + E6 + E6a + [E7](#r27-f22-f27-e7) + [E8](#r27-5245-exact-refusals) + [E9](#r27-f20-machine-protection) + [E10](#r27-post-e9-delta)（含 [E5 离线批次与 Unknown 分轨](#r27-5194-e5)、[E6 单回执收尾](#r27-5225-e6)、[E6a 跨日取件](#r27-5229-e6a)）；#5100 仅 D6g 的被动测试取证、一个离线身份和差量。工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD。下行旧双 HEAD、四常量许可不继承。 |
+| 状态 / 版本 | V1.81 + E1 + E2 + E3 + E4 + E5 + E6 + E6a + [E7](#r27-f22-f27-e7) + [E8](#r27-5245-exact-refusals) + [E9](#r27-f20-machine-protection) + [E10](#r27-post-e9-delta) + [E11](#r27-current-zero-e11)（含 [E5 离线批次与 Unknown 分轨](#r27-5194-e5)、[E6 单回执收尾](#r27-5225-e6)、[E6a 跨日取件](#r27-5229-e6a)）；#5100 仅 D6g 的被动测试取证、一个离线身份和差量。工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD。下行旧双 HEAD、四常量许可不继承。 |
 | V1.75 候选附注（保留原记录） | 配RFC V1.63 / SPEC V1.64；run4541签收的V1.75冻结M2四case共用单条COMPLETE/NONE断言及双ordinary规则。2026-12-11候选身份附注（仅原Implement/Validate离线续接，取代下文以旧双HEAD作当前值及十二路径排除此例外的限制）：ROOT `15a8a52c85f51768779e6bc94e3890bd5f07a9e7`，BOT `22035d86e70e5c74e29509cbe34a39fc884d67f3`。Pascal明确批准仅替换BOT `tools/predictfun/tests/test_btc5m_control.py:508–509` 和 `tools/predictfun/tests/test_btc5m_startup_equity.py:1104–1105` 四个旧HEAD常量，后者仅此两行新增例外；保留严格相等，不用动态自等或伪造Git。以新身份生成本轮公开测试输入、公配/attempt并复验受影响用例；旧HEAD仍绑定原证据，m2-v1普通制品和历史清单不覆盖，不据旧身份PASS签新候选。其余范围、现金/风险语义、独立验收及生产HOLD不变；不扩为自动滚动基线。 |
-| 作者 / 更新 | YQuant Principal，t_907b9a66，2026-12-12，Asia/Shanghai；YQuant 据 Pascal 批准补记 E1（#5120，2026-12-12）、E2（#5126 后，2026-12-13）、[E3](#r27-5147-e3)（#5147 后，2026-12-13）；YQuant 补记 E10（2026-12-15）。旧失败不改判。 |
+| 作者 / 更新 | YQuant Principal，t_907b9a66，2026-12-12，Asia/Shanghai；YQuant 据 Pascal 批准补记 E1（#5120，2026-12-12）、E2（#5126 后，2026-12-13）、[E3](#r27-5147-e3)（#5147 后，2026-12-13）；YQuant 补记 E10、E11（2026-12-15）。旧失败不改判。 |
 | 来源 RFC | [RFC V1.68：同次消费与单一离线身份](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r27-5100-decision) |
 | 来源 SPEC | [SPEC V1.69：三槽证据与唯一匹配](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r27-5100-acceptance)；不扩生产 wire 或批准格式。 |
 | ROOT / BOT | /home/pascal/workspace/yquant-investment；BOT为其skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits |
@@ -103,6 +103,12 @@ Pascal 已批准仅新增 BOT `tools/predictfun/tests/test_btc5m_rr27_restart_re
 - G5 各项须在同一次原公开调用中核内部首拒、公开退出与状态和原持久后果；不能拼接不同调用。F21 只在输入、读序、阶段及后果等价时合并；G6 按原命题，不额外要求整链。发送门先核 #5125 安全公开选择器与适用性。不可达、冲突或不具安全输入者留缺，不降低资金、锁存或发送标准。原 Validate 独立核差量、测试身份和受影响依赖；改动 Rust 测试输入须独立新建受影响 lib-test，ordinary 仅完整输入等价才复用。依 D6g 步骤 6–8 由主控另核新包、分批隔网、首错即停。其它冻结与生产 HOLD 不变。
 - **#5302 后原槽边界澄清（2026-12-15，不增路径或降低义务）。** G3 的 1/4 是 `reconcile_account` 传输故障输入，和 lib-test 进程实际退出分列；仅在新账户测试叶、原公开入口对应冷读的传输交付点单槽注入，保留真实 native 读取和原始回执。缺键/null/false 等拒绝输入限定在同源测试 producer 对指定槽首次构造交付件时，以真实冷读为基线、单变异、首次原子交付；不得在已落件或消费者结果上补改，不碰批准、摘要、成功判定或伪造成功。传输拒绝只证明原消费者，不等同于 Rust 拒绝；真实上游故障仍从原始合成事实注入。未抵达、错误首门或意外放行不得算过。
 - G4 的 B 保留 `claimed_win` 两正及非空零赔多重集。C 按 SPEC 的 Q1：仅以真实原始历史、零链库存和原消费者证明 `retired_history_claims`，不转作 `claimed_win` 或开窗现金；可在既有测试叶内用独立 mixed 历史输入，须贯穿同源前驱、原声明、各冷槽和真实后果。Q1 原顺序和摘要不变，合法重排限原合同允许的集合或等价原始来源排列。既有零赔正控及断言不变。非同义、无法绑定或无真实入口的原义务逐项留缺，不以 B、混合历史或负控代签 G0/G4。
+
+<a id="r27-current-zero-e11"></a>**D6g E11 · Current 逐读零赔付核对（2026-12-15，#5309–5311，YQuant）。** 仅落实 SPEC V1.69 原始消费和投影、G4 已有历史拒绝，不改变 RFC V1.68、公开字段、账户权威或风险策略。以下仅就本次修复替代 §1、D6f、E10 生产冻结与 E7 身份旧值；E10 历史测试授权不重开。BOT 写域仅如下五个 Python 文件，无 Rust、配置、生产 pin 或 Git 写权。
+
+- `tools/predictfun/btc5m_launch.py` 仅在 `_restart_fresh` 的 OBSERVATION 和 `_prepare_startup_equity` 的 FINAL 原校验成功后接线，`tools/predictfun/btc5m_startup_equity.py` 仅在原职责内补纯比较。只对 Current（含其原 recovery 变体），以该槽原 `verify_preparation` 已认证的 Q1 为准，核实同槽交付 `account.settled_zero`。严格类型、完整、逐唯一 token 一一配对，比较 token、market_id、oracle_status、trading_status、outcome_status、payout_millionths 六共有字段，保重数，外层合法排列等价；不得以 Python 数值宽等、集合去重或默认空表吞掉错误。Q1 原顺序、摘要、有序 D、既有跨槽核对、两次冷读、现金、预算、时钟、锁存、SEED 与发送不变；不改非 Current。launcher ≤2400，不挤行，保留不相关拒绝点的冻结行号。
+- 按原拒绝词表：结构缺失、null、错误容器或字段类型等为 `RECONCILIATION_FACTS`；形状合法但记录少、重、多、未知 token 或投影值不符为 `HISTORY_REQUIRES_TAKEOVER`。均 `Refused` → `REFUSED_NO_RETRY`、exit 1。保留前置拒绝；首读不符止于 FINAL、attempt 物化前；次读不符保留已有 attempt 与原读件，止于跨槽比较和 `reconciliation.json` 写入前。均不得发布、CAS、派发或签发。`tools/predictfun/tests/test_btc5m_rr27_account_reads.py` 仅补直接回归及校准以上新首拒：`unseen-2` 不再等到跨槽 drift、`null-history` 不再等到跨槽结构检查。保留持续少/重、重放、精确首点、同次公开后果、未受影响拒因及全部原输入；测试侧拦截不是产品拒绝。
+- 一次性依 §3 步骤 1、6 固定 ROOT `3f26a5704ab0c6bb1d87fd3c1ffcce1919054902`、BOT 与两 gitlink `6cc292f8df8d8807c9acec8c2511393d718a286b`。`tools/predictfun/tests/test_btc5m_control.py:508–509`、`tools/predictfun/tests/test_btc5m_startup_equity.py:1104–1105` 只替换 E7 四个字面量，逆替复原，不增行、不改严格相等。再漂移停。按修后实物重新核源码、公开及候选身份差量；旧包、旧清单、旧结论不覆盖。原独验按 §3 步骤 6–8 另核新包后隔网验证合法对照、双槽同错及受影响项；仅复用仍适用的独证，E9 不整体重跑，未闭仍未闭，生产 HOLD。
 
 **职责与 G3。** 旧 `test_btc5m_reusable_restart.py` 保留原用例、helper 与装配，E1 修前 2384 行、SHA `14db8f8ca8bb1d03dbc055aff5eee8eefb4ec42bc9c5e40a9f6a9ded24b0d830`；仅 D6g 的 [E1](#r27-5120-e1) 四处数字、[E3](#r27-5147-e3) 及 [E6](#r27-5225-e6) 限定收尾与断言、[E6a](#r27-5229-e6a) 两行取件例外以及 [E8](#r27-5245-exact-refusals) 的等行拒绝检查，其余字节不变、不增长，不搬迁/复制旧测试或另抽公共模块。新叶只写 R27 续跑反例与必要局部输入/观测，不扩公共框架、conftest、注册父项或生产文件；不是行数豁免。沿根 G3 实测新叶行数，触及新职责或下一档先停止扩张；独立审查沿原 Validate，不增阶段。旧 D6.5.4 的行数触发约束继续有效；本节选择新增小叶而非让旧文件越过 2400，不授权未来大拆分或迁移。
 
@@ -4155,6 +4161,7 @@ controller 仅在 `read_live_context` 已验伴随记录后，从原固定 attem
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.81 + E1–E11（含 E6a） | 2026-12-15 | #5311：Current 每槽零赔付与已验证 Q1 绑定、相关回归及一次性离线版本同步；不改变上游契约或生产权限。 |
 | V1.81 + E1–E10（含 E6a） | 2026-12-15 | #5301：D6g 剩余缺证的测试输入、故障注入和同次观察，沿原独验；不修改业务、验收或生产授权。 |
 | V1.81 + E1 + E2 + E3 + E4 | 2026-12-13 | #5158 后批准原 Cargo 消费者最小离线闭包与受监督 Unknown 测试装配；不变更生产、验收标准或旧结果。 |
 | V1.81 + E1 + E2 + E3 | 2026-12-13 | Pascal 批准 D6g 单测试叶显式拒绝收尾及限域独验；#5143 的 clock[300] 失败保留，不扩生产或执行许可。 |
