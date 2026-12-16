@@ -76,14 +76,14 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 不要把旧失败卡**原样** `kanban_unblock` 当作修复后复验卡；不改 scope 的重跑会混淆失败证据与新实现证据。失败证据已按轮次分文件隔离时，按下一节原地转复验。
 
-### blocked Validate 原地转复验（同一卡取得新轮独立证据）
+### blocked / triage Validate 原地续验（保留原卡和独立性） <a id="same-card-validation"></a>
 
-先读原实现卡、blocked 验收卡及最新 run，确认失败证据已分轮保留；不要把一次完成通知当成重建任务图的请求。现行统一 Validate 沿原 Implement → Validate 续接，旧 Verify/Review 链仅按其原契约处理：
+先用 `kanban_show` 核原实现、原验收、已有修复依赖和最新 run，按轮保留已有证据；通知只触发核查。**先区分执行配置和工具开发**：在已批准入口选择现成参数、加载现成夹具或核读原回执，归独验；若必须改启动器、夹具、回执校验或跨步调用链才能取得证据，停止同型派验。即使只写 scratch，改变验收所依赖的可执行逻辑也属于实现。由原 Developer 在授权范围内一次交付接入原入口的最小修订，Reviewer 不编写该修订再自签。未到业务调用就报首个阻断点与受影响项，不判产品 RED。现行统一 Validate 沿原 Implement → Validate 续接，旧 Verify/Review 链仅按其原契约处理：
 
 1. 优先让原实现卡承载获准的最小修复，allowlist 仅 findings 涉及的路径，正文内嵌 file:line、已闭合项与剩余 delta。已 done 实现卡的重开须使用现有受支持接口，并核对后代是否被重新门禁；只有原卡不能安全续接时才新增 Fix，不默认建修复卡或第二验收阶段。
-2. 原实现卡已是验收卡的真实 parent 时保持原边；新增 Fix 时才用 `hermes kanban link <fix-id> <validate-id>` 追加必要父边。修复期间验收卡保持 blocked，不因实现卡完成就跳过主控校准。
+2. 原实现卡已承载修复时保留原边。确需新增 Fix 时先以 `initial_status="blocked"` 创建，执行 `kanban_link(parent_id=<fix>, child_id=<validate>)`，不把待验卡反挂为修复前置。读回原验收的 `parents` 等于原集合并入 Fix、Fix 确实未完成、验收仍为 `blocked` 或 `triage` 且无活动 run。`gated` 不代表边是否存在；依赖与行政 HOLD 分别核对。若需主控另审，先在原验收正文撤下旧执行许可和旧轮时钟，保留未闭义务及有效证据，核对后只解锁 Fix，防止父卡完成时误启旧指令。
 3. 修复交付后核当前候选身份、路径过滤 diff、受保护字节和原生测试回执，不只信作者的文件清单或 GREEN。将新候选、原始证据入口、逐项 finding 与受影响复验范围写入原验收卡；替换过时的当前候选指针，明确撤销已完成的等待交接指令，历史 FAIL/REVISE 及旧证据仍保留。仅按最终输入适用性复用旧独立结果，不为整理日志重跑无关矩阵。
-4. 逐字读回提交的正文，核 assignee、模型、工作目录、期限和真实 parents；符合恢复条件后才 `kanban_unblock`。用 `hermes kanban dispatch --dry-run --max 1 --json` 确认预期任务，再派发一次并 `show <id> --json` 读取最新 run ID、worker PID 和 status。空 spawn 列表可能是 dispatcher 抢先 claim；以读回事实区分 ready 与 running，不盲目重复派发。
+4. 逐字读回正文，核 assignee、模型、工作目录、期限和真实 parents。主控核准本轮范围后，`blocked` 用 `kanban_unblock`，`triage` 按下文保合同迁移。用 `hermes kanban dispatch --dry-run --max 1 --json` 预演，核当前领取状态后按需派发一次，再用 `show <id> --json` 核实际 run ID、worker PID 和 status。按轮限时授权时，只绑定看板实际产生的唯一活动 run 及其 `started_at`，不预测编号。空 spawn 列表可能是 dispatcher 抢先 claim，不盲目重复派发。
 5. 独立 reviewer 使用本人 scratch 的编译/测试产物运行受影响反例；不得把开发者 binary 或其通过日志冒作本人独立执行，也不得改测试后自签。fresh 指最终候选上的新独立证据，不要求新卡 ID；新增证据用新目录或后缀，唯一正式报告追加事实，不覆盖旧失败。
 6. 尚未运行且依赖原验收的后代无需重挂；只更新其 Kanban 正文中的当前证据入口并读回，不建正文镜像。用 `show --json` 的实际返回结构核必要边与当前状态；只报已核实的阶段、实物变化和生产边界，原生回执、自测通过、独立 PASS 分开陈述。
 
@@ -152,6 +152,11 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 - 区分三种状态并逐项写明：**已通过（工程离线）**、**仍阻塞（附具体缺口）**、**NOT_RUN（生产/网络/DB/写库/调度）**。合并成一句“基本完成”会让生产覆盖被误读。
 - 阻塞时给**一行最小恢复请求**，写明缺失的必需证据或授权；不要只报告现象，也不重复索要已给授权。安全拒绝不能建议换包装/工具等价执行，可选动作可直接省略、无需新询问；明确工具等待或不得替代执行仍须遵守。
 - 迟到的重复状态通知（同一卡、同一结论再次推送）只需确认“与上一轮一致、无新增”，不重新展开分析、不重复建卡。
+
+### 终态迁移后重建状态断言；正文容量不足时用评论承载授权
+
+- 持久内核里的看板检查函数若硬编码上一轮状态（旧 run 序列、triage、无 ready/running），卡迁移后（尤其进入 done）会以 AssertionError 失败——这是函数过时，不是看板损坏。按当前实态重建最小断言或放宽终态集合后再用，不重放旧函数。
+- 卡正文接近容量上限时，新授权轮、技术交接和裁定写原生评论（worker context 含全部评论），正文只做最小首行改动引用评论编号；不为塞进正文压缩契约内容。给下游验收卡签发首轮动态许可时写在验收卡上，绑定唯一新时钟与当轮真实 run ID，不在实现卡重复。
 
 ## 卡 body 内部矛盾会直接吃掉一轮 worker 运行
 
@@ -400,7 +405,7 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - `create` 的标题是**位置参数**（`hermes kanban create --json "<title>" --body-file <path>`），没有 `--title`；也没有 `--board`（board 用 `--board <slug>` 只在其它子命令或全局位置出现，先 `--help` 确认）。多行正文用 `--body-file`，避免 shell 引用改写。
 - `comment` 的正文是**位置参数**：`hermes kanban comment <task-id> "<text>"`，没有 `--message`；`--max-len` 控制长度。**`--body` 在 comment 上不存在**（写 `--body` 报 `unrecognized arguments: --body`；`--body-file` 只有 `create` 支持）。多行正文用 shell 变量或先写 scratch 文件再 `"$(cat file)"` 传入，避免命令行长度与引用改写。**`kanban steer` 子命令不存在**——对 running 卡的 mid-run 注入只有 `comment` 一条通道。
 - `link` 语义是 `link <parent> <child>`；**子卡已在 running 时会被拒绝**（“child is already running”）。补挂依赖前先 `show` 读回子卡状态；子卡运行中且父边确实缺失时，不要反复重试——先确认该边是否已在创建时通过 `--parent` 写入。
-- **依赖子卡创建后必须正向读回两项**：父门禁尚未完成时，`hermes kanban show <child_id> --json` 的 `task.status` 应为 `todo`（或有明确人工HOLD的`blocked`，不得`ready`/`running`），且返回对象顶层 `parents` 应包含真实父卡 ID；先核本机返回结构，不假定依赖数组位于 `task` 内。只确认“link 成功”不够——漏传 `parents=` 的子卡会以 `ready` 立即开跑，事后 link 会被 running 拒绝；此时按「reclaim → link → 读回整图确认仅一张卡 running/ready」回收，并审计共享树副作用。
+- **依赖子卡创建或补边后核边与状态**：用 `hermes kanban show <child_id> --json` 核顶层 `parents` 和 `task.status`。父门禁未满足时，新建子卡应为 `todo` 或明确 HOLD 的 `blocked`；已有验收卡处于 `triage` 时按[原地续验](#same-card-validation)保留，不为匹配 `todo` 搬列。若子卡已误启，先按授权停止对应执行、核终止及共享树影响，再补边并读回；不干扰无关任务。
 - **共享树并发写同一路径时，用内容而非 mtime 判断是否被覆盖**：并行卡都可能写 `<instance>/reports/agent-backtest.md`。`ls -la` 的 mtime 变化不等于内容变化，必须用 `git diff --stat -- <path>` 判读：diff 为空 = 内容未变（无害），diff 非空 = 一张卡覆盖了另一张卡的证据，须归因后再定处置。不要因 mtime 变了就判定历史证据被污染。
 - `archive <task-id>` 不等于删除（`archive --rm` 才是删除），也不等于 PASS。对用户明确取消的阻塞验收，先核卡无活跃执行、无待放行下游，留取消原因、`NOT_RUN` 和原门禁不豁免的评论，再归档并精确读回卡片、原 runs 与依赖仍在；不要用 `complete` 释放未通过的生产门禁。该做法不自动授权批量归档或归档用户要求保留的独立轨道。
 - `runs <task-id> --json` 返回**裸数组**（不是 `{runs:[...]}`），而 `show --json` 的 `parents` 在顶层；解析时先按实际结构分支（`rs.get('runs', rs) if isinstance(rs, dict) else rs`）。选最新 run 时按明确 run ID 取最大值，例如 JSON 用 `max(runs, key=lambda run: int(run['id']), default=None)`，公开 API 的 dataclass 用 `run.id`；空数组代表尚无 run。不要固定取 `[0]` 或 `[-1]`，也不要依赖 API 与 CLI 恰好使用同一排序，否则可能把最早的 blocked run 错报为最新状态。先选定同一个最新 run，再读取其 status、outcome、worker PID、started_at/ended_at；卡当前 status 另行核对，不由历史 run 倒推。`AttributeError: 'list' object has no attribute 'get'` 是自写解析错，不是命令失败，不要因此重跑查询或改判卡状态。
