@@ -47,6 +47,7 @@ grep -E "Fallback activated|Model fallback" ~/.hermes/profiles/<worker>/logs/age
 
 因此：
 
+- `hermes -p <profile> chat -Q -q '只回复 OK'` 会只回文本、把 fallback 提示行压掉：stdout 干净不能证明走了 primary。确认方法是在同一次探测后立刻 `grep 'API call' ~/.hermes/profiles/<profile>/logs/agent.log | tail -3`，看最新一行的 `model=` / `provider=` 是否为主链；同时顺手确认该 profile 的 `skills.external_dirs` 含目标项目 skills 目录。
 - **高价值卡的派发前**至少探测一次 assignee profile 的 primary provider 是否真正响应；若 primary 不通而靠 fallback 承接，须在卡 body / 验收记录里写明"本阶段实际服务模型为 X"。
 - **资金、风控、实盘放行前的独立 Validate 若由弱模型承接**，其结论强度下降，必须在验收结论中显式标注，不得以"卡片 done"等同于"强模型独立验收通过"。
 - 修 provider 优先级高于改 fallback 顺序：把弱模型提前只是临时妥协，不能替代恢复 primary。

@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 / 日期 | V1.3；2026-12-19，Asia/Shanghai（UTC+08:00） |
+| 版本 / 日期 | V1.4；2026-12-21，Asia/Shanghai（UTC+08:00） |
 | 作者 / 来源 | YQuant Principal；t_9f3ec431；Pascal 确认第一步：采纳诊断修复、更新 HC-06/07/08、重建只读 reader 并完成 HC-09 绑定和独验。见 t_6c11871a/run4864 及主控 #5708、#5709 |
 | 文档定位 | 07-007 的补充契约；仅冻结需求与 I/O，不是实现、发布、账户准入或生产 GO |
-| 对应 SPEC | [SPEC-07-008 V1.4](../../spec/07_trading/SPEC-07-008-btc5m-history-closure-diagnostics.md) |
-| 对应 Design | [DESIGN-07-008 V1.4](../../design/07_trading/DESIGN-07-008-btc5m-history-closure-diagnostics.md)；HC-03 限域同步，待主控复核与契约独审，不代表实施放行 |
+| 对应 SPEC | [SPEC-07-008 V1.5](../../spec/07_trading/SPEC-07-008-btc5m-history-closure-diagnostics.md) |
+| 对应 Design | [DESIGN-07-008 V1.5](../../design/07_trading/DESIGN-07-008-btc5m-history-closure-diagnostics.md)；据 t_8f6705ff #5734、#5735 校准 HC-09 身份，不代表实施放行或 A 签收 |
 | 工作区 | `/home/pascal/workspace/yquant-investment`；BOT=`skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits` |
 
 ## 1. 结论与目标
@@ -33,7 +33,9 @@
 | T3 共享候选（t_30dd5ef9 #5716–5719） | run4870 已采纳四件，开发自测 `lib history_diagnostics_tests` exit 101，HC-03 健康场景快照相同、各 12 次调用仅回执先后不同；`account.rs:625–654` 用 HashSet，遍历无固定顺序 | 保留 FAIL，不推断历史基线已实跑失败，不靠重试求绿。候选未验收，文档修订不改判 |
 | 未确立的真实事实 | 失败订单、三个子条件的当次值、底层原因及账户准入均未确立 | 禁止由历史回执、HashSet 顺序或旧缺陷猜测 |
 
-入站及本轮预定构建基线：ROOT main `454bb1be536fbc28242950522e338d091ef8ad20`，BOT main 与 ROOT gitlink 均为 `8bac221a0494c254e98d3ab6c2a1f8bad56a3356`。HEAD 不能替代受验工作树字节；最终实际身份按 SPEC §8 另核。旧 t_5afee5e3 的 HEAD、初次建叶和落地安排不再作为当前指令。
+本轮唯一固定基线：ROOT main `8aa395d91d32396ea995ad22636585a13d7d8865`，BOT main 与 ROOT HEAD、索引中的 BOT gitlink 均为 `3e1f0c956e189a03ceb5a3c9f1c65d147b6013c7`。HEAD 不能替代受验工作树字节；最终实际身份按 SPEC §8 另核，再漂移即停报。
+
+原 ROOT `454bb1be536fbc28242950522e338d091ef8ad20`、BOT `8bac221a0494c254e98d3ab6c2a1f8bad56a3356` 仅为历史身份。HC-01 旧树四件前像仍逐件从该原 BOT 提交用 `git show` 取得，不能用已含候选的当前 HEAD。旧 t_5afee5e3 的 HEAD、初次建叶和落地安排不再作为当前指令。
 
 原声明必须按调用完整保留。[input-sources](../../../data/reports/2026-12-05-btc5m-current-takeover-readonly/evidence/read-01/input-sources.json)及[离线关联](../../../data/reports/2026-12-05-btc5m-current-takeover-readonly/evidence/offline-diagnosis-02/declared50-evidence-association.json)中的 50 项（40 投影 + 7 成交匹配 + 3 官方取消零成交）是当时的历史范围，不是新调用的固定名单或排除依据。离线用合成声明，不重算旧聚合 hash/分类审计，不重放旧被拒动作。
 
@@ -64,9 +66,9 @@
 
 ## 5. 实施边界与风险
 
-复用现有 `ExecutionSnapshot`、`VenueError`、`OrderReadNotes` 与 `DiagnosticV1`，不改 schema 或闭合算法。按 SPEC §3，run4870 的 reader、包装和原两测试叶至 HC-09 A 结束逐字冻结，专项上限不变。仅后续 T3 续作可改第五件 `src/service/predict_fun/fills/history_diagnostics_tests.rs` 的 HC-03 健康轨迹断言及最小局部正反控；累计五件不是五件可写。
+复用现有 `ExecutionSnapshot`、`VenueError`、`OrderReadNotes` 与 `DiagnosticV1`，不改 schema 或闭合算法。至 HC-09 A 结束，正式五件唯一后续写入例外是 developer 按 SPEC §3 仅替换 `tools/predictfun/tests/test_reconcile_failure.py:908–909` 的两个期望字面量为 §2 现行双 HEAD。其余字节和另四件（含已修 HC-03 测试叶）冻结，专项上限不变。真实 Git、`public_identity` 及 P 全量独验不变，不得动态自比、兼收旧值或伪造引用。
 
-Pascal 批准的唯一新增例外：两次独立读取分别核对两张回执的完整 ID，每张恰查一次，随后立即查对应区块，参数必须精确。仅两个完整配对可在原连续区间互换。快照、其余调用的位置/次数/参数、动作增量和全部故障（含 settlement 拒绝）沿用原判据。不改夹具、生产遍历或读取顺序，不全轨排序或抹除健康回执 ID。
+Pascal 已批准的 HC-03 健康比较规则不变：两次独立读取分别核对两张回执的完整 ID，每张恰查一次，随后立即查对应区块，参数必须精确。仅两个完整配对可在原连续区间互换。快照、其余调用的位置/次数/参数、动作增量和全部故障（含 settlement 拒绝）沿用原判据。不改夹具、生产遍历或读取顺序，不全轨排序或抹除健康回执 ID。
 
 构建后只换包装的 reader 两 pin。`btc5m_control.py` 已登记两生产叶，不重登或扩展 `LIVE_PATHS`；测试不进入生产依赖。`manual_restart_1d6a/current_takeover.rs:227–242,687–709` 核旧运行 `started.candidate_identity` 和来源，不是当前 reader pin；前驱白名单绝不更新。
 
@@ -83,7 +85,7 @@ Pascal 批准的唯一新增例外：两次独立读取分别核对两张回执�
 原 T1 仅修 RFC/SPEC，T2 已同步 Design。本次仅原位同步三份契约，BOT 全只读。第一步仍按以下顺序分开签收：
 
 1. **契约**：保留 T1/T2 原结论；主控复核本次三层修订，独审 §5 例外后再由主控决定续作。
-2. **正式候选**：沿用原实施与独验，不重做四件采纳或历史 RED。仅续修 §5 测试，仍须完成自测及独立 Validate（HC-01..08、HC-09 构建前部分）。仅有同一输入身份和覆盖证明的项可复用；缺口先补验，不能用离线旧 PASS 代签。
+2. **正式候选**：#5734 的 `REVISE / A_NOT_ACCEPTED` 仍有效，run4879 done 不代签。按 #5735 仅续修 §5 两个期望并自检；独立 Validate 按 SPEC §7–8 复用 run4878 未受影响且能证明适用的覆盖，不重跑 221 项。先静核正向挂载（宿主根即使只读也禁挂）与完整输入绑定，再仅补一次 HC-01 新旧对照及受影响的 HC-09 A，保留脱敏原生退出证据。缺项即停，不重做采纳或历史 RED。
 3. **主控签收后**：仅隔网全新构建普通 release `btc5m_reconcile`；新独占路径、实际输入与 `.d`、ELF、两个 reader pin、最终 `public_identity` 及原包装正负控另行独验，完成 HC-09。旧 recovery-v3、LIVE tuple 和历史证据不动；若必须重建主交易或放宽前驱则停报。失配即禁用该候选，不自动回退或发布。
 
 **第二步真实账户读取未授权，不是自动下阶段。** 即使 HC-09 完成也不重开单读、认证、正式双读、seed、启动或交易；真实原因及账户事实仍未知。任何将来读取均需另获明确授权并冻结完整输入、预算、停点与脱敏边界。
@@ -96,3 +98,4 @@ Pascal 批准的唯一新增例外：两次独立读取分别核对两张回执�
 | V1.1 | 2026-12-19 | 替代旧“只认原固定原因/该 unavailable 无附件”、初建范围及后续单读安排；冻结八调用方诊断、同次附件和仅 reader 身份重绑。旧证据、拒绝与独验范围不改判 |
 | V1.2 | 2026-12-19 | t_53073693 仅管理性同步 SPEC、Design 指针；t_25647f44/run4867 的 T1 审查绑定前版 RFC V1.1 SHA256 `d2ed9cfa161e76f47690dd47cfbc0241862acea3c391cff5869a5fa1b4e03961` 与 SPEC V1.2，不改变已审业务语义，不代签 T2 |
 | V1.3 | 2026-12-19 | t_6f734712，按 t_30dd5ef9 #5716–5719 同步 SPEC / Design V1.4。仅以 §5 健康配对比较取代 HC-03 对该区间的固定顺序要求及对应写域限制；四件冻结，旧 FAIL、产品语义和验收门禁保留 |
+| V1.4 | 2026-12-21 | t_a809cf11，同步 SPEC / Design V1.5。按 #5734、#5735 更新 HC-09 固定身份与两字面量写域，区分 HC-01 历史前像；不变更 HC-03、业务、独验或阶段权限 |

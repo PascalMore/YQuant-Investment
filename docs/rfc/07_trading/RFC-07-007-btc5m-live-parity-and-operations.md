@@ -433,6 +433,9 @@ RFC/SPEC阶段只修改两文档至V1.18；R19需求closed，无需新增平台�
 
 1. 资格须同时具有启动原双fresh/完整账户与历史核验成功、绑定订单Final且账务完整的净贡献、原严格官方结果Confirmed、结算与到账解释已核清、身份/路由一致且无已知冲突。沿原赢/零/半兑付和现金等式，不新发明finality状态或证明协议；本地Closed、声明、空仓、总现金吻合或旧proof文件存在均不足。完整round/provider附加要求仅决定能否免重复读取，不强化原启动准入或通用结算器；仅附加元数据不合格的目标不纳入基线，继续原严格读取，可形成空/部分合格成员集。原有身份/账务/结果冲突、未到账等拒绝保持，合格正例必须真实减少请求，不能以全部不命中签收。
 2. 仅绑定必要的account/run/deployment/chain及资产合约route、market、有序YES/NO token pair、目标token/side、历史订单hash/净贡献及原结算/到账解释。基线只在原启动全部核验成功后生效，不回写旧proof/运行证据；启动失败不得部分激活。仅同run内存有效，跨重启/换run/换account不沿用，重新走原完整启动核验。
+
+   > 修订指针（t_7fe32a05，2026-12-21）：跨重启保留持久历史证明不属本句既有许可；若经 Pascal 对 [RFC-07-009](RFC-07-009-btc5m-archived-history-reconciliation.md) 的放行，仅按 RFC-07-009 §6/§10 的合取资格在同 account/chain/deployment/资产 route 下跨重启复用，换 account/deployment/资产 route 仍不继承；未获放行前本句原文继续有效。
+
 3. 同scope下符合资格的启动历史必须跨tick/策略轮次实际复用，不再按tick、固定60秒或其他TTL重读旧订单详情及官方market/category；无后台刷新。正常generation推进、跨市场及缓存访问不自动使全部基线失效，也不更新历史证据的观察时间来伪造fresh。当前观察receipt/generation仍来自实际当前读取。
 4. 当前余额、gas/allowance、positions、open orders、全量账户matches、新执行/费用、未结算/未到账claim及结果发布后fresh账户/现金核验仍沿原路径。matches仍每次从第一页走完整分页，缺页/失败不得解释成无新历史；不为降耗省略此扫描。
 5. 当前读发现新未知hash/token、历史净贡献/费用/持仓或身份/route不一致时，基线不得遮蔽，受影响对象沿原必要证明/typed失败处理；已知结果/身份冲突沿原硬停，保留旧证据与风险，不降级miss吞冲突。无资格对象原严格读取失败不得回退旧成功。真实scope变化不继承旧资格，不能与普通轮次/generation推进混淆。
@@ -445,6 +448,8 @@ RFC/SPEC阶段只修改两文档至V1.18；R19需求closed，无需新增平台�
 后续按SPEC §R18.4的D18-01–06，以同输入原adapter→account→Broker连续观察及原producer→严格reader证明普通REST净减少；单列原启动成本、已有history_proven收益、新增资格/冲突处理成本与RPC，不用公式或helper计数冒充原消费者实测。反例包括启动未核清/未到账、缺页、新hash/token、净量/route/身份变化、已观测冲突、重启、跨60秒及当前generation推进；未读到的远端修订明确为不检测，而非伪称硬停覆盖。
 
 需求决策已闭合：Pascal批准的启动已核清历史免轮询，取代未实施60秒TTL建议及旧草案的永久不可修订/逐轮全字段修订检测前提；不引入TTL、后台服务、DB、WebSocket或finality平台。这里只冻结目标、资格/失效和验收，具体接缝、函数、文件范围及回归方法交原Design阶段。主控核两份文件一致性后解除既有Design卡行政HOLD；本卡done本身不构成实现/Validate/生产许可，也不允许启动后项。
+
+> 修订指针（t_7fe32a05，2026-12-21）：持久历史证明的载体边界由 [RFC-07-009](RFC-07-009-btc5m-archived-history-reconciliation.md) §7 显式修订；仍不引入 TTL、后台服务、DB/生产数据库写入、WebSocket 或 finality 平台，仅允许其推荐的本地追加式带摘要链证明文件，且须另行授权。
 
 ## 发送前保守 edge 预检与候选级拒绝增补（2026-11-25，Pascal明确授权）
 
@@ -700,6 +705,7 @@ T1 两文档静态一致性/引用/范围/hash → 主控 Gate → T2 独立 Des
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.69 | 2026-12-21 | R18 边界最小指向修订（不改 R18 现行语义）：t_7fe32a05 仅在 §R18.2.2/§R18.3 追加 RFC-07-009 指针；跨重启持久证明与持久化载体仍须该修订单独获 Pascal 放行。配 SPEC V1.70；仅文档，无实现/验收/生产变更。 |
 | V1.68 | 2026-12-12 | #5100 R27.4f：仅同次 SEED 取证、单一 v6c 与 G6 差量；配 SPEC V1.69 / Design V1.81。旧失败和独验不变。 |
 | V1.67 | 2026-12-11 | #5008 仅同步受限分层与探针接线授权；配 SPEC V1.68 / Design V1.79。36原node计划30入口＋6真实组件，等强未证不删；本卡仅文档，block交主控，不complete。 |
 | V1.66 | 2026-12-11 | t_c28bdd07 principal 限域增补：仅 v6 同 ELF 对按完整实测输入唯一选择预固定旧/新 manifest；仅测试叶一次真实委派 synthetic POST 后经原 adapter 形成 Unknown 并到期必拒。配 SPEC V1.67 / Design V1.78；仅文档，生产 HOLD 不变。 |

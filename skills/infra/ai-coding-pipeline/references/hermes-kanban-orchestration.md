@@ -95,14 +95,19 @@ Intake / Closeout 由主控承担，不另建默认 worker。后续新任务只�
 - 卡面授权与 runtime 许可须同时满足；按[动作级拒绝恢复](../SKILL.md#action-scoped-refusal)停止被拒动作及依赖分支。可选动作记 `NOT_EXECUTED/OMITTED` 后只继续独立已授权工作，不自动整卡停工/主控接管；必需验收、环境或必要授权不足则 block，同卡必需项未齐不 done。不覆盖工具停止/等待、人类拒绝或 hardline/deny，不换工具/路径等价重放，不自行启动 gateway。
 - Kanban 是唯一状态源；不强制 state/body 镜像或全文 handoff；小任务 Kanban 结论＋必要日志，复杂任务一份验收报告＋原始证据。
 
+### 建卡前查重：同一课题已有链时不要另起
+
+- 新课题开卡前先按关键词扫现有卡的 title/body，确认没有同范围的在途或已完成链；同时确认目标文档编号在 `docs/` 下尚无同名文件，再决定新编号。
+- 大板上 `hermes kanban list --json` 可能有数千行、输出 10MB 级：**不要直接把内联 stdout 交给 `json.loads`**（终端输出会被截断，原始 JSON 还可能带控制字符直接抛 `JSONDecodeError`）。改为重定向到文件再在进程内解析并过滤关键词，或用带过滤参数的 `kanban_list` 工具。
+
 ### 创建接口缺参：使用受支持 CLI <a id="creation-interface-gap"></a>
 
 仅用于工具 schema 未暴露必需字段的接口差异，不用于绕过安全拒绝或审批：
 
 1. 先读 `hermes kanban create --help`，确认当前版本支持 `--max-runtime`、`--max-retries`、`--workspace`、`--parent`、`--idempotency-key` 和 `--json`。若某动作已被拒绝，不改用 CLI 等价重放。
-2. 将既有阶段参数显式落到创建命令，例如 `hermes kanban create '<title>' --assignee <profile> --workspace 'dir:<absolute-project>' --parent <real-parent-id> --max-runtime 60m --max-retries 1 --idempotency-key <stable-key> --completion-contract local-only --body '<body>' --json`。按实际阶段选预算；使用 argv 或可靠 shell quoting 保留多行正文，不创建任务正文镜像，也不改 profile/dispatcher 配置。重试值 `1` 表示首个失败即熔断，不是允许一次自动重试。
+2. 将既有阶段参数显式落到创建命令，例如 `hermes kanban create '<title>' --assignee <profile> --workspace 'dir:<absolute-project>' --parent <real-parent-id> --max-runtime 60m --max-retries 1 --idempotency-key <stable-key> --completion-contract local-only --body-file <scratch-body.md> --json`。按实际阶段选预算；正文短可 `--body '<text>'`，多行或含引号/反引号的长正文先写到当前 profile scratch 再 `--body-file <path>`（临时载体，不是任务正文档案，也不建 `data/tasks` 镜像），不要手工拼 shell quoting。重试值 `1` 表示首个失败即熔断，不是允许一次自动重试。
 3. 从原生成功回执取得精确 id；核回执中的 `max_runtime_seconds`、`max_retries`、workspace、assignee，再 `kanban_show` 读回该目标的 parents、正文和实际状态。创建回执的 ready 不证明已经运行；只有 claim/spawn/run 证据才报告 running。回执不全先取完整结果，不重复创建。
-4. 若流程依赖完成通知，执行 `hermes kanban notify-list <task-id>` 核对现有订阅；有正确订阅则原样复用，不因 CLI 返回未显示 subscription 就再次订阅。缺失时先读 `hermes kanban notify-subscribe --help`，仅在已授权的同一会话通知范围内设置，沿用已核实的 platform/chat/profile/delivery-mode，并再次 `notify-list` 读回；不得默认切换收件人或扩大外部发送范围。
+4. 若流程依赖完成通知，执行 `hermes kanban notify-list <task-id>` 核对现有订阅；有正确订阅则原样复用，不因 CLI 返回未显示 subscription 就再次订阅。缺失时先读 `hermes kanban notify-subscribe --help`，仅在已授权的同一会话通知范围内设置，沿用已核实的 platform/chat/profile/delivery-mode，并再次 `notify-list` 读回；不得默认切换收件人或扩大外部发送范围。`wake` 模式要把通知送回原会话，须先 `notify-list <已订阅旧卡>` 取全参数，并连同 `--chat-type dm` 与逐字复制的 `--user-id-alt` 一起传；只给 platform + chat-id 可能唤醒不到原 DM 会话。
 
 ## 评论与通知的命令形态
 

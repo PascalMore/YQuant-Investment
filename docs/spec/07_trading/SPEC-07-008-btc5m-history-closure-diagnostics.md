@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 / 日期 | V1.4；2026-12-19，Asia/Shanghai（UTC+08:00） |
-| 作者 / 需求来源 | YQuant Principal；t_9f3ec431；[RFC-07-008 V1.3](../../rfc/07_trading/RFC-07-008-btc5m-history-closure-diagnostics.md) §1–6；Pascal 第一步确认，t_6c11871a/run4864、#5708/5709；HC-03 例外见 t_30dd5ef9 #5716–5719 |
+| 版本 / 日期 | V1.5；2026-12-21，Asia/Shanghai（UTC+08:00） |
+| 作者 / 需求来源 | YQuant Principal；t_9f3ec431；[RFC-07-008 V1.4](../../rfc/07_trading/RFC-07-008-btc5m-history-closure-diagnostics.md) §1–6；Pascal 第一步确认，t_6c11871a/run4864、#5708/5709；HC-03 例外见 t_30dd5ef9 #5716–5719；身份校准见 t_8f6705ff #5734、#5735 |
 | 继承 | [SPEC-07-007 V1.69](SPEC-07-007-btc5m-live-parity-and-operations.md)、[RFC-07-007 V1.68](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md)、[Design-07-007 V1.81 含至 E11 的补记](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md)；仅继承现行直接约束，不继承历史 HEAD、改 pin 或启动许可 |
 | 定位 | 仅本次原只读失败解释的补充契约；不是业务/金融语义变更；T1 不实现、不构建、不认证、不改 pin |
-| 对应 Design | [DESIGN-07-008 V1.4](../../design/07_trading/DESIGN-07-008-btc5m-history-closure-diagnostics.md)；本次限域同步待主控复核与契约独审，不代表实施放行 |
+| 对应 Design | [DESIGN-07-008 V1.5](../../design/07_trading/DESIGN-07-008-btc5m-history-closure-diagnostics.md)；本次限域同步待主控复核与契约独审，不代表实施放行 |
 
 ## 1. 功能与决策映射
 
@@ -39,10 +39,10 @@
 | `src/bin/btc5m_reconcile.rs` | 1184 → 1213 → 1246 / 1250 | `account_snapshot_failure` 校验同次 typed 来源与附件，沿原 `Failure::public_json`，不改全局分类优先级 |
 | `tools/predictfun/local_signer.py` | 824 → 843 → 847 / 1050 | 精确分类、`_native_envelope` 和 `_read_failure`；候选不动 pin，§8 落地另限两赋值 |
 | `src/service/predict_fun/account/history_diagnostics_tests.rs` | 227 → 357 → 422 / 1000 | HC-06 原断言定点替换、请求投影反例及 HC-08 unavailable 真子进程探针 |
-| `tools/predictfun/tests/test_reconcile_failure.py` | 915 → 1090 → 1138 / 1150 | 三/四键、原入口及跨语言增量；HC-09 仅替换本叶过期双 HEAD 前提并保留等强断言 |
-| `src/service/predict_fun/fills/history_diagnostics_tests.rs` | 不属旧补丁；本次修前 202 行 | 仅后续 T3 续作可改 §7 HC-03 健康轨迹比较与最小局部正反控 |
+| `tools/predictfun/tests/test_reconcile_failure.py` | 915 → 1090 → 1138 / 1150 | 三/四键、原入口及跨语言增量；本次仅后续 developer 可替换 HC-09 :908–909 两个期望字面量，行数仍为 1138 |
+| `src/service/predict_fun/fills/history_diagnostics_tests.rs` | 不属旧补丁；HC-03 修前 202 → 修后 252 行 | §7 健康轨迹比较与最小局部正反控已落入候选，修后冻结，不再开放 |
 
-**从续作至 HC-09 A 结束，前四件按 Design §4 的 run4870 后像逐字冻结。** 不重做采纳或历史 RED。第五件只在上述例外内可写，取代原四件写域上界及 fills 测试叶只读要求中与此冲突的部分；其余断言和夹具不动。沿用全部既有专项上限及项目 G3，不删断言或挤行求达标。`src/service/predict_fun/` 下 `fills/history_execution.rs`、`account/history_diagnostics.rs`、`account/startup_history.rs:757–893`、`request.rs:215–232`、`account/runtime_claims.rs:773–796,986–991` 只读复用，不再迁移、改 DTO 或加故障平台。
+**至 HC-09 A 结束，第一至三件及第五件按 Design §4 现行摘要逐字冻结。** 第四件 run4870 历史后像与本次修前 SHA256 同为 `318dfb9a77031c5065f01fd5a694d3ae7ece3ee983bc1fb007fe02231c9d05c8`；仅按 §8 替换两个右值，其余字节不动，修后另实算、复核并冻结 SHA256，不能沿用修前值。不重做采纳或历史 RED。沿用全部既有专项上限及项目 G3，不删断言或挤行求达标。`src/service/predict_fun/` 下 `fills/history_execution.rs`、`account/history_diagnostics.rs`、`account/startup_history.rs:757–893`、`request.rs:215–232`、`account/runtime_claims.rs:773–796,986–991` 只读复用，不再迁移、改 DTO 或加故障平台。
 
 其余源码、测试、`src/lib.rs`、Cargo.toml/lock、配置、保护项和旧证据不动。`tools/predictfun/btc5m_control.py` 的 `LIVE_PATHS`（基线 78、121–123）已含 reader 与两生产叶，禁止再登记或加测试叶。`tools/predictfun/btc5m_launch.py:1634,1801,2167,2251,2348` 仍使用原 `public_identity` 比较和包装，不改也不启动。超出当阶段写域、身份漂移或依赖主交易变更即停报。
 
@@ -160,7 +160,7 @@ Rust 和 Python 对解码后的完整字符串逐字匹配，大小写敏感、�
 
 ## 7. 可执行离线验收矩阵
 
-以下均为 Implement 自测及独立 Validate 必需，不是本次静查结果。定向命令/selector、隔离与候选绑定见 Design §5–6；使用原 raw/synthetic transport 和受影响模块 cfg(test)，不调用网络/真实账户。每项留真实 argv/cwd/native exit、断言及未覆盖边界；不要求为每一原因全账户重放，不要求重跑旧 123/2 或旧 release。
+以下为 Implement 自测及独立 Validate 必需覆盖，不是本次静查结果。按 #5734、#5735，run4878 未调整正式树的历史证据仅在输入、依赖、条件和断言仍适用时逐项复用，不重跑 221 项；仅待一次 HC-01 新旧对照及受影响的 HC-09 A。定向命令/selector、隔离与候选绑定见 Design §5–6；使用原 raw/synthetic transport 和受影响模块 cfg(test)，不调用网络/真实账户。每项留真实 argv/cwd/native exit、断言及未覆盖边界；不要求为每一原因全账户重放，不要求重跑旧 123/2 或旧 release。
 
 | ID | 输入 / 实际消费者 | 必须断言 |
 |---|---|---|
@@ -172,7 +172,7 @@ Rust 和 Python 对解码后的完整字符串逐字匹配，大小写敏感、�
 | HC-06 | 在下层 error/body/context 注入明确 synthetic 敏感标记、URL/query、令牌/JWT/身份签名、任意大写 token；经原 fills/history/classify/public_json 与 wrapper 失败消费者 | stdout/stderr 公共 JSON、Failure.result、无成功输出文件均无这些标记；只出现有限枚举、R 或 UNCLASSIFIED；原 last_reason 不外溢。以真实 `request.rs::account_read_error`/cfg(test) 命中核对八调用方×四后缀逐字保留及伪造 R 退 `UNCLASSIFIED`；合法原词不受新语法影响。不以擦掉标记后的任意串替代 strict schema |
 | HC-07 | 真实 reconcile_account 包装入口；附件未知/缺键/多键/重复键/版本/枚举、bool↔int/null/字符串错型、非法指纹、未声明指纹、理由重复/乱序/不一致、2048/4096/65536 边界与超限、混杂日志/多 JSON/非法 UTF-8、超时/未知退出码/伪 stdout | 旧信封按 §6.3–6.4 兼容。未知 code/step 或非法 exit 均整包拒绝。通过 §6.3 共同门后，R 配 `READ_UNAVAILABLE/account_snapshot`：exit 3 时三键原样透传，四键仅 `HISTORY_ORDER` 同次附件满足 §6.2 全部可见条件时原样透传，否则整包拒绝；exit 非 3 时三、四键均整包拒绝。R 配其它已知 code/step（如 `READ_UNAVAILABLE/rpc`、`HISTORY_ORDER_READ_UNAVAILABLE_HTTP_502`、exit 3）或未知/畸形 reason 字符串（含 502X、非 ASCII 状态）：三键保留 code/step 和合法 `native_exit`，reason 仅 `UNCLASSIFIED`；四键整包拒绝。伪造/非法附件、重复键、超限、深嵌套整包拒绝；整拒只留原 generic failure，不抢救三键、不截断/捞取/补读。限长按实际 UTF-8 字节检查，bool 不接受 int。解析器纯测试零调用；入口测试仅原有固定一次 reader fake 调用及既有认证加载，无额外 subprocess/keyring/API source 调用；签名、资金及交易 dispatch 均为零 |
 | HC-08 | 原 reader account_snapshot 无成功投影的 native 失败→stderr→原 _read_failure/reconcile_account，使用原 raw transport/真实错误传递；不是仅 mock whole-native 成功 | 原 native exit4、code/step/reason、外层 Failure.exit_code=1及无 projection；附加 typed 信息穿过真实接缝，不丢在 account_read_error/classify 中；不触发资金/订单签名/dispatch，不继续余单。含真实合成 HTTP 502 跨语言必验：native exit 3、一次派发、`HISTORY_ORDER_READ_UNAVAILABLE_HTTP_502`、附件 `UNAVAILABLE`/`[VENUE_READ_UNAVAILABLE]`、唯一指纹与外层一致，无成功输出文件及敏感标记。旧 2026-12-05 exit 4 对照不混同 |
-| HC-09 | 构建前：正式候选在受影响 fills/history/reader cfg(test) 及原 test_reconcile_failure 全量（或按 T2 冻结的等强定向集）通过；身份/readonly 回归按 §8 分两段独立 | 无回归、旧白名单及严格解析不放宽；不得用新 mock 避开原调用链；原 current_takeover/风险消费者仅按真实影响定向验证，未变证据限定复用；不重建旧能力或声称账户/生产通过 |
+| HC-09 | 构建前：受影响 fills/history/reader cfg(test) 及原 test_reconcile_failure 全量覆盖按上文核；在未调夹具的修后正式候选定向独验 `test_hc09_public_identity_closure` 和 §8 全 P；落地后另验 | 无回归、旧白名单及严格解析不放宽；不得用新 mock 避开原调用链；原 current_takeover/风险消费者仅按真实影响定向验证，未变证据限定复用；不重建旧能力或声称账户/生产通过 |
 
 **HC-03 唯一新增例外**（`hc03_raw_failures_and_migration_parity`，仅 `fault=""`）：
 
@@ -186,7 +186,10 @@ Rust 和 Python 对解码后的完整字符串逐字匹配，大小写敏感、�
 
 候选离线独立 PASS → 主控签收 → **对应只读诊断新制品/pin** 落地并独立核消费者 → 完成后 HC-09 身份绑定独验，各阶段结论分别记录，不能相互替代。本卡不执行任何一项；**一次有界真实账户定位已从本契约撤出，属未授权第二步**，即使 HC-09 完成也不重开认证、单读、正式双读、seed、启动或交易。
 
-HC-09 分构建前与落地后两段，由同一独立 Validate 按先后两部分裁定，不能只完成其一。构建前 A：核隔离来源、原四件采纳差异与冻结后像、第五件修前后摘要及唯一测试差量；按 §7 完成 HC-01..08 和 HC-09 A 独验。三件测试叶均在 Design §6.1 集合 P 外逐件单验，不扩 P，不进入普通构建依赖。缺项补验，不以旧离线 PASS 代签。
+HC-09 分构建前与落地后两段，由同一独立 Validate 按先后两部分裁定，不能只完成其一。A 仍为 `REVISE / A_NOT_ACCEPTED`。按 §3 核原四件采纳、第五件 HC-03 修前后及第四件本次唯一差量；三测试叶均在 Design §6.1 集合 P 外逐件单验，不扩 P，不进入普通构建依赖。按 §7 核 HC-01..08 和 HC-09 A 完整覆盖，缺项即停，不以历史 done 或旧 PASS 代签。
+
+- HC-09 A 唯一固定期望：:908 `main_head` = ROOT main `8aa395d91d32396ea995ad22636585a13d7d8865`，:909 `bot_head` = BOT main `3e1f0c956e189a03ceb5a3c9f1c65d147b6013c7`，ROOT HEAD 与索引 gitlink 均须等于该 BOT 值。保留真实 Git、`public_identity`、测试 ELF 与 P 全集逐键逐值双向独验。禁止动态自比、双版本 OR 或伪造引用，再漂移停报。
+- HC-01 旧树仅用 `git show 8bac221a0494c254e98d3ab6c2a1f8bad56a3356:<BOT相对路径>` 取 §3 前四件历史前像，非当前 HEAD。按 Design §5.3 先静核正向挂载（宿主根含 RO 禁挂）与装配；快照前核实际 context、按声明顺序的双历史、matches、两回执及 `OrderFilled` topic 绑定。保留脱敏输入摘要和原生退出结果，投影相等不能替代输入或隔离证明。
 
 主控签收后**仅**隔网全新构建普通 release `btc5m_reconcile`（与历史 `recovery-v3` 不同目录，不覆盖、不清理旧物），落地后 B 独验核：实际输入文件与 `.d`、reader ELF 自身 SHA256 与可执行性、两个 reader pin 新值、最终 `public_identity` 文件集与旧 LIVE tuple 不变、原包装真实消费者正负控。构建基线与最终实际身份分开记录；新 hash 以实际产出为准，不编造或挪用；失配即禁用候选，不自动回退或发布；若须重建主交易或放宽历史前驱则停报，不扩权。
 
@@ -210,3 +213,4 @@ Design 必须沿真实 `reconcile_account → RECONCILE_BINARY/SHA256 → btc5m_
 | V1.2 | 2026-12-19 | 按 t_9f3ec431 #5710/5711 仅校正 HC-07 与 §6.3 的冲突：区分已知上下文错配的三键降级与四键整拒、正确上下文错退出码的整拒；区分 reader fake 与交易调用。§6 不变，Design 待 T2 同步 |
 | V1.3 | 2026-12-19 | t_53073693 仅管理性同步 RFC、Design 指针；t_25647f44/run4867 的 T1 审查绑定 RFC V1.1 与前版 SPEC V1.2 SHA256 `af6cd233d5a292039de4cb38ad1caf12154799445e982b652498bd2f94c8fde6`，不改变已审业务语义，不代签 T2 |
 | V1.4 | 2026-12-19 | t_6f734712，承接 RFC V1.3、同步 Design V1.4。§3/7/8 仅开放第五件 HC-03 健康配对断言与最小正反控；冻结 run4870 四件，保留 FAIL、故障判据、专项上限和两段独验，不变更业务契约 |
+| V1.5 | 2026-12-21 | t_a809cf11，承接 RFC V1.4、同步 Design V1.5。§3/7/8 校准 HC-09 双 HEAD 与唯一两处期望，保留 HC-01 原前像、#5734 待验项及 #5735 复用边界；HC-03 与阶段权限不变 |

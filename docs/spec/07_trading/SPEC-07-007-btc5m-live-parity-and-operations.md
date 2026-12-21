@@ -1004,6 +1004,8 @@ Design必须在原链内选择最小状态/函数/锁与取消唤醒、头解析
 
 最小scope覆盖同一冻结run内的连续完整账户观察，策略进入下一BTC5m市场仍复用相同旧历史目标；不同market不得混用。基线仅内存且成员固定为启动已核清历史，本run新增记录不纳入；持久化、跨run/账户/进程共享不在范围。一次观察内去重不算完成。
 
+> 修订指针（t_7fe32a05，2026-12-21）：持久化与跨重启共享的边界修订见 [RFC-07-009](../../rfc/07_trading/RFC-07-009-btc5m-archived-history-reconciliation.md) / [SPEC-07-009](SPEC-07-009-btc5m-archived-history-reconciliation.md)：仅经其资格合取与放行后允许本地持久证明在同 account/chain/deployment/资产 route 内跨 run/重启使用；跨 account/deployment/route 不共享；本 run 新增记录仍不纳入。
+
 ### R18.2 资格、失效及新事实发现
 
 对历史目标i，`startup_qualified_i = startup_full_audit_succeeded AND startup_history_member_i AND order_final_accounting_complete_i AND strict_official_confirmed_i AND baseline_metadata_qualified_i AND settlement_cash_cleared_i AND startup_identity_route_bound_i AND no_known_conflict_i`；`eligible_i = startup_qualified_i AND same_run_account_deployment_route_i AND same_market_ordered_pair_token_side_net_contribution_i AND current_observation_complete AND no_observed_inconsistency_i AND no_known_conflict_i`。各谓词仅取上述原消费者实际成功输入/当前完整读的可计算真值，未知不当true；不再含远端字段永久不可修订或轮询全部修订源的条件。这里的完整round/provider是新增的“免重复读取资格”，不是对原启动准入或通用结算器的新拒绝条件：只允许实际已读的CRYPTO_UP_DOWN、BTCUSDT、CHAINLINK、完整起止时间且相差300秒、合法起止价格及原Confirmed共同满足者加入基线。仅这些附加元数据缺失/不适用/不匹配时，该历史目标不加入基线，保留原严格读取和原启动结果；可提交空或部分合格成员集。不得仅因此把原本positions_explained=true改成false或让启动硬拒绝；原身份/账务/官方结果冲突、未到账及原必要检查失败仍原样拒绝。原双fresh/审计全部成功后才可使用资格，任一启动必要检查失败不得部分激活；复用原事实状态，不新建资格平台。
@@ -1014,6 +1016,8 @@ Design必须在原链内选择最小状态/函数/锁与取消唤醒、头解析
 4. 已观测结果修订、round/token/side或数量/route矛盾立即沿原`FACT_CONFLICT`或原typed硬保护；保留旧证据与风险，不覆盖/吞错。基线不主动检测远端未读到的字段修订或重组，不设检测时限承诺，不伪称“没有修订”；若原当前读取确已观测矛盾则不可忽略。没有资格是原严格读取/原失败，不伪造冲突；已知冲突也不能当普通miss。
 5. 启动已核清claim留在原账户baseline，正claim不重复入账；零兑付不造现金，半兑付与±1atom拒绝不变。本run claim继续原exact_floor_mul/atoms、库存和现金核销；未到账仍CASH_PENDING/原不完整，不得以基线认定cash_complete。`account/runtime_claims.rs`中本run bound claim及`settle_controlled_live`/`revised_result`原路径、本run结果发布后的fresh账户/现金核验不改；不改变本轮Final轮询或通用`settlement_market`。
 6. 跨重启/换run/换account/deployment/资产route不恢复资格，重新走原启动完整核验；旧proof/运行证据不改写。本地Closed、声明、空仓、总现金拟合、旧文件、REST终态或等待时长均不能替代资格公式。无TTL/服务/DB/WebSocket/finality平台，原fixed deadline、120秒读失败预算、sticky stop、未知提交保护及业务签名/交易阈值不变。
+
+   > 修订指针（t_7fe32a05，2026-12-21）：持久证明的跨重启/换 run 允许条件与拒绝条件见 [RFC-07-009](../../rfc/07_trading/RFC-07-009-btc5m-archived-history-reconciliation.md) §10 与 [SPEC-07-009](SPEC-07-009-btc5m-archived-history-reconciliation.md) §4：在原换 scope 仍不继承的前提下，仅同 account/chain/deployment/资产 route 且满足其资格合取者可复用；仍无 TTL/服务/DB/WebSocket/finality 平台。
 
 ### R18.3 可计算成本与验收口径
 
@@ -1037,6 +1041,8 @@ Design必须在原链内选择最小状态/函数/锁与取消唤醒、头解析
 本项需求已冻结，无未决语义输入：资格以原启动完整核验/最终结算/现金核清成功为依据，运行期明确不再主动轮询该历史基线的字段修订。公开文档不提升为合约审计结论；没有永久不可修订证明不再构成门禁，也不要求Design发明TTL/确认数或finality平台。未轮询远端变更的不可见性是已接受边界，不伪称仍逐轮检测全部旧字段。原始proof、旧运行/拒绝及研究事实保留，不追认历史验证。
 
 下一阶段只需以本节及RFC §R18为输入，围绕原启动成功账户baseline和历史缺仓解释选择最小接缝、绑定/失效方法、精确allowlist与D18-01–06离线正反例；本节不抢写Design方法。本卡完成不自动解除既有Design行政HOLD，主控须先核两份V1.17独立文件/条款一致性，再放Design；实现、独立Validate及主控Closeout尚未完成，后项②③④继续未冻结/未实现。
+
+> 修订指针（t_7fe32a05，2026-12-21）：RFC-07-009 的持久证明复用为独立修订链，Design 输入为 [RFC-07-009](../../rfc/07_trading/RFC-07-009-btc5m-archived-history-reconciliation.md)/[SPEC-07-009](SPEC-07-009-btc5m-archived-history-reconciliation.md) 及本次 §R18 指向修订；其 D09-01–12 与原 D18-01–06 并集，不删除、不弱化任一方。
 
 ## 发送前保守 edge 预检与候选级拒绝增补（2026-11-25，Pascal明确授权）
 
@@ -1519,6 +1525,7 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.70 | 2026-12-21 | R18 边界最小指向修订（不改 R18 现行语义）：t_7fe32a05 仅在 §R18.1/§R18.2.6/§R18.5 追加 RFC/SPEC-07-009 指针；持久化与跨 run 共享仍以该修订放行为准。配 RFC V1.69；仅文档，无实现/验收/生产变更。 |
 | V1.69 | 2026-12-12 | #5100 R27.4f：三槽、同次成功 Q1、唯一 v6c 及 G6 首门；配 RFC V1.68 / Design V1.81，不改旧结果。 |
 | V1.68 | 2026-12-11 | #5008 配 RFC V1.67 / Design V1.79；仅验收层级：36原node紧凑映射、条件30入口＋6组件、3PASS/4FAIL历史与27条件结余分列，不代签新候选PASS，不扩业务。 |
 | V1.67 | 2026-12-11 | 配 RFC V1.66 / Design V1.78；R27.4d 冻结 v6 同 ELF 对双 manifest 唯一选择判定/拒绝矩阵与指定 case 真实 Unknown 注入到期必拒合同。仅文档。 |

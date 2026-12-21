@@ -4,8 +4,8 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 / 日期 | V1.4；2026-12-19，Asia/Shanghai（UTC+08:00） |
-| 来源 | [RFC-07-008 V1.3](../../rfc/07_trading/RFC-07-008-btc5m-history-closure-diagnostics.md) §1–6、[SPEC-07-008 V1.4](../../spec/07_trading/SPEC-07-008-btc5m-history-closure-diagnostics.md) §1–9；原 T2 t_53073693、主控 #5712，T1 独审 t_25647f44/run4867 仍绑定当时版本及摘要。HC-03 例外据 t_30dd5ef9 #5716–5719 |
+| 版本 / 日期 | V1.5；2026-12-21，Asia/Shanghai（UTC+08:00） |
+| 来源 | [RFC-07-008 V1.4](../../rfc/07_trading/RFC-07-008-btc5m-history-closure-diagnostics.md) §1–6、[SPEC-07-008 V1.5](../../spec/07_trading/SPEC-07-008-btc5m-history-closure-diagnostics.md) §1–9；原 T2 t_53073693、主控 #5712，T1 独审 t_25647f44/run4867 仍绑定当时版本及摘要。HC-03 例外据 t_30dd5ef9 #5716–5719；身份校准据 t_8f6705ff #5734、#5735 |
 | 继承 | [Design-07-007 V1.81 含至 E11 的补记](DESIGN-07-007-btc5m-live-parity-and-operations.md)及 SPEC §2 现行约束；不改历史，不解除 `INCOMPLETE_NOT_FOR_RELEASE` |
 | 阶段 | 本次只同步三份契约，BOT 全只读，待主控复核及契约独审。§2–3 及 §5 原采纳要求仍作验收依据，非重做指令；续作写域仅见 §4，不代表放行 |
 | 工作区 | `/home/pascal/workspace/yquant-investment`；下文 BOT 相对路径均基于 `skills/trading/auto-trading/prediction-markets/Prediction-Markets-Trading-Bot-Toolkits` |
@@ -15,7 +15,9 @@
 
 ## 1. 基线、真实缺口与不变项
 
-固定入站及预定构建基线（亦为 §5 HC-09 独立期望）：ROOT main `454bb1be536fbc28242950522e338d091ef8ad20`，BOT main 与 ROOT gitlink 均 `8bac221a0494c254e98d3ab6c2a1f8bad56a3356`。行号均指此共享树补丁前。旧 current takeover 离线和落地证据见 RFC §2；不重建、不重跑旧 123/2 或旧 release。HEAD 不是工作树摘要。
+唯一入站及预定构建基线（§5 HC-09 独立期望）：ROOT main `8aa395d91d32396ea995ad22636585a13d7d8865`，BOT main `3e1f0c956e189a03ceb5a3c9f1c65d147b6013c7`；ROOT HEAD 与索引的 BOT gitlink 均须等于该 BOT 提交。HEAD 不是工作树摘要，再漂移即停报。
+
+原 ROOT `454bb1be536fbc28242950522e338d091ef8ad20`、BOT `8bac221a0494c254e98d3ab6c2a1f8bad56a3356` 是历史身份，不再用于 HC-09。原采纳行号仍指当时补丁前；§5.4 行号指本次修前。HC-01 仍取原 BOT 四件前像（§5.3）。旧 current takeover 离线和落地证据见 RFC §2；不重建、不重跑旧 123/2 或旧 release。
 
 2026-12-05 是 native 4 `RECONCILIATION_REQUIRED/account_snapshot/RECONCILIATION_REQUIRED:HISTORY_NOT_CLOSED`，2026-12-18 单读是 native 3 `READ_UNAVAILABLE/account_snapshot/UNCLASSIFIED`，均无投影，外层 `LAUNCH_FAILED/reconcile/READ_FAILED`、exit 1。后者不证明进入 history、具体订单、HTTP 502、超时、认证或 NON_ATOMIC_CASH。保留原完整 50 声明，不按历史 40/7/3 分类删单，不重算旧聚合 hash/分类审计。只用 synthetic，既有单读额度已尽。
 
@@ -125,18 +127,20 @@ matched=false 的 RETURNED 可能同时带三谓词与 CUMULATIVE_MISMATCH；若
 
 ## 4. 最终离线 Implement allowlist、局部 G3 与顺序
 
-下表为原四件采纳范围（BOT 相对路径），数字为采纳前 → 隔离补丁 / 最终 `wc -l` 总上限，含测试和落地差量，不是配额。实际共享行数见 SPEC §3。**四件均已写、未验收，至 HC-09 A 结束按下列 run4870 SHA256 原样冻结。** 既有专项上限和 G3 不变，不挤行、删断言、改无关格式求绿。
+下表为原四件采纳范围（BOT 相对路径），数字为采纳前 → 隔离补丁 / 最终 `wc -l` 总上限，含测试和落地差量，不是配额。实际共享行数见 SPEC §3。**run4870 后像保留为历史；至 HC-09 A 结束，前三件仍按表中摘要冻结，第四件仅有下述两个字面量例外。** 既有专项上限和 G3 不变，不挤行、删断言、改无关格式求绿。
 
-| 真实判定点 | 行数 | 原采纳要求 | 验收 | 冻结后像 SHA256 |
+| 真实判定点 | 行数 | 原采纳要求 | 验收 | run4870 后像 SHA256 |
 |---|---|---|---|---|
 | `src/bin/btc5m_reconcile.rs` :148–157,189–247 | 1184 → 1213 / 1250 | 原 gate 只有旧词；采纳 patch :3–45 的请求分类，按 §3.4 改用原值互斥门和来源标记，复用原两出口和测试桥 | HC-01/04/06/08/09 | `a0a33a35e303d6a199423cb259e4353a0cf8a94afa2513ec89935a746e0cb2bc` |
 | `tools/predictfun/local_signer.py` :479–546,662–665 | 824 → 843 / 1050 | 原三键丢 R、四键拒 R；按 §3.5 仅补精确解析、递归/取 span 失败关闭及 exit 门；此时不改 pin | HC-01/05/06/07/08/09 | `f91e30c464f03cdf58ad80f5ecde0161433e9afcdb1f3b7283565d34b98f0232` |
 | `src/service/predict_fun/account/history_diagnostics_tests.rs` :154–168,192–210 | 227 → 357 / 1000 | 只替换 unavailable 旧负断言；吸收 patch :111–253，补来源、附件独立反例及新真子进程，不动原两失败探针 | HC-06/08 | `042c214585801c3ee804b0f4ee50b66112a9af3d0726e2cb45d12e1e32159944` |
-| `tools/predictfun/tests/test_reconcile_failure.py` :829–915 | 915 → 1090 / 1150 | 复用原派发，吸收 patch 增量，参数化补齐 §3.5 矩阵；原 HC-09 仅换 :908–909 两个过期字面量 | HC-06/07/08/09 | `318dfb9a77031c5065f01fd5a694d3ae7ece3ee983bc1fb007fe02231c9d05c8` |
+| `tools/predictfun/tests/test_reconcile_failure.py` :829–915 | 915 → 1090 / 1150 | 复用原派发，吸收 patch 增量，参数化补齐 §3.5 矩阵；当时替换的双 HEAD 已过期，右列也是本次修前值，非修后值 | HC-06/07/08/09 | `318dfb9a77031c5065f01fd5a694d3ae7ece3ee983bc1fb007fe02231c9d05c8` |
 
 保留 §1 基线、隔离补丁四对 SHA、hunk 归属、HC-06/07/08 历史 RED、HC-09 前提替换及 §3.4–3.5 采纳差异、逐件偏离理由和前后摘要/行数供核验，不重做四件或历史 RED。相同补丁或相同 HEAD 不代表相同候选。
 
-**后续 T3 续作唯一写域**：第五件 `src/service/predict_fun/fills/history_diagnostics_tests.rs`（修前 202 行，SHA256 `d56f89be3d84e043cfa51ac5faa0e6dcc4744df6dc778fef0a7d0d2061cdd1c6`）内 §5.2 HC-03 健康轨迹断言及最小局部正反控。仅此取代原四件上界和该测试叶零差量的冲突部分；累计五件不等于五件可写。核冻结四件与第五件前像后续修，记录第五件差异、行数与后像，按 §5–6 自测并交独验，变动重核并重验受影响项。
+第五件 `src/service/predict_fun/fills/history_diagnostics_tests.rs` 的 §5.2 HC-03 例外已实施：历史修前 202 行，SHA256 `d56f89be3d84e043cfa51ac5faa0e6dcc4744df6dc778fef0a7d0d2061cdd1c6`；现按修后 252 行、`707d48a211189ac6b1fba472db6716c0d94cbc3ed163bdf855f25819f303018d` 冻结，不重开。
+
+**正式候选后续唯一写域**：developer 核五件修前身份后，仅按 §5.4 替换第四件 :908–909 的两个期望字面量，保留其余全部字节。记录精确差量和修后实算 SHA256（待重算，仍为 1138 行），自检后交独验。以修前原件仅施加该两处替换比对修后全文；不得沿用历史摘要作修后期望。另四件逐字不变。
 
 其余文件零差量，包括 §2–3.3 的生产者、`src/lib.rs`、startup_history_tests、Cargo.toml/lock、control/launch、配置、固定三单旧桥和全部历史前驱。只读不等于授权读取秘密、生产 guard/activation 或私有数据。后续落地仅 §6 指定制品、构建证据和 reader 两赋值；越界先停。
 
@@ -193,7 +197,9 @@ matched=false 的 RETURNED 可能同时带三谓词与 CUMULATIVE_MISMATCH；若
 自测与独验各用本人 fresh scratch；§6 也沿用。bwrap `--unshare-net --unshare-pid --clearenv`，私有 HOME、TMPDIR、CARGO_HOME、CARGO_TARGET_DIR，禁用户插件/代理/凭据/日志注入，`CARGO_NET_OFFLINE=true`。只读系统运行库、工具链、无凭据离线依赖缓存、ROOT `.venv` 及逐件准入输入，锁文件/临时输出仅私有 scratch。隔离内 cwd 保持 §1 完整绝对 BOT 路径（空目录骨架上挂**清单副本**，非宿主整树；保留 `BOT.parents[4]` 与 `CARGO_MANIFEST_DIR`，见 `controlled_live.rs:457,501`）。
 
 - 先按相对路径列出且核准正向清单和 SHA256：Cargo.toml/lock、受控的 tracked Rust 模块闭包（lib、reader、cfg(test) 及 `source_reasons` 扫描范围），编译实际 include 的公开 fixture（含测试所需、已核公版的 `config.json`、`btc5m-controlled-paper.json` 与结算 JSON），测试叶和必要 Python imports，另并入 §6 的身份全集。旧 148 项只是历史子集证据，不是本轮全集。按文件逐件只读绑定或 `rsync --files-from=inputs.list --relative --no-recursive --no-links --no-devices --no-specials` 到独占空目录；核逐级非链接、普通文件、无目录逃逸、无重复、双向集合相等及逐件摘要，运行前后复核。不得先复制后删；禁止整树复制或挂载宿主根、真实项目/家目录、旧 scratch、`.env`、socket、keyring、DB、生产 guard/activation 状态或旧报告树。身份表内受控 `.py` 源文件只作公开字节，不得因此接触运行状态。
-- 身份测试另只读按原位置挂**真实** ROOT `.git/HEAD`、`refs/heads/main`，BOT `.git` gitdir 指针和 ROOT `.git/modules/<BOT相对路径>/` 下相应 HEAD 与 main ref；保留 Git 识别需要的 refs/objects 目录结构（仅空目录骨架，无对象内容或 config），不复制或生成引用、不设 Git 重定向。外部只读核两个 main 和 gitlink；内部先分别 `/usr/bin/git -C <ROOT或BOT> rev-parse HEAD` 对 §1 固定值。不可取得真引用、隔离不足、输入不明确或缺项即停，不放宽挂载或绕开测试。此段不挂生产 ELF；落地仅 §6 单件例外。
+- 先静核完整正向挂载表与装配差量。禁止挂宿主根（含只读 RO；再遮盖 `/home`、`/tmp` 也不合规）。身份测试另只读按原位置挂**真实** ROOT `.git/HEAD`、`refs/heads/main`，BOT `.git` gitdir 指针和 ROOT `.git/modules/<BOT相对路径>/` 下相应 HEAD 与 main ref；保留 Git 识别需要的 refs/objects 目录结构（仅空目录骨架，无对象内容或 config），不复制或生成引用、不设 Git 重定向。外部只读核两个 main、双 HEAD 和 ROOT HEAD / 索引两处 gitlink；内部先分别 `/usr/bin/git -C <ROOT或BOT> rev-parse HEAD` 对 §1 现行固定值。不可取得真引用、隔离不足、输入不明确或缺项即停，不放宽挂载或绕开测试。此段不挂生产 ELF；落地仅 §6 单件例外。
+
+**#5734、#5735 本次只静查，不执行补验。** 下列命令块保留原全套覆盖依据，不是重跑指令。后续独验仅按下文定向使用 lib `--list` 和两条 pytest 模板（将文件参数换为对应完整 nodeid，每树独立空 basetemp），不重跑 221 项或其它未受影响组。
 
 ```text
 cargo test --locked --offline --lib -- --list
@@ -206,27 +212,35 @@ cargo test --locked --offline --lib service::predict_fun::account::startup_histo
 /home/pascal/workspace/yquant-investment/.venv/bin/python -B -m pytest -p no:cacheprovider -qs tools/predictfun/tests/test_reconcile_failure.py --tb=short --basetemp="$TMPDIR/pytest-hc"
 ```
 
-`cargo` 为已核 `/home/pascal/.cargo/bin/cargo`。先列再跑，`hc_native_elf:829–836` 要求 `$CARGO_TARGET_DIR/debug/deps/polymarket_toolkits-*` 唯一可执行 ELF，核对本次 cargo 输出和 SHA。实际 probe argv 为 `<该ELF> --ignored --exact service::predict_fun::account::history_diagnostics_tests::<§5.1逐项后缀> --nocapture`。五项 ignored 仅在常规 lib 组排除，须由全量 pytest 逐项实跑；不允许旧 `-k` 排除 HC-09、空选、改 skip/xfail、伪造 HEAD 或用旧通过数代签。
+`cargo` 为已核 `/home/pascal/.cargo/bin/cargo`。先列再跑，`hc_native_elf:829–836` 要求 `$CARGO_TARGET_DIR/debug/deps/polymarket_toolkits-*` 唯一可执行 ELF，核对本次 cargo 输出和 SHA。实际 probe argv 为 `<该ELF> --ignored --exact service::predict_fun::account::history_diagnostics_tests::<§5.1逐项后缀> --nocapture`。五项 ignored 仅在常规 lib 组排除，须有 pytest 逐项实跑证据（未受影响项按 §6.1 复用）；不允许旧 `-k` 排除 HC-09、空选、改 skip/xfail、伪造 HEAD 或用旧通过数代签。
 
 必含 `hc03_raw_failures_and_migration_parity` 的 fresh 双夹具轨迹（§5.2 健康等强比较、确定性正反控及全部原故障）、`account_projection_uses_only_fixed_labels_types_and_integer_status`、`r20_non_atomic_cash_original_consumers` 和 `r20_non_atomic_cash_mismatch_stays_unproven`、bin 全组含 `source_has_no_venue_write_or_database_path`、`rr27_production_attach_preserves_projection_and_absent_preparation`。未变的风险、接管及读前拒绝仅定向核真实调用点和适用原证据，不跑旧启动/交易矩阵。
 
 逐项记录 argv/cwd、隔离清单、输入/工具链摘要、测试原生 exit（外层命令均须 0）、命中 nodeid/参数、ignored/filtered、断言和边界。lib 内嵌 reader 与独立 bin 不能累加当新覆盖；HC-01 用相同固定时钟/块与健康输入比补丁前后文件字节（原 projection probe、各自隔离 target，不依赖旧 HC-09），不以输出自序列化单独充当前版对照。
 
+**待补 HC-01 一次新旧对照**（t_8f6705ff 原装配边界与 #5734）：
+
+1. 从修后正式候选派生全新独立副本；仅旧树在隔离装配前由宿主逐件 `git -C <BOT> show 8bac221a0494c254e98d3ab6c2a1f8bad56a3356:<BOT相对路径>` 取 §4 表内四件，核 §1 四对摘要的前像及 SPEC §3 采纳前行数。两树仅差该四件，第五件同为冻结后像。当前 HEAD 已含候选，严禁当旧版；不 checkout，不访问旧 scratch。
+2. 收集前静核两树相同的临时 `cfg(test)` 装配及完整输入取值链，仅 `fills.rs::historical_trader(history_settled_zero)` 与必要的 `account.rs::SyntheticRpc` 内存辅助。沿原约束于历史派生前统一实际合成存单，不改 sign、时钟、RNG、既有返回或五件，不加 RPC。快照前从实际 `trader.run_context`（含 `reconciled_orders`）按声明顺序核两项完整历史与原单（首单、取消零成交单），不得按 key 排序；核两组 matches、两张实际同源回执及 `OrderFilled` topic 与交易、订单的绑定。全量确定性输入只在内存核，旁件仅留摘要，禁以手列期望或输出反填代替。
+3. 旧、新各独立列 lib-test、收集并执行一次 `tools/predictfun/tests/test_reconcile_failure.py::test_hc01_projection_compatibility` 原两参数，共四个 probe，分别走 §5.1 原 snapshot、reader 及包装，不共享状态、缓存或 target。核每侧 native 0/4、无诊断、各派发一次、动作不增；四份输入摘要全等后，分别 `cmp` 两组未处理的 `reconciliation-pass-1.json` 完整字节并核 SHA。保留脱敏原生命令、退出结果及装配差量，不以报告自述代替。调整树不得用于 HC-09 或制品；首个异常即停，不边试边改。
+
 ### 5.4 词表回归与 HC-09 构建前的固定前提
 
 历史 t_6232e766/run4434–4436、#4715/#4719 与 t_023ed3d5 按当时记录保留，旧拒绝与红灯不追认、不续旧授权。现行 `source_reasons` 和 :450–683 的 `test_the_native_reason_vocabulary_matches_the_pinned_sources` 等沿用不改：仅原生产范围，剔除 cfg(test) 与测试叶，不按 token 前缀过滤，`RUN_STOPPED` 取 `SendCheckDetail::RunStopped`。生产减 `NATIVE_REASONS` 恰 `RESTART_APPROVAL_REQUIRED`、`RESTART_APPROVAL_DRIFT`、`RPC_LIMIT_EXCEEDED`、`STARTUP_PROOF_BUDGET`、`STARTUP_PROOF_TIMEOUT`，逐个三键降级、合法附件四键整拒；反向恰 `AUTHORIZE_FAULT`、`BALANCE_FAULT`（r16_tests），合法三四键原样。保留两组行为、来源污染与独立精确差集断言，R 另测。
 
-`test_hc09_public_identity_closure:898–915` 的唯一修订：:908 `identity['main_head']` 右值固定为 `454bb1be536fbc28242950522e338d091ef8ad20`，:909 `identity['bot_head']` 右值固定为 `8bac221a0494c254e98d3ab6c2a1f8bad56a3356`，取自 §1/主控冻结基线而非运行时反查；不再接受旧双 HEAD。保留 :902–907 原 tuple 快照和仅测试 LIVE 路径/摘要注入 fresh lib-test ELF、真实 `control.public_identity({},live=True)`、:910–915 两生产叶成员及逐件实算 SHA、reader tuple 未改、两原路径均异于 test ELF、完整身份输出。禁止 mock Git/身份、动态自比、删测、跳过或把测试 LIVE 当实物。另按 §6.1 独立核全文件集；这只签构建前，不能代替落地后真 LIVE 校验。
+`test_hc09_public_identity_closure:898–915` 的唯一修订：:908 `identity['main_head']` 右值固定为 `8aa395d91d32396ea995ad22636585a13d7d8865`，:909 `identity['bot_head']` 右值固定为 `3e1f0c956e189a03ceb5a3c9f1c65d147b6013c7`，取自 §1/主控冻结基线而非运行时反查；不得双版本 OR。保留 :902–907 原 tuple 快照和仅测试 LIVE 路径/摘要注入 fresh lib-test ELF、真实 `control.public_identity({},live=True)`、:910–915 两生产叶成员及逐件实算 SHA、reader tuple 未改、两原路径均异于 test ELF、完整身份输出。禁止 mock Git/身份、伪造引用、动态自比、删测、跳过或把测试 LIVE 当实物。另按 §6.1 独立核全文件集；这只签构建前，不能代替落地后真 LIVE 校验。
 
 ## 6. 只读新制品、public_identity 与两 pin 落地闭包
 
 ### 6.1 HC-09 A：正式候选独验，未构建普通制品
 
-独立 Validate 对**正式共享候选**重核 §1、§4，独立装入 §5 清单、执行 HC-01..08 和 HC-09 A。以未动的 `tools/predictfun/btc5m_control.py`（SHA256 `7de648c96273d1c25330b3371e8f4b2c350a2d621426d45c5919a60d1938c66a`）:638–652 的基础 paths 与 :58–124 `LIVE_PATHS` 的去重并集为固定集合 P，按原相对路径独立算原始字节 SHA256，与 :669–671 的 `files` 逐键逐值双向比，不只核两叶。包括已有 `fills/history_execution.rs`、`account/history_diagnostics.rs`、reader 源、local_signer、control、launch、Cargo.toml/lock 和所列测试、文档等。采纳前 → 正式候选的 P 差集仅 reader 源及 wrapper **内容**；run4870 → 本次续修后 P 的路径与内容均不变。清单缺项、额外项、字节漂移即失败，即使函数自身仍能返回身份。
+**#5734 退回仍有效：`REVISE / A_NOT_ACCEPTED`。** run4879 done 与原报告保留；宿主根只读挂载违规、历史按 key 排列且缺回执与 topic 绑定证明、原生退出日志缺失，停用该环境，不推断生产回归或泄露。原报告的 `-b` 属 run4877。run4878 未调整正式树的 177 项清单、221 passed、测试 ELF 与 P=112 仅作历史证据；逐项确认输入、依赖、运行条件及断言仍适用后复用未受影响覆盖，不改写成新基线整套通过。
 
-§4 的 `account/history_diagnostics_tests.rs`、`test_reconcile_failure.py` 和 `fills/history_diagnostics_tests.rs` 三件测试叶均在 P 外，逐件单验路径、摘要及覆盖，前两件对冻结后像，第三件核修前后与 §5.2 差量。不得扩 `LIVE_PATHS` 或 P。`account.rs:25–26`、`fills.rs:1162–1163` 均为 `cfg(test)`，不为测试新增生产依赖。
+独立 Validate 重核 §1、§4 及 HC-01..08 覆盖；除 §5.3 一次对照外，仅在**修后正式候选（无对照装配）**按 §5.3 独立装入清单、定向收集并执行 `tools/predictfun/tests/test_reconcile_failure.py::test_hc09_public_identity_closure`。核同次唯一 `HC09_SOURCE_IDENTITY` 的双 HEAD、`binary_sha256` 与本次测试 ELF 实物及 `files`。以未动的 `tools/predictfun/btc5m_control.py`（SHA256 `7de648c96273d1c25330b3371e8f4b2c350a2d621426d45c5919a60d1938c66a`）:638–652 的基础 paths 与 :58–124 `LIVE_PATHS` 的去重并集为固定集合 P，按原相对路径独立算原始字节 SHA256，与 :669–671 的 `files` 逐键逐值双向比，不只核两叶或数量。包括已有 `fills/history_execution.rs`、`account/history_diagnostics.rs`、reader 源、local_signer、control、launch、Cargo.toml/lock 和所列测试、文档等。采纳前 → 正式候选的 P 差集仅 reader 源及 wrapper **内容**；run4870 → 本次续修后 P 的路径与内容均不变。清单缺项、额外项、字节漂移即失败，即使函数自身仍能返回身份。
 
-旧目录 D（ROOT 相对）=`data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts/recovery-v3`。A 段核 `local_signer.py:29–31` 仍为 `D/btc5m_reconcile`、`c24466b1370f31484f3ed11fad38192912dd14bc798fdc083653649bf5d1f822`，`btc5m_control.py:55–57` 仍为 `D/polymarket-toolkits`、`76b1e986ba0f6ef1dfa858ba9472d5c34387b942bc4eea161a1642c9aa10a8d9`。仅此时的两个常量对，不把 §5.4 输出中测试 `binary_sha256` 当 LIVE。独验提交构建前文件表、双 HEAD、gitlink、各测试身份和裁定；缺项不 PASS，**主控签收该确切候选后**方可进入 §6.2。
+§4 的 `account/history_diagnostics_tests.rs`、`test_reconcile_failure.py` 和 `fills/history_diagnostics_tests.rs` 三件测试叶均在 P 外，逐件单验路径、摘要及覆盖：第一件对冻结后像，第二件核历史后像、本次修前、§5.4 精确差量及独立重算的修后摘要，第三件核 §5.2 原差量与已冻结修后摘要。不得扩 `LIVE_PATHS` 或 P。`account.rs:25–26`、`fills.rs:1162–1163` 均为 `cfg(test)`，不为测试新增生产依赖。
+
+旧目录 D（ROOT 相对）=`data/reports/2026-12-09-btc5m-r27-offline-candidate/evidence/artifacts/recovery-v3`。A 段核 `local_signer.py:29–31` 仍为 `D/btc5m_reconcile`、`c24466b1370f31484f3ed11fad38192912dd14bc798fdc083653649bf5d1f822`，`btc5m_control.py:55–57` 仍为 `D/polymarket-toolkits`、`76b1e986ba0f6ef1dfa858ba9472d5c34387b942bc4eea161a1642c9aa10a8d9`。仅此时的两个常量对，不把 §5.4 输出中测试 `binary_sha256` 当 LIVE。独验提交构建前文件表、双 HEAD、ROOT HEAD 与索引 gitlink、各测试身份、脱敏原生退出结果、复用范围和裁定；再漂移即停，缺项不 PASS，**主控签收该确切候选后**方可进入 §6.2。
 
 ### 6.2 只构建普通 reader，落地只换两个赋值
 
@@ -246,11 +260,11 @@ cargo test --locked --offline --lib service::predict_fun::account::startup_histo
 
 ## 7. 阶段、停止规则与当前交接
 
-本次同步 → 主控复核三层及契约独审 → 主控放行原 T3 仅续修 §4 第五件并自测 → 原独立 Validate HC-01..08 和 HC-09 A → 主控签收 → §6.2 只读落地 → §6.3 真实消费者与最终身份独验，方可闭合 HC-09。各段分开登记，不自派下游。**第二步真实账户读取未授权，不是后继阶段**。即使独验通过也不得认证、单读、正式双读、seed、启动或交易。未来另批须再冻结原受控认证、完整 50 声明、预算、错误即停和脱敏，不走固定三单桥，不重试求绿。232827 仍须原入口首读前拒绝，归档、S3、组件核清或指纹均不赋予 A4、seed、派发或后继资格。R27 未放行。
+本次同步 → 主控复核三层及契约独审 → 主控放行 developer 仅续修 §4 第四件两个期望并自检 → 独立 Validate 按 §5.3、§6.1 补验与复用 → 主控签收 → §6.2 只读落地 → §6.3 真实消费者与最终身份独验，方可闭合 HC-09。各段分开登记，不自派下游。**第二步真实账户读取未授权，不是后继阶段**。即使独验通过也不得认证、单读、正式双读、seed、启动或交易。未来另批须再冻结原受控认证、完整 50 声明、预算、错误即停和脱敏，不走固定三单桥，不重试求绿。232827 仍须原入口首读前拒绝，归档、S3、组件核清或指纹均不赋予 A4、seed、派发或后继资格。R27 未放行。
 
 任何必需证据缺失、身份/路径/权限不符、超界、拒绝或结果不明即停相关分支、禁用该候选并报主控。写 pin 前保持旧值；写后保留现场和失败证据，绝不自动发布、重试、清 latch、改 pin 或回滚共享树。另获明确回退授权且当前字节仍精确匹配该次落地时，最多成对恢复已核旧 reader 路径及摘要、再核身份和消费者；不删新旧物、不改他人差异，不以回退恢复旧 PASS 的适用性。
 
-授权原样继承：“不改 07-007/旧报告或上述既有 dirty；禁止 Git 写操作、依赖升级/无关重构、Hermes/其它平台/profile/fallback/权限/凭据/调度修改、生产 DB/schema、任何交易/撤单/兑付/转账/实盘启动。不重放旧被拒聚合 hash/分类审计；安全拒绝按动作级停止，不能换工具/执行者绕过。”原 T2 仅修本文和 RFC/SPEC 管理指针；本次仅原位同步三层 HC-03 例外，保留上游差异。可选被拒动作记 NOT_EXECUTED/OMITTED；必需缺口阻塞。
+授权原样继承：“不改 07-007/旧报告或上述既有 dirty；禁止 Git 写操作、依赖升级/无关重构、Hermes/其它平台/profile/fallback/权限/凭据/调度修改、生产 DB/schema、任何交易/撤单/兑付/转账/实盘启动。不重放旧被拒聚合 hash/分类审计；安全拒绝按动作级停止，不能换工具/执行者绕过。”原 T2 仅修本文和 RFC/SPEC 管理指针；本次仅原位同步三层 HC-09 身份及直接相关引用，保留上游差异。可选被拒动作记 NOT_EXECUTED/OMITTED；必需缺口阻塞。
 
 原 T2 与本次静态同步均未实施、编译、测试、构建、换 pin、执行 HC 两段独验或账户定位；run4870 自测另见 §1。实际订单、原因、当次三判定仍未知；账户 `NOT_ESTABLISHED`，生产 `NOT_AUTHORIZED/HOLD`。不得用旧报告、设计静查或合成故障改变这些结论。
 
@@ -263,3 +277,4 @@ cargo test --locked --offline --lib service::predict_fun::account::startup_histo
 | V1.2 | 2026-12-06 | 经 closure ledger 和 Pascal 再确认，精确锁定左侧两项冻结遗留、右侧原五项及 RUN_STOPPED 生产来源；补遗留原因原接受行为，不改生产逻辑，替代 V1.1 左侧为空口径 |
 | V1.3 | 2026-12-19 | t_53073693，承接 t_25647f44/run4867 与 #5712。同步 RFC V1.2 / SPEC V1.3；替代初次迁叶、旧发布门、过期双 HEAD 和单读安排。冻结四件差量、原值防回落、三四键兼容、502 探针、隔离构建与 HC-09 两段独验。仅设计，未授予真实读取或生产资格 |
 | V1.4 | 2026-12-19 | t_6f734712，同步 RFC V1.3 / SPEC V1.4。仅取代 HC-03 健康配对固定顺序和相应测试叶禁写部分；冻结 run4870 四件、保留旧 FAIL，三测试叶 P 外单验。原故障与动作判据、专项上限、HC-09 A/B 及生产边界不变 |
+| V1.5 | 2026-12-21 | t_a809cf11，同步 RFC V1.4 / SPEC V1.5。按 #5734、#5735 更新双仓与 gitlink 固定期望，限定 Python 测试叶两处替换，保留 HC-01 原提交前像、一次对照与 HC-09 A 待验项；不改 HC-03、隔离强度或阶段权限 |
