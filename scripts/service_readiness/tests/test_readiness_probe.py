@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1129,3 +1131,123 @@ def test_gateway_ready_is_not_polluted_by_auxiliary_journal_error(
     result = rp.probe_service("gw-yquant", _make_args())
     assert result["status"] == "ready"
     assert result["probe_error"] is None
+
+
+@pytest.mark.parametrize("scenario", ["stale", "recover", "both", "slow", "failed", "alternate"])
+def test_all_boot_budget(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], scenario: str
+) -> None:
+    """Exercise the unit argv on one accelerated wall clock, without real service I/O."""
+    origin = time.monotonic()
+
+    def now() -> float:
+        return (time.monotonic() - origin) * 100
+
+    def sleep(seconds: float) -> None:
+        time.sleep(seconds / 100)
+
+    monkeypatch.setattr(rp, "time", SimpleNamespace(monotonic=now, sleep=sleep, time=time.time))
+    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 123)
+    _patch_dsa_cgroup(monkeypatch, _CGROUP_DSA_FRAGMENT)
+    calls: list[tuple[float, float]] = []
+
+    def run(cmd: list[str], *, timeout: float, **kwargs: Any) -> Any:
+        output = ""
+        if scenario == "slow":
+            calls.append((now(), timeout))
+            if rp.DSA_UNIT in cmd:
+                sleep(9)  # force the DSA listener query to use only the remaining budget
+            if cmd[0] in ("ss", "journalctl", "curl"):
+                sleep(timeout)
+                raise subprocess.TimeoutExpired(cmd, timeout)
+        if cmd[0] == "ss":
+            output = _SS_READY_LINES_900 + "127.0.0.1:8000 "
+        elif cmd[0] == "curl":
+            output = '{"success":true}' if cmd[-1] == rp.TACN_HEALTH_URL else "200"
+        elif "MainPID" in cmd:
+            output = "900"
+        elif cmd[0] == "journalctl":
+            output = "2026-01-01T01:01:01+0800 WebSocket connected"
+        elif "is-active" in cmd and scenario == "failed":
+            return _FakeCompletedProcess(1, "", "")
+        return _FakeCompletedProcess(0, output, "")
+
+    monkeypatch.setattr(rp.subprocess, "run", run)
+    first_seen: dict[str, float] = {}
+    original = rp._probe_round_gwy
+    rounds = 0
+
+    def gateway(service: str, unit: str, active: int) -> dict[str, Any]:
+        nonlocal rounds
+        first_seen.setdefault(service, now())
+        result = original(service, unit, active)
+        if scenario == "alternate" and service == "gw-yquant":
+            rounds += 1
+            if rounds % 2 == 0:
+                result["P-GWY-1"] = (unit, False, None, "inactive")
+        return result
+
+    def state() -> tuple[dict[str, Any], None]:
+        fresh = scenario == "recover" and now() >= 46
+        return {"platforms": {
+            "yquant:feishu": {"writer_pid": 900 if fresh else 899, "state": "connected"},
+            "yinglong:feishu": {"writer_pid": 900, "state": "down" if scenario == "both" else "connected"},
+        }}, None
+
+    monkeypatch.setattr(rp, "_probe_round_gwy", gateway)
+    monkeypatch.setattr(rp, "_read_gateway_state", state)
+    code = rp.main(["--all", "--timeout", "5", "--interval", "5", "--max-retries", "6"])
+    assert now() < 88
+    assert max(first_seen.values()) < 40
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    final = {row["service"]: row for row in rows}
+    assert set(final) == set(rp.ALL_SERVICES)
+    for name, last in final.items():
+        counts = [row["probe_count"] for row in rows if row["service"] == name]
+        assert list(dict.fromkeys(counts)) == list(range(1, last["probe_count"] + 1))
+        rp._complete_service_record(rp._report_service(last))
+    yquant, yinglong = final["gw-yquant"], final["gw-yinglong"]
+    if scenario == "failed":
+        assert code == 1 and yquant["status"] == yinglong["status"] == "failed"
+        assert yinglong["probe_count"] == 6
+        return
+    if scenario == "slow":
+        assert calls and all(0 < timeout <= 84 - start for start, timeout in calls)
+        assert 24 <= final["DSA"]["elapsed_seconds"] < 27
+        assert final["DSA"]["probe_error"] == "timeout"
+        assert final["TA-CN"]["status"] == "failed"
+        assert final["TA-CN"]["probe_error"] == "ss_timeout"
+    if scenario == "alternate":
+        assert rounds > 6 and yquant["status"] in ("failed", "degraded")
+    elif scenario == "recover":
+        assert yquant["status"] == "ready" and yquant["probe_count"] > 6
+        assert yquant["platform_connected"] == "confirmed_at_boot"
+    else:
+        assert yquant["status"] == "degraded" and yquant["platform_connected"] == "unknown"
+        assert yquant["probe_error"] == "platform_state_stale"
+    if scenario == "both":
+        assert yinglong["probe_error"] == "platform_not_connected"
+        assert yinglong["status"] == "degraded" and yinglong["platform_connected"] == "unknown"
+    else:
+        assert yinglong["status"] == "ready"
+    assert code == (1 if any(item["status"] == "failed" for item in final.values()) else 0)
+
+
+def test_report_busy_lock_is_bounded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A busy report directory cannot consume the systemd teardown margin."""
+    elapsed = 0.0
+
+    def advance(seconds: float) -> None:
+        nonlocal elapsed
+        elapsed += seconds
+
+    def busy(fd: int, flags: int) -> None:
+        if flags != rp.fcntl.LOCK_UN:
+            assert flags & rp.fcntl.LOCK_NB
+            raise BlockingIOError
+
+    monkeypatch.setattr(rp, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=advance))
+    monkeypatch.setattr(rp.fcntl, "flock", busy)
+    path = tmp_path / "report.json"
+    rp._write_report(path, {})
+    assert elapsed == 2.0 and not path.exists()

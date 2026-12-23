@@ -73,12 +73,6 @@ def _make_fake_project(root: Path) -> Path:
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     wrapper = root / "scripts" / "start-btc5m-live.sh"
     shutil.copy2(SCRIPT_PATH, wrapper)
-    # Keep even the wrapper's TMPDIR mkdir inside this test's scratch tree.
-    original_tmpdir = 'TMPDIR_BASE="/home/pascal/.hermes/profiles/yquant/cache/scratch"'
-    source = wrapper.read_text(encoding="utf-8")
-    assert original_tmpdir in source
-    wrapper.write_text(source.replace(original_tmpdir, f'TMPDIR_BASE="{root / "tmp"}"'),
-                       encoding="utf-8")
     wrapper.chmod(0o755)
     return wrapper
 
@@ -279,7 +273,32 @@ def test_dispatch_from_another_cwd_with_correct_argv_and_env(tmp_path: Path) -> 
     assert recorded["env"]["cwd"] == str(wrapper.parents[1])
     assert recorded["env"].get("PYTHONPATH", "") == ""
     assert recorded["env"].get("PYTHONHOME", "") == ""
-    assert recorded["env"]["TMPDIR"] == str(wrapper.parents[1] / "tmp")
+    root = wrapper.parents[1]
+    dispatch_file, = _dispatch_files(root)
+    run_tmp = _log_dir_of(dispatch_file) / "tmp"
+    assert recorded["env"]["TMPDIR"] == str(run_tmp)
+    assert run_tmp.resolve().is_relative_to(root.resolve())
+    assert run_tmp.is_dir()
+    assert stat.S_IMODE(run_tmp.stat().st_mode) == 0o700
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _check_wrapper_source() -> None:
+    """Reject the old host path before any test can execute the wrapper."""
+    source = SCRIPT_PATH.read_text(encoding="utf-8").lower()
+    for token in ("hermes", "tmpdir_base", "scratch", "pascal", "/profiles/"):
+        assert token not in source
+
+
+def test_wrapper_creates_no_directories_outside_project(tmp_path: Path) -> None:
+    """The caller's cwd, home and inherited TMPDIR must stay untouched."""
+    root = tmp_path / "project"
+    wrapper = _make_fake_project(root)
+    env = {"HOME": str(tmp_path), "TMPDIR": str(tmp_path / "outside")}
+    result = _run(wrapper, cwd=tmp_path, env=env)
+    assert result.returncode == 0, result.stderr
+    assert Path(_record(wrapper)["env"]["TMPDIR"]).resolve().is_relative_to(root.resolve())
+    assert {path for path in tmp_path.iterdir() if path.is_dir()} == {root}
 
 
 def test_explicit_arguments_are_passed_verbatim(tmp_path: Path) -> None:

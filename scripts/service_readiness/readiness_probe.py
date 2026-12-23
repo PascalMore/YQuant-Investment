@@ -17,18 +17,20 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import Future
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock, Thread
 from typing import Any, Iterator
 
 
-# Tracks the most recently emitted probe_error string for the active
-# probe_service invocation. Used by the DSA budget machine to surface
-# the last failed observation on its terminal ``failed`` emission
-# without re-running or re-fetching from external state. Reset at the
-# start of every probe_service call.
-_LAST_EMITTED_PROBE_ERROR: list[str | None] = [None]  # mutable single-slot buffer
+# Reserve ten seconds of the 90s systemd window for launch and teardown.
+ALL_BUDGET_SECONDS = 80.0
+_OUTPUT_LOCK = Lock()
+_COMMAND_DEADLINE = ContextVar[float | None]("command_deadline", default=None)
+_LAST_EMITTED_PROBE_ERROR = ContextVar[str | None]("last_probe_error", default=None)
 
 DSA_HEALTH_URL = "http://127.0.0.1:8888/health"
 DSA_API_HEALTH_URL = "http://127.0.0.1:8888/api/health"
@@ -118,8 +120,16 @@ def _run(
     kwargs: dict[str, Any] = {"check": check}
     if capture:
         kwargs["capture_output"] = True
+    else:
+        kwargs["stdout"] = subprocess.DEVNULL  # keep ps output out of ndJSON
     if text is not None:
         kwargs["text"] = text
+    deadline = _COMMAND_DEADLINE.get()
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(cmd, 0)
+        timeout = remaining if timeout is None else min(timeout, remaining)
     result = subprocess.run(list(cmd), timeout=timeout, **kwargs)
     return _CompletedProcess(
         result.returncode,
@@ -174,6 +184,8 @@ def _http_get(
             str(timeout),
             url,
         ]
+    # Local health checks must not inherit a proxy on interactive invocations.
+    cmd[1:1] = ["-q", "--noproxy", "*"]
     try:
         result = _run(cmd, timeout=timeout, capture=True, text=True)
     except subprocess.TimeoutExpired:
@@ -230,22 +242,15 @@ def _build_state(
 
 
 def _emit(state: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(state, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
-    # Mirror the last probe_error so the DSA terminal ``failed`` branch
-    # can carry the most recent observation without re-running probes.
-    _LAST_EMITTED_PROBE_ERROR[0] = state.get("probe_error")
+    with _OUTPUT_LOCK:
+        sys.stdout.write(json.dumps(state, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+    _LAST_EMITTED_PROBE_ERROR.set(state.get("probe_error"))
 
 
 def _last_emitted_probe_error() -> str | None:
-    """Return the last probe_error string emitted by this process.
-
-    Used solely by the DSA budget machine to surface the most recent
-    failure reason when the 24-second deadline expires. Reads the
-    single-slot module buffer populated by :func:`_emit`.
-    """
-
-    return _LAST_EMITTED_PROBE_ERROR[0] or None
+    """Keep the DSA deadline observation independent of concurrent emissions."""
+    return _LAST_EMITTED_PROBE_ERROR.get()
 
 
 # Individual probe functions -------------------------------------------------
@@ -270,6 +275,8 @@ def probe_tacn_p1() -> tuple[bool, int | None, str | None]:
         result = _run(["ss", "-tlnp"], capture=True, text=True, timeout=10)
     except FileNotFoundError:
         return False, None, "ss_not_found"
+    except subprocess.TimeoutExpired:
+        return False, None, "ss_timeout"
     if result.returncode != 0:
         return False, None, (result.stderr or "").strip() or "ss_failed"
     if re.search(r"(?:\*|0\.0\.0\.0|127\.0\.0\.1|::):8000(?:\s|$)", result.stdout or ""):
@@ -300,6 +307,8 @@ def probe_gwy_p1(unit_name: str) -> tuple[bool, int | None, str | None]:
         result = _run(["systemctl", "--user", "is-active", "--quiet", unit_name], timeout=10)
     except FileNotFoundError:
         return False, None, "systemctl_not_found"
+    except subprocess.TimeoutExpired:
+        return False, None, "systemctl_timeout"
     return result.returncode == 0, None, None if result.returncode == 0 else "inactive"
 
 
@@ -829,8 +838,7 @@ def _probe_dsa_with_budget(
     * ``max_retries`` is honored only as the confirmation guard for
       that final ``failed`` emission.
 
-    The TA-CN and Gateway branches in ``probe_service`` still flow
-    through the legacy while-loop and remain byte-for-byte identical.
+    TA-CN and Gateway use their own retry policy in ``_poll_service``.
     """
 
     now = time.monotonic()
@@ -958,37 +966,34 @@ def _build_dsa_deadline_state(
 
 
 def probe_service(service: str, args: argparse.Namespace) -> dict[str, Any]:
-    """Poll one service until ready, failed, or the bounded wait expires.
-
-    DSA executes inside a bounded, finite 24-second budget (RFC §5.3.1 /
-    SPEC §5.4.1 / DESIGN §2.2). The helper
-    ``_probe_dsa_with_budget`` owns scheduling + emission so this while
-    loop can keep the legacy TA-CN/Gateway branches byte-for-byte
-    identical. TA-CN and Gateway branches intentionally retain the
-    original ``total_wait`` + ``consecutive_failures`` machinery so this
-    change does not silently broaden any non-DSA semantics.
-    """
-
-    unit = _unit_for_service(service)
+    """Poll one target with an independent DSA window or the shared audit deadline."""
     started = time.monotonic()
-    total_wait = float(getattr(args, "total_wait", DEFAULT_TOTAL_WAIT))
+    if service == DSA_SERVICE_NAME:
+        deadline = started + float(getattr(args, "dsa_budget_seconds", DEFAULT_DSA_BUDGET_SECONDS))
+    else:
+        deadline = started + float(getattr(args, "total_wait", DEFAULT_TOTAL_WAIT))
+    deadline = min(deadline, getattr(args, "audit_deadline", deadline))
+    token = _COMMAND_DEADLINE.set(deadline)
+    try:
+        return _poll_service(service, args, started, deadline)
+    finally:
+        _COMMAND_DEADLINE.reset(token)
+
+
+def _poll_service(
+    service: str, args: argparse.Namespace, started: float, deadline: float
+) -> dict[str, Any]:
+    unit = _unit_for_service(service)
     interval = max(0.0, float(args.interval))
     max_retries = max(1, int(args.max_retries))
     active_ts = _unit_active_ts(unit) if service.startswith("gw-") else 0
     count = 0
     consecutive_failures = 0
 
-    # DSA budget: deadline pinned to the START of this probe call's
-    # monotonic clock; never inherited from another service, an old
-    # journal, or a previous probe run. Non-DSA services receive a
-    # non-binding placeholder budget so the loop-scoped type checker
-    # remains happy without affecting their semantic behavior.
-    dsa_budget = float(getattr(args, "dsa_budget_seconds", DEFAULT_DSA_BUDGET_SECONDS))
-    deadline = started + dsa_budget
-    _LAST_EMITTED_PROBE_ERROR[0] = None  # reset per-invocation observation
-
+    _LAST_EMITTED_PROBE_ERROR.set(None)
+    state = None
     while True:
-        elapsed = time.monotonic() - started
+        now = time.monotonic()
         if service == DSA_SERVICE_NAME:
             # DSA budget-gated state machine. The helper owns both the
             # ``_emit`` calls and the probe-count management; it returns
@@ -1009,6 +1014,15 @@ def probe_service(service: str, args: argparse.Namespace) -> dict[str, Any]:
             if sleep_for > 0:
                 time.sleep(sleep_for)
             continue
+        if state is not None and now >= deadline:
+            # A deadline observation is not another probe. Keep profile-specific errors.
+            state["elapsed_seconds"] = round(now - started, 3)
+            if state["status"] == "starting":
+                state["status"] = "failed"
+            state["probe_error"] = state["probe_error"] or "total_timeout"
+            _emit(state)
+            return state
+        count += 1
         if service == TACN_SERVICE_NAME:
             results = _probe_round_tacn(args)
             status = _evaluate_tacn(results)
@@ -1018,11 +1032,11 @@ def probe_service(service: str, args: argparse.Namespace) -> dict[str, Any]:
             status, platform_connected, platform_evidence = _evaluate_gwy(results)
 
         probe, http_status, error = _state_probe_details(service, results)
-        if service.startswith("gw-"):
-            # Only authoritative per-profile evidence affects the result;
-            # auxiliary journal availability must not pollute a ready state.
-            if error is None:
-                error = results["P-GWY-3"][4]
+        if status != "ready":
+            # Do not mask a failed unit check with a successful peer or journal.
+            failures = (entry for key, entry in results.items() if key != "P-GWY-3J" and not entry[1])
+            error = _first_error(*failures) or error
+        elapsed = time.monotonic() - started
         state = _build_state(
             service=service,
             status=status,
@@ -1046,18 +1060,14 @@ def probe_service(service: str, args: argparse.Namespace) -> dict[str, Any]:
         else:
             consecutive_failures = 0
 
-        if elapsed >= total_wait:
-            state["status"] = "failed" if status == "starting" else status
-            state["probe_error"] = "total_timeout"
-            _emit(state)
-            return state
         if status == "starting" and consecutive_failures >= max_retries:
             state["status"] = "failed"
             state["probe_error"] = error or "consecutive_failures"
             _emit(state)
             return state
-        if interval:
-            time.sleep(interval)
+        remaining = deadline - time.monotonic()
+        if interval and remaining > 0:
+            time.sleep(min(interval, remaining))
 
 
 def _boot_id() -> str:
@@ -1171,7 +1181,16 @@ def _report_lock(parent: Path) -> Iterator[None]:
 
     directory_fd = os.open(parent, os.O_RDONLY)
     try:
-        fcntl.flock(directory_fd, fcntl.LOCK_EX)
+        lock_deadline = time.monotonic() + 2.0
+        while True:
+            try:
+                fcntl.flock(directory_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = lock_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(0.05, remaining))
         yield
     finally:
         fcntl.flock(directory_fd, fcntl.LOCK_UN)
@@ -1294,15 +1313,35 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
             parser.error(f"--report must be exactly {allowed}")
 
 
+def _probe_all(args: argparse.Namespace) -> list[dict[str, Any]]:
+    """Run independent observations, retaining canonical order in the report."""
+    args.audit_deadline = time.monotonic() + ALL_BUDGET_SECONDS
+    jobs = {name: Future() for name in ALL_SERVICES}
+
+    def observe(name: str) -> None:
+        try:
+            jobs[name].set_result(probe_service(name, args))
+        except Exception as exc:
+            jobs[name].set_exception(exc)
+
+    # A blocked local file read cannot be cancelled by subprocess timeouts.
+    # Avoid an executor's unbounded interpreter-exit join in this one-shot CLI.
+    workers = [Thread(target=observe, args=(name,), daemon=True) for name in jobs]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(max(0.0, args.audit_deadline + 2.0 - time.monotonic()))
+    if not all(job.done() for job in jobs.values()):
+        raise TimeoutError("audit worker did not finish within deadline grace")
+    return [job.result() for job in jobs.values()]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
     _validate_args(parser, args)
-    services = list(ALL_SERVICES) if args.all else [args.service]
-    final_states: list[dict[str, Any]] = []
     try:
-        for service in services:
-            final_states.append(probe_service(str(service), args))
+        final_states = _probe_all(args) if args.all else [probe_service(args.service, args)]
     except Exception as exc:  # unexpected command/runtime failure
         print(f"readiness_probe: internal error: {exc}", file=sys.stderr)
         return EXIT_INTERNAL

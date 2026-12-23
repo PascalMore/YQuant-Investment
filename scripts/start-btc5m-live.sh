@@ -19,9 +19,6 @@ DEFAULT_CONFIG="$BOT_TOOLS/btc5m-controlled-paper.json"
 # 与 btc5m_control.RUN_ID_PATTERN 一致：^[a-z0-9][a-z0-9_-]{0,63}$
 RUN_ID_PATTERN='^[a-z0-9][a-z0-9_-]{0,63}$'
 
-# 沿用已验证的主控 scratch 路径，不新增任何服务或平台目录。
-TMPDIR_BASE="/home/pascal/.hermes/profiles/yquant/cache/scratch"
-
 usage() {
   cat <<'EOF'
 用法: scripts/start-btc5m-live.sh [--authorization-ref ID] [--config FILE]
@@ -151,12 +148,9 @@ if ! mkdir "$LOG_DIR" 2>/dev/null; then
   fail "日志目录已存在，拒绝覆盖: $LOG_DIR"
 fi
 
-if mkdir -p "$TMPDIR_BASE" 2>/dev/null; then
-  TMP_PATH="$TMPDIR_BASE"
-else
-  TMP_PATH="$LOG_DIR/tmp"
-  mkdir -p "$TMP_PATH"
-fi
+# 子进程临时目录：本次运行独占日志目录内的 tmp，权限 0700。
+TMP_PATH="$LOG_DIR/tmp"
+mkdir -m 700 "$TMP_PATH"
 
 cd "$ROOT"
 unset PYTHONPATH

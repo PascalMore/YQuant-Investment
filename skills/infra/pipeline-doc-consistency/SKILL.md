@@ -1,13 +1,13 @@
 ---
 name: pipeline-doc-consistency
-description: "Review and synchronize RFC/SPEC/Design document sets before implementation, especially when late user decisions change storage, schema, naming, or module boundaries."
+description: Use when reconciling RFC, SPEC and Design before coding.
 ---
 
 # Pipeline Document Consistency
 
 Use this skill when a YQuant / AI Coding Pipeline effort has multiple RFC / SPEC / Design documents and the user asks for a unified review, implementation readiness check, or late-stage correction before Implement.
 
-## Trigger Conditions
+## When to Use
 
 Load this skill when:
 
@@ -45,13 +45,13 @@ Common examples:
 
 2. **Extract hard decisions**
    - Pull user decisions from the current conversation and latest Design Overrides.
-   - Classify them as architecture / design / implementation detail.
+   - Classify each decision as architecture, design, stage ordering or implementation detail. When Pascal moves a prerequisite, record which stage no longer waits, where proof is still required, and what happens if the operation actually fails. Moving a check does not satisfy it. Change only the active scheduling clauses and their downstream instructions; preserve runtime refusals, historical evidence and unmodified technical acceptance. Review the stage delta against the new candidate, not the entire settled design.
    - Architecture and design decisions must be reflected in RFC/SPEC/Design, not just task bodies.
 
 3. **Search for stale semantics**
    - Search for old database/storage names, old collection prefixes, old module IDs, deprecated phase descriptions, and old implementation order.
    - Do not rely on a single Design Override if the RFC/SPEC body still says the opposite.
-   - **Re-grep every forbidden token across all three layer files** — see Cross-Doc Token-Residual Gate below.
+   - **Check old and replacement rules with `search_files` across all three layers** — see Cross-Doc Token-Residual Gate below.
 
 4. **Patch planning docs before Implement**
    - Add a clear “Design 阶段修订说明” or changelog note to earlier layers.
@@ -87,6 +87,8 @@ Design 层修正在 Full 流程中最常见的浪费，是把上游文档的指�
 2. **已完成的独立审查绑定其被审版本。** 记录被审版本的 SHA，并在续接评论里写明“该 PASS 覆盖 V_x 的业务语义；V_x+1 仅为指针同步”。不要把它写成“三层已重新审计”，也不要为指针同步重派审查卡。
 3. **版本链逐层前进且互引一致。** 上游升 V 后，下游 Design 的 source-pointer 同步升到同一版本；只升一端就是 provenance 阻塞（见下节）。关闭时由主控重算三份文档 SHA 并做 scoped `git diff --check`，作者自报的静态计数不能代替这次核对。
 4. **续接卡正文冻结候选 SHA。** 每张续接/复审卡的 body 都写明三份文档的当前版本与 SHA 作为唯一输入，避免 worker 拿中间态（上一轮未收口的候选）继续实施。将精确路径与直接计算的完整 SHA 组成映射，再用该映射生成正文、评论及制品清单，避免手工转写多份长摘要产生假漂移；经支持接口写入后，读回 exact task 并逐字段核正文身份与依赖。修前 SHA 只绑定修前候选，不要求合法修订后的文件仍与其相等。
+5. **旧候选为未提交工作树字节时，差量隔离用冻结引文取证。** 已审基线未提交进 git 时，HEAD blob 与旧 SHA 不等、旧字节不可复原，独审无法做旧→新全字节 diff；改用三件替代证据：① 新 RFC 的「旧版冻结原文 → 获准替换规则」块逐字引用被审版本的 file:line 原文，主控核对该引文与原 run 交接一致；② 版本记录行位算术——新增行之下各行未动，即其余 diff 属已独审版本，复用其证据；③ 对本次改动的策略 token 做三文件全量分类（历史原句 / 运行拒绝 / 现行开工条件 / 生产门），只允许现行开工条件类被改写，其余原样保留。审查 metadata 记 anchors_now / checks / delta_isolation / findings / unverified，并明写「未做旧→新全字节 diff」。
+6. **复审卡复用与前置移位的交接形状。** 指针同步轮次复用既有独审卡：主控核对新候选后，把三份新版本→实测 SHA 表通过 edit 写进该独审卡正文（替换「待主控补表方可执行」占位条款），旧 SHA 明标「历史对照、不得据以放行」，完整读回 parents/status/runs 后 unblock + dispatch 一次。把某项开工前置移到上线前核验时，三层须同轮改写各自行位的现行开工条件句并各加一行 changelog；运行拒绝、生产门与另次准启授权保持原位原语义，正文与 changelog 均须写明「仅移除开工前置，非证明前置已解除」。
 
 ## Verdict Self-Consistency：一次闭合全部未决项
 
@@ -176,16 +178,7 @@ Patterns to watch (observed cases):
 - Phase numbering (`Phase 0-7` vs `Phase 1-8`) re-asserted in DESIGN acceptance tables or rollout substeps after RFC normalized the count.
 - Old collection prefixes (`UD_*`, `portfolio_*`, `ta_cn_*`) silently re-appearing in tables/captions/metadata blocks even when the main-body text already says "统一为 `YQUANT_UD_AUDIT_*`".
 
-Mandatory closeout check before claiming any docs-only remediation done:
-
-```bash
-for p in \
-  docs/rfc/<MOD>/RFC-<FEATURE_SLUG>.md \
-  docs/spec/<MOD>/SPEC-<FEATURE_SLUG>.md \
-  docs/design/<MOD>/DESIGN-<FEATURE_SLUG>.md; do
-  grep -nE '<forbidden_token_1>|<forbidden_token_2>|<old_prefix>' "$p" || true
-done
-```
+Before closing a docs-only remediation, run `search_files(pattern=<old rule and synonyms>, path=<exact file>)` on each layer. Inspect the matched sections with `read_file`, paginate truncated results, and search for the required replacement too. A failed search is not zero matches. For a moved gate, check both the obsolete prohibition and the retained downstream refusal; a blanket token deletion breaks the latter. See [residual and partial-write checks](references/cross-doc-residual-gate.md).
 
 Classify every residual match in all three layers before deciding closure. A clearly labelled superseded alternative or unchanged historical record is not an active-contract violation; retain it with a concrete applicability explanation. Any residual that still governs a current example, exit-code row, metadata block, pseudocode or consumer remains blocking. A new override at the top does not supersede contradictory active instructions elsewhere. For active residuals, either:
 
@@ -196,10 +189,10 @@ This rule overrides the "single layer, narrow fix" common practice. Document sco
 
 ### Minimal Audit Checklist
 
-- All three layer files searched for the forbidden token(s).
-- `git diff --name-status` shows only doc files (no code / test / config bleed).
-- `git diff --check` clean.
-- Cross-doc residual reviewer (a separate Principal or Reviewer task) has signed off, not the same worker that produced the patch.
+- All three layer files checked for both the removed rule and the remaining required behavior.
+- Path-scoped `git diff --name-status HEAD -- <paths>` and `git status --short --untracked-files=all -- <paths>` match the authorized scope and recorded baseline.
+- Path-scoped `git diff --check HEAD -- <paths>` clean.
+- The independent reviewer signed off the actual revised candidate, not the author's self-check.
 - `kanban_comment` records the `file:line` evidence for any residual the next session will need to find.
 
 ## File-Scope and Output-Schema Reconciliation
@@ -253,7 +246,7 @@ Before editing a long history row, preserve its exact pre-edit bytes in the curr
 
 Phase 3 work repeatedly hits a non-obvious distinction that drives whether a V+1 is needed at all, and whether the entire Design Gate audit must rerun. Get this wrong and you either falsify history (V unchanged for a real contract change) or trigger an unnecessary audit (V+1 for a fact-only entry).
 
-**Two testable criteria for "事实归档" (no contract change, V+1 still OK):**
+**Three testable criteria for "事实归档" (no contract change, V+1 still OK):**
 
 1. The new section's body contains an explicit non-modification clause: e.g. "本节为已发生事实归档", "不改本节任何冻结契约条款", "保持 R1/R2 历史事实保持准确不改写".
 2. The three-doc mirror sync is byte-identical evidence, not paraphrased. Verify with `sha256sum` on the inserted subsection across RFC/SPEC/DESIGN before commit; the relevant diagnostic content (sha256 of artifact, connectivity, exception chain) must hash to the same value in all three documents.
@@ -301,7 +294,7 @@ When a Kanban Implement / Validate task (or legacy Verify task) reaches `done` o
 1. Run a scope-bound audit against the actual task body — not the worker summary — to confirm which allowlist paths changed and what tokens survived.
 2. For each surviving forbidden/legacy token, capture `file:line` evidence into a `kanban_comment` on the offending task.
 3. Decide retry vs reject:
-   - **Retry** when the diff is structurally sound and the next run can finish it cleanly. Pass the continuation constraints as `kanban_comment` instructions, do **not** unblock / re-queue silently.
+   - **Resume partial work** only after checking the operative clauses and counterexamples against the last verified inputs. Headers, reciprocal links and changelog can all agree while the body is still old. Record the checkpoint in `kanban_comment`; for a resumable held card, replace stale live instructions and input hashes with the verified checkpoint, restrict writes to the missing clauses, then read back the body and dependent hold before release. Do not repeat a version bump or treat a comment as a replacement for a conflicting task body.
    - **Reject** when the task was started under a parent that has since been REVISE'd, when its tests/CLI cannot stand on their own, or when it consumed budget on an obsolete contract. Keep the card as audit evidence and create a replacement card with a real satisfiable parent.
 4. Never claim a timed-out / partial task is "verified" by quoting its own test counts or self-stated metrics. Real verification is a separate independent run against the final shared worktree.
 5. Real production gating (`--apply`, DDL/DML, credentials) is **always** strictly separate from this kind of partial retry — `Pascal` does not lose a single production authorization just because retries happened.
@@ -313,7 +306,7 @@ When a Kanban Implement / Validate task (or legacy Verify task) reaches `done` o
 - Continuation constraints recorded as task comment (so a retry inherits them, not the original body).
 - Replacement card (if any) has real, satisfiable `parents` from the Kanban DB, not placeholders.
 
-See `references/cross-doc-residual-gate.md` for a worked example from this skill's lineage (RFC/SPEC/DESIGN `--database=wrong` residual after CLI simplification, plus a timed-out Implement leaving `UD_AUDIT_WRITER_MONGO_*` / `UD_AUDIT_READER_MONGO_*` residuals in `scripts/unified_data/audit_rollout.py`).
+Use the [checkpoint recipe](references/cross-doc-residual-gate.md#partial-write-recovery) when the workspace contains multiple revisions.
 
 ## Residual Check Patterns
 
@@ -454,7 +447,7 @@ Reason: stock framework consumes canonical data; task center schedules work but 
 
 - `references/mongodb-first-doc-sync-2026-07-12.md` — session-specific details and exact SOP from the 9-document review / MongoDB-first synchronization case.
 - `references/internal-first-shared-mongo-2026-07-14.md` — shared TA-CN Mongo + internal-first + Task Center 前置最小化的回检 SOP（comments、决议登记、文档一致性检索清单）。
-- `references/cross-doc-residual-gate.md` — 2026-07-17 worked example: cross-doc CLI/namespace token residual and timed-out Implement with partial uncommitted diff (audit commands, retry-vs-reject decision rules, audit checklist).
+- `references/cross-doc-residual-gate.md` — classify residuals and resume a partial document edit without rewriting verified sections.
 - `references/phase3-contract-gate-pattern.md` — Historical contract-dispute SOP: freeze REVISE, require Principal adjudication, and retain the three-layer status-reporting rule; its old Implement → Verify → Review chain is legacy only. New work uses Implement → independent Validate → orchestrator Closeout.
 
 
