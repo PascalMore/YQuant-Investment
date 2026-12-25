@@ -100,7 +100,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 ### 退出 `triage` 列：先保合同，再选受支持的状态迁移
 
-先读取精确卡的 status、最新 run、parents 和当前正文，区分重复阻塞、真实未修缺口与行政状态问题；不要连续盲试 unblock / promote / complete。状态限制以当前工具帮助和公开接口实现为准，不将某次返回固化成永久能力结论。
+先读取精确卡的 status、最新 run、parents 和当前正文，区分重复阻塞、真实未修缺口与行政状态问题；不要连续盲试 unblock / promote / complete。状态限制以当前工具帮助和公开接口实现为准，不将某次返回固化成永久能力结论；`unblock`（API 与 CLI）只作用于 `blocked`/`scheduled`，对 `triage` 卡静默返回 False，先核 status 再路由，不对未路由的返回值直接断言成功。
 
 **冻结合同不得用 CLI `specify` 仅为搬列。** 该命令可能调用辅助 LLM 重写标题与正文；事后恢复原文也存在 dispatcher 抢先读取错误合同的窗口。原卡获准续接时，按以下顺序保合同迁移：
 
@@ -394,6 +394,7 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - **探针必须跑在 assignee profile 上**：orchestrator 自己 profile 的一次成功调用不能证明 worker 的通道可用——两者用不同的 model/provider 默认值与凭据池。用 `hermes -p <assignee> chat --model <m> --provider <p> -q '只回复 OK'` 探针，退出码与回复都正常才算该通道此刻可用。
 - **dispatch 被冷却挡住不等于卡坏**：返回 `respawn_guarded: [{reason: "rate_limit_cooldown"}]` 是看板的限流冷却守卫。冷却从最近 run 的 `ended_at` 起算（默认 300s，可用 `HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS` 覆盖），从真实 runs 按 run ID 选出最新轮，再用该轮 `ended_at` 算出剩余秒数，等到期后 dispatch 一次即可；反复 dispatch 试探只会累积无意义事件。此期间不要改契约、不要重建卡、不要把模型不可用写成代码失败。
 - **凭据池要按条目看状态**：同 provider 池内多条凭据时，一条 `usage_limit_reached` 不等于通道整体不可用——`hermes auth list <provider>` 会逐条给出 label/priority/状态。探针成功即证明仍有可用条目，此时**不改 profile 默认模型**；只有清除与实际失败原因不符的陈旧 exhausted 标记才用 `hermes auth reset <provider> [id]`，且先备份 auth 文件、不刷新认证、不改优先级。
+- **模型内容安全拒绝是第三种模型侧故障：禁重放，按领域分离续推。** 请求文本被模型服务以内容安全为由非重试拒绝时（区别于传输故障与配额墙，也不据此判业务失败或配额问题）：该请求及其等价代做永久禁重放；把剩余范围按「是否必须消费被拒内容」分域（纯合成测试 / Python 叶 / 归档 / 正式绑定等），只派与被拒内容明确可分离的增量；续派卡正文整体剔除被拒领域材料，只保留身份、时钟、允许清单、门禁与预算。分离性判定要引用实际证据（该分支最后心跳自称的方向、调用轨迹），不凭猜测；不能证明分离就保持 HOLD 交用户裁定。
 - **代码/测试侧故障**（断言失败、导入错误、预算超限）：才是修复链的输入。
 
 不要把通道故障写成「该工具/该 provider 不可用」的长期结论；它随时可能恢复，可复用的是「先做最小探针区分通道与代码，再选可用通道并按卡 override」这一动作。
