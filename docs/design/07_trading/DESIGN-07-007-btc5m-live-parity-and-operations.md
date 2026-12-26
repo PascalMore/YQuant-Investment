@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.89 + [R28-T1](#r28-t1) + [R28-T2](#r28-t2) + [R28-T3](#r28-t3) + [R28-T4](#r28-t4) + [R28-T5](#r28-t5) + [R28-T6](#r28-t6) + [R28-T7](#r28-t7)；[R28 单次有人接管](#r28-reachability) #5818 有限读面与快照开账；#5787 仅 232827 离线研发，交易资格待上线前核验；V1.89 基线 run4937 已过设计门，T1 测试、T2 最小拒绝及测试修正与 T3/T4/T5/T6/T7 离线测试修正待原独立 Validate；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD。 |
+| 状态 / 版本 | V1.89 + [R28-T1](#r28-t1) + [R28-T2](#r28-t2) + [R28-T3](#r28-t3) + [R28-T4](#r28-t4) + [R28-T5](#r28-t5) + [R28-T6](#r28-t6) + [R28-T7](#r28-t7) + [R28-T8](#r28-t8) + [R28-T9](#r28-t9) + [R28-T10](#r28-t10) + [R28-T11](#r28-t11)；[R28 单次有人接管](#r28-reachability) #5818 有限读面与快照开账；#5787 仅 232827 离线研发，交易资格待上线前核验；V1.89 基线 run4937 已过设计门，T1 测试、T2 最小拒绝及测试修正与 T3/T4/T5/T6/T7 离线测试修正待原独立 Validate；T8 为测试证据判据，T9 #6023 仅旧静态门及局部自测；T10 #6039 仅 D28-10 止损保护组件第二阶段离线例外，run5008 仅过静态门；T11 #6062 止损只读路径延迟导入，#6066 已批准同文件兼容重导出，待独立静审，不放行实施；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD。 |
 | R27 版本（保留原记录） | V1.81 + E1 + E2 + E3 + E4 + E5 + E6 + E6a + [E7](#r27-f22-f27-e7) + [E8](#r27-5245-exact-refusals) + [E9](#r27-f20-machine-protection) + [E10](#r27-post-e9-delta) + [E11](#r27-current-zero-e11)（含 [E5 离线批次与 Unknown 分轨](#r27-5194-e5)、[E6 单回执收尾](#r27-5225-e6)、[E6a 跨日取件](#r27-5229-e6a)）；#5100 仅 D6g 的被动测试取证、一个离线身份和差量。工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD。下行旧双 HEAD、四常量许可不继承。 |
 | V1.75 候选附注（保留原记录） | 配RFC V1.63 / SPEC V1.64；run4541签收的V1.75冻结M2四case共用单条COMPLETE/NONE断言及双ordinary规则。2026-12-11候选身份附注（仅原Implement/Validate离线续接，取代下文以旧双HEAD作当前值及十二路径排除此例外的限制）：ROOT `15a8a52c85f51768779e6bc94e3890bd5f07a9e7`，BOT `22035d86e70e5c74e29509cbe34a39fc884d67f3`。Pascal明确批准仅替换BOT `tools/predictfun/tests/test_btc5m_control.py:508–509` 和 `tools/predictfun/tests/test_btc5m_startup_equity.py:1104–1105` 四个旧HEAD常量，后者仅此两行新增例外；保留严格相等，不用动态自等或伪造Git。以新身份生成本轮公开测试输入、公配/attempt并复验受影响用例；旧HEAD仍绑定原证据，m2-v1普通制品和历史清单不覆盖，不据旧身份PASS签新候选。其余范围、现金/风险语义、独立验收及生产HOLD不变；不扩为自动滚动基线。 |
-| 作者 / 更新 | YQuant Principal，#5818 受限修约 t_c5d6727d，2026-12-24；YQuant 据 Pascal 批准更新 R28-T4、R28-T5、R28-T6、R28-T7，2026-12-25，Asia/Shanghai。 |
+| 作者 / 更新 | YQuant Principal，#5818 受限修约 t_c5d6727d，2026-12-24；YQuant 据 Pascal 批准更新 R28-T4、R28-T5、R28-T6、R28-T7，2026-12-25；YQuant Principal，R28-T8、R28-T9、[R28-T10](#r28-t10)、[R28-T11](#r28-t11)，2026-12-26，Asia/Shanghai。 |
 | 来源 RFC | [RFC V1.82：R28 决策与替换清单](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r28-decision) |
 | 来源 SPEC | [SPEC V1.83：R28.1–6](../../spec/07_trading/SPEC-07-007-btc5m-live-parity-and-operations.md#r28-contract) |
 | R27 作者 / 更新 | YQuant Principal，t_907b9a66，2026-12-12，Asia/Shanghai；YQuant 据 Pascal 批准补记 E1（#5120，2026-12-12）、E2（#5126 后，2026-12-13）、[E3](#r27-5147-e3)（#5147 后，2026-12-13）；YQuant 补记 E10、E11（2026-12-15）。旧失败不改判。 |
@@ -4354,10 +4354,126 @@ Pascal 批准 #5958 后的分项判据。按 RFC:22–23、SPEC:42、116、149�
 
 沿 T5/T6 原第一测试叶与直接专用夹具、私有工装调整上述断言及装配；其它权限、拒绝规则、全集、正式双域及独验不变。第一叶续接前像 `742e58d2046a1435b3ce8092937e7e63b1ab408ac4e62bef037e9f80149c13a7`，对应 `driftok5954` 输入摘要 `9463468f769f16e34286d806fcad4c1db8765094afc73d85f119fbae12fb1cb1`；此前摘要仅用于归属。不得修改 Rust、重编开发测试件或正式制品、扩读归档或动生产。真实证据不足的分项记未通过，不消耗已用的一次性许可。
 
+<a id="r28-t8"></a>
+## R28-T8：四项测试证据判据（2026-12-26，仅设计）
+
+仅细化 RFC:22–23、SPEC:103–120 和 R28.D3–4（本文件:96–130）的取证含义，不取代 T1–T7，不改业务、公开协议、候选、预算、实测要求或任何授权与禁令。依据同日 `data/reports/2026-12-26-btc5m-r28-{independent-assessment,evidence-review}/report.md`，以下均为**待证预期**。同案对照固定来源、身份、窗与有效前态，只变目标事实及其必然投影。逐案分列实际首谓词、公开原因、原生退出、请求与效果增量、未到达段；未知不填零，缺正控或错门不计覆盖。
+
+行号相对 BOT `e2a19b322378e75d51749a9425e2e682d11d0832`。`B/` 指 `src/bot/runtime/`，BT = `B/live_control/tests/startup_history/startup_equity/current_takeover.rs`，CT = `B/live_control/tests.rs`；`A/` 指 `src/service/predict_fun/account/`，Q = `A/runtime_claims.rs`，QT = `A/runtime_claims/current_takeover/tests.rs`；`P/` 指 `tools/predictfun/`，PY = `P/tests/test_btc5m_reusable_restart.py`。路径仅定位，不是修改清单。
+
+### D28-09：同读有款，首笔提交前拒绝
+
+- **保留分证。** BT `r28_broker_probe → r28_claim_replay`:7–100,192–197 已有同 broker 成交重见、合法领取两读只记一次、错款 `R28_LIVE_CASH`；但 :64 先 `apply_official_result`，:71 已有一项 outcome。BT:227–315 有锚推进、反证单独及相抵、读中失效，但空 attempt 不证非空批。QT `r28_order_source`:2415–2465 的付款开关只分正误，`r28_seed_fixture`:2467–2495 的故障在另一实例；两段不能相加。
+- **成对前态。** 以 BT:13–59 的 seed、严格绑定本窗成交、Closed、完整水位、库存与净支出、预占归零为起点；同案同 broker 和来源，每个读次核 lane、closed 集、编号与 generation 围栏。读前按 attempt/市场记既有官方结果（含金额与 `cash_confirmed`）、已记和待记 claim、账、成功读版本与 checked、seed/现金锚、锁存与新增资格。另标本次尚无 outcome 的目标及同批非零应付款，逐笔核交易、官方结算、销毁、实收和库存现金等式的归属。不能把已提交结果、仅 `pending_claims` 或非空市场列表当新增。
+- **正控先证。** `B/live.rs:1082–1196 check_runtime_account` 实经 `read_runtime_batch → resolve_batch`，在原围栏内 `preflight_batch` 前辨 `official` 中至少一个可新装的结果及同读非空 `fresh`；按 `B/live_accounting.rs:989–1097 official_plan` 核新增行与前像，排除重复空操作。须见 `commit_r22_official` 真进入且装入目标，随后 `install_account_read` 安装本次成功读，再由 `promote_pending_claim` 或 `credit_claim` 精确入账一次；核实付、账差和 `cash_confirmed`。刷出后另核 `B/live_control.rs:1638–1684 promote_cash_anchor`，与 :227–243（BT）可推进组对照；仅满足该处全部条件才期望新锚，区分安装后按规则失效的读。相同成交与款重见不再增结果或信用，合格复读本身不等于重复入账。
+- **待提交来源。** Q:1741–1812 的结算、`bound_claims` 与 `ledger.payments` 对上只证款项归属，不证 `live.rs:1123` 同时交出非空 `official`。若涉及迟滞，Q:1358–1405,1829–1856 的原生市场、唯一 owner、区间与证明仍须实核，`PositionLag` 本身不算提交计划。分别以市场、attempt、代和金额对回 `official_plan` 的新增行与 `fresh` 项，不假定两者必属同一笔。只有付款或仅见等待返回时，保留该段证据，非空批可达性未证。
+- **单变与时序。** SPEC:119 每种反证（撤回、原空腿、A 迟到成交/扣费、H 腿增删改、旧款、异常冻结/旧待结、未知进出/费）保留单独组；混合组保持上述合法新增原样，只叠加该反证；能相抵者另保留逐腿可见、反证净额为零的组，不能只改总数。按 Q:1505–1541,1573–1589 及 `check_live_segment`:617–647 核真实页、归属和区间，区分本窗详情与 H/A 零详情。例如同区间等额异向的额外收付，须证合法款未变且无归属腿确实进入核对；若在 :633 首拒，应为 `UNATTRIBUTED_CASH`。早拒只认实际读取的前缀；未读到付款不称同读，解析前拒不称已形成待提交批。晚门以同批非空计划已到、仅 `Boundary::Commit` 前撤回为时序对照，不替代各来源反证。
+- **拒绝判据。** 从本读开始至返回（含适用的刷出后），以同读有序记录对照正控，首拒须在首笔官方提交之前：`live.rs:1172` 调用入口次数为零，:1173–1186 安装、转正和授信均零新增，:1228 不推进锚；逐键核原账、原结果、待记项和基准不被改写，旧读可失效、不得续鲜。停新增转人工、废未用许可，核 `must_end`、不可新增、无新预占/签名/首次 poll/POST，保留审计与必要尾查。不能凭末态相等排除先记后撤，不能凭 `Ok(())`、非 `LOCAL_ACCOUNTING_UNPROVEN` 或零 POST 代签。QT:2420–2424,2490–2494 只数请求，BT:133–179 是另一 sender；缺同源组合、真实非空批来源（含 `live.rs:1099–1104` 等待分支是否实进）、首笔入口时序或同 broker 首次 poll 观测，分别止于输入、可达性或效果未证；不手填官方批。
+
+### D28-10：三对资金输入与止损分证
+
+保留 CT `incident_send_boundaries`:3174–3200 的 `check_live_entry` 单门对照；它不分配、不发送。发送证据看 CT:916–962,3201–3255 `sending_fixture_with_trace`、原 ACK、`trace.first_post` 和 `transport.signs/posts`，对应 `B/taker.rs:77–116,161–284,419–479 take_live_candidate → submit_live_candidate → check_live_entry`、`B/live_control.rs:1101–1187 with_send_permit`。控制中断组不是资金组。
+
+以本候选 `controlled_reservation_atoms` 实得正数 W 为准，不套组件的 SCALE。按 `taker.rs:465–478` 记官方现金 F、已应用净支出 S、既有预占 Z，足额看 `min(F−Z, B−S−Z) ≥ W`（原 checked 运算）；是同一比较的三个输入情形，不造第三个判断。每对独立等价前态，对照值 W，短缺值 W−1 atom：
+
+| 只变项 | 足额 → 短缺 | 必须排除的混因 |
+|---|---|---|
+| 官方现金 | 固定 S、Z，B−S−Z≥W，仅 F−Z 从 W 到 W−1 | 读有效、同代同户；缺读、陈旧或未解释账差不是现金不足 |
+| 原始 B | S=Z=0，仅 B 从 W 到 W−1，现金充足 | 不改策略上限或 K0；不是已有消耗 |
+| 剩余额度 | 固定 B>W、Z=0，异市场已闭合支出 S>0，仅 S 多 1 atom，使 B−S 从 W 到 W−1 | 用 CT:423–448 `apply_risk_fill` 的真实账变及相应新读，现金两侧均充足；不再调 B，不用同市场前单 |
+
+CT:714–740 默认发送市场为 1，不能照搬组件在 1 成交再测 2 的编号。两侧须有同等有效的未交易市场、匹配的 pending candidate、预提交通过、无冲突 attempt/等待/锁存，身份、控制、时间、Gas、边际、最小额及单笔/市场/总额门都过。短侧首拒必须是 `Blocked::InsufficientCash` 且无 attempt id/guard；对调用前后核编号、attempt、预占、签名、permit、首次 poll 与 POST 均无新增，不误锁损。足侧须实见新编号和 W 预占、签名、许可至隔离传输首次 poll 与 POST 各一次；只证交接，不证成交。无足侧命中、读代不匹配、输入精度或原约束不容该差量，止于组件证据，不放宽批准、不改生产参数。特别是 B≤K0 且现金只随同额支出减少时，现金侧不会比预算侧更紧；受控入口的局部输入区分不证明事故全链能自然产生该状态。
+
+在 `taker.rs:223–230` 比两侧同一 W 和各分量，短侧在此返回，不能声称执行过 :231 后的同市场检查或边际检查；由前态和足侧实过排除这些干扰。:102–113 对既有单的尾查另记。足侧按 :258–283、`live_control.rs:1135–1187` 对同一编号核预占、许可消耗与交接，区分进入回调和末检后真正首次 poll。CT:443–447 的余额从固定 `100 * SCALE` 扣减，须先对上发送夹具自身基线与成交身份；不能原样套数或拿不相干的读补齐。
+
+止损另按 PY:792–806 `_incident_loss_boundaries`、`P/btc5m_startup_equity.py:344–351 derive_loss_atoms`、`A/manual_restart_1d6a/percent.rs:94–117 RiskBasis`，以首读 K0 算 `R = (K0 × 2000 div (10000 × 10^12)) × 10^12` atoms（向下整至微 USDT，原溢出、零及不可表示拒绝不变）。BT:199–225 `r24_apply_loss_fill` 以完整记账净亏损 R−1、R、R+1 atom 对照 `B/live_control.rs:1724–1746 refresh_live_risk`：低于仅过止损门，等于和高于须见首次触发值、`LOSS_LATCH`、停新增，价格恢复不清。已交易市场三案零发送不证首因。保留 CT:613–661 原 drive 和 :1674–1689 首次触发仅发一次；对 PY:2400–2505 `test_rr26_manual_machine_protection` 与 `P/btc5m_launch.py:1912–2017 _read_predecessor_protection` 分辨合成标记和真实锁存来源。须能对应真实触发的事件/账与保护读取的 `LOSS_LATCH` 首拒；核销、确认、换窗或换 K0 均不清锁、不增 B、不重授，拒后不进 seed，按拒绝阶段保留既成效果。缺来源至消费的对应即未证，单置布尔不代签。
+
+### D28-07：只补弱拒绝断言
+
+QT:1953–1955 `r28_native_history_consumes_every_page_without_detail_or_partial_receipt → r28_native_read_cases`，以 `reader_for → ReadOnlyRestartReader::observe → Q:1494–1571 read_runtime_account_observation` 的无变化正读为基线，划转组对 `transfer`。保留 QT:2656–2669,2722–2731,2736–2738,2743–2757,3049–3091 等精确拒因和 :2791–2858 实测费用、allowance、未知冻结依据及水位校验；不直供不记零、不推全额可用。下表每个标签独立比较，止点之前须有合法前缀，之后不得越门。
+
+前缀按 QT `R27RuntimeTransport`:1640–1919 的同次 `calls`、`inventory_reads` 对实收变异：:2909–2923 的市场/类别 82 次、matches 两页而无旧详情，随后按 Q:1513–1548 依次核链头、`/account`、余额、OPEN、授权、activity、positions/退休、变化、末锚，截至首错。核实际顺序、页游标、末请求和重数；并发 RPC 按实际发起与返回区分，不虚构串行次序。
+
+| QT 弱项 | 实际单变 → 首个须辨的事实及请求止点 |
+|---|---|
+| :2648–2672,2739 `wrong_account`、`freeze` | `/account` 分别为地址异户（`check_identity`）和额外 `frozen` 字段（账户响应不合定义）；同末请求不能互证。均止于账户，不到余额；后者不是已测冻结额。 |
+| :2660–2661,3037–3048 `gas`、`allowance`、`short` | `eth_getBalance` 空结果，未到 OPEN，不是零余额；后两案 OPEN 已过，`A/runtime_claims/current_takeover.rs:302–317 check_incident_route → authorization_read` 的 allowance 调用分别返回 null、有效值低于 required 1 atom，均不到 activity。须辨调用对象、选择器与返回类别，数 `eth_call` 不够。 |
+| :2732–2742 `activity_missing`、`activity_failed`、`activity`、`activity_loop` | Q:192–259 `incident_activity`：前三案在第一页分别因缺 data、success=false、`createdAt=opaque` 时间解析失败（`R28_ACTIVITY_TIME`）止步；循环须到第二页 `after=next` 重返 next，拒 `R28_ACTIVITY_CURSOR`，不取第三页。均不到 positions。 |
+| :2673–2690 `denied`、`missing`、`timeout`、`decode`、`oversize` | 保留原 HTTP/页长和次数断言；均须第一页成功、第二页 `after=next`，分别实见 403、404、TimedOut、非法 JSON、101 行越界（原 `R28_PAGE_SIZE`），不进持仓。仅 `step=ACTIVITY` 不能区分超时与解码。 |
+| :2758–2782 `expiry_*` | 对合法 `expiry` 第二页，`expiry_wrong_token`、`expiry_protocol` 分别核 token 不属该市场、协议不符，同为 `R28_ACTIVITY_MARKET`；`expiry_duplicate` 第二条、`expiry_pending` 改 CREATE、`expiry_amount` 附金额分别核失去唯一非资金例外后冷槽无归属 `R28_ACTIVITY_UNATTRIBUTED`；`expiry_redeem` 有交易定位但无本窗归属，核 `R28_REDEEM_OWNER`。均不到 positions。 |
+| :3037–3048 `cursor` | 现仅 `capture` 组件。对照正常持仓页，须已过 activity，核 :1802–1805 含 lost/hidden 的 positions 首次空页带 `repeat`、续页实取同游标且再次返回 `repeat`，首拒为游标重复而非空持仓，无第三页或退休提交。缺 `reader_for` 同变异实收则不签原入口。 |
+| :2732–2742 `receipt`、`failed`、`reorg`、`delta` | 对 :2938–2963 `transfer` 的 7 atoms 流入断言；四案在原入口均须过退休读。Q:842–942,966–1042 `incident_changes → cash_census_inner`：`receipt` 整块正常、单笔 null，核缺单笔（到 :1066 `charge_logs` 则 `RECEIPT_LOGS`）；`failed` 整块 status=0 仍带日志，`parse_receipt` 拒 `RECEIPT_STATUS`；`reorg` 整块回执块哈希不合头，拒 `RECEIPT_IDENTITY`，后二者不到单笔。`delta` 整块、单笔与归属复核均过，余额增 8 而非 7，拒 `R28_CHANGE_RESIDUAL`，不到末锚。 |
+
+逐案在原错误返回处对首因、类型和 `code/step/reason`，另对 `src/bin/btc5m_reconcile.rs:160–167,243–315,751–763 account_snapshot_failure` 的公开映射及实际退出。例：未列入公开集合的 `R28_ACTIVITY_TIME` 与 `R28_ACTIVITY_CURSOR` 即使同为 `account_snapshot / UNCLASSIFIED` 也不能互证；映射值不是实测进程退出。无成功首读回执、部分 stage/proven 或安装，不进确认、FINAL、次读、派发；保留已发请求及失败记录，已覆盖的一次性 reader 再读不增请求。组件 `capture`、CLI 早拒不代原入口；仅有方法名、同码或外层报错，缺实际响应命中、首错分支、公开结果或效果者逐项记未知，不扩公开错误集。
+
+### D28-05：两案连续性与正式实收分列
+
+1. **行为证据。** PY:58–61 `test_r28_broker_handoff[r28-empty]`、`[r28-transfer]` 各沿 `_archived_main → _incident_first`（:425–482,626–650,735–740）、QT `r28_entry_native_probe`、BT `r28_broker_probe`:181–186,370–395。逐案以同来源、批、户、窗、run、I 和首读原件串起仅待确认回执 → 21 一次两部分（明确空或逐项核合及风险承接）→ 另次 22 → 唯一 FINAL → verify → 发布、CAS 恰一且查空、一次派发、原锁由同进程 controller 连续接管、ARMED 读回后拉起 child → 同 broker `B/live.rs:723–891 seed_predict` 历史提交后安装。三槽稳定事实一致，区间、块、请求及原始摘要各核。仅划转案实测异于旧值、已反映变化只列一次；两案基线与成功读均为实测 K0，夹具 `0 < B < K0`，初始净损益、开账领取和新增信用为零。不能换 broker 拼接，亦非要求全程一个 PID。
+2. **正式证据。** 对每案分别标明可对应的同候选完整输入、隔离与原生结果，以及本次批准、两槽、发布、派发和实收关联；无对应处留缺。D3 前置域以 `P/btc5m_control.py:636–674 public_identity` 实测 C（双 HEAD、主件、完整 files）、INTENT 原字节与实际 Reader 身份分别对 20；两读各核 `P/local_signer.py:609–630 reconcile_account` 至 `src/bin/btc5m_reconcile.rs:749–763` 的实收与回执。21/22 后以同 C 和含完整唯一 FINAL 的公配 P 重算最终摘要，对 `P/btc5m_launch.py:2808–2836`、`P/btc5m_control.py:2202–2248` 实收、activation、context 和正式 child `src/config/controlled_live.rs:513–552 bind_live_context` 实际映像与加载公配。两域不互代。PY:156–162 合成身份、NativeBridge 与同一测试件的 child 探针只证测试入口；`test_r28_native_first` 止于控制器。现缺正式两件同候选实际消费及与两案对应的证据；历史构建、pin、参数、摘要自洽或分段成功均不能补签。不设计替代执行。
+
+**最小差量（未授权）。** 若已有同候选、同输入、同条件独立证据足辨上述事实，直接对应，不重复取证。否则仅 09 缺 BT/QT 同源混合输入和同读非空计划、首笔入口与效果次序，10 缺 CT 单门成对前态至原发送观察及真实锁存消费关联，07 缺 QT 逐案前缀、响应与首因断言。若原测试可见面不足，尤其 `live.rs:1164–1173` 无从分辨未调用与回滚，须另报该处最小只读观察需求，不能假设现有探针可见。05 缺正式实收材料，不以改桥补齐。以上均不授权改测试、Rust、重编测试件或正式制品、改 pin/登记、扩读或恢复执行；不加工具、门禁，不重置一次性许可或预算。保留 RR26/RR27 普通 E→N2→N3 各自原 E 与连续后继、T7 原 13 参数及三证、R27 v6b/v6c 旧身份专例与原断言、原 778 完整 nodeid 不减不换，第三叶和追加项另计，原失败、缺证和独立 Validate 均保留。A 仍 UNKNOWN，生产 HOLD。
+
+<a id="r28-t9"></a>
+## R28-T9：#6023 三个 Rust 测试文件的离线实施例外（2026-12-26）
+
+这是 Pascal 在原 I4 `t_a7a32284` 批准的唯一增量，不恢复旧轮。仅就下列三件的测试修改、测试件重编和定向执行，取代 [T7](#r28-t7):4355「不得修改 Rust、重编开发测试件」、[T8](#r28-t8):4360 沿用旧禁令及 :4414「未授权」「不授权改测试、Rust、重编测试件」的相应限制。其余禁令与判据原样保留。T8 本身仍是设计，不是测试结果。仅按 T8:4364–4371 D28-09 首笔提交前拒绝、:4373–4389 D28-10 三对资金与粘性锁存、:4391–4407 D28-07 首因与请求止点取证；D28-05 不在例外内。
+
+**写入。** 仅原开发者可改下表三件中仅测试编译可见的相关测试及文件内直接必要夹具。路径相对 BOT，前像为工作树原字节；T8 其余定位不授写权。不得改生产源文件（包括加 `cfg(test)` 观测点）、Python、共享默认行为、依赖、公开契约或原验收。
+
+| 文件与角色 | BOT 路径 | 修前 SHA256 |
+|---|---|---|
+| BT：09 同 broker 混合批与效果、10 止损触发 | `src/bot/runtime/live_control/tests/startup_history/startup_equity/current_takeover.rs` | `7474242142d8bec054725dd592c4a506ad79b550992e07489b6d5da72696bb09` |
+| CT：10 资金对照、原发送边界与锁存观察 | `src/bot/runtime/live_control/tests.rs` | `cf5d82c37c6bdd6e08d67653a59ef7c3eb30d69850fbf3a208f570040d65a533` |
+| QT：09 同源输入、07 原生读弱断言 | `src/service/predict_fun/account/runtime_claims/current_takeover/tests.rs` | `9ba45bfcc06c09d7eba4c8cf911a8fa387b402ad81316cdaa166d11814c551cf` |
+
+**构建与执行。** 原开发者自测与原独立 Reviewer 复验各自在原空根隔离内，无外网、无凭据。先核三件均非已封 `btc5m_reconcile` 和 `polymarket-toolkits` 两目标的编译（各自 `.d`）及登记输入；不符或无法核实即停相关分支。各用规范路径、新标签和独立空 target，仅离线重编测试 `libtest`，只在各自新测试件上执行已证可分离的纯合成定向用例。禁构建、绑定普通或正式制品，禁改登记、pin 或封存件；不接触账户数据、交易配置、档案、凭据、网络、服务、数据库，不做模拟或真实交易。既有拒绝和不可分离方向继续冻结，不换形重放。
+
+**逐项止点。** 09 无法观察同读首笔提交入口次序、10 无法证明某对实达或真实锁存至拒重授、07 无法区分某案首因、止点或实际公开结果，均按 T8 止于实证段。凡须改生产代码或超界才能补证，停该项及依赖项，报具体位置、缺失观测与未证断言，仅续安全独立项。未知不填零，不以末态代时序，不伪造、不降级，停项不算通过。
+
+**身份与复验。** 固定实际差量和前后 SHA，逐件核 `LIVE_PATHS` 等身份关联；受影响者按最终字节依 D3/D4 重核完整身份与消费者，超出本例外仍列缺证。旧证据按候选、输入、条件分版；旧 PASS、自测或新测试件均不代签正式 Reader 与 child 双域实收。原独立 Validate `t_c2e512d0` 只读核最终源差量、双目标排除及隔离，独立重编复验，分别留测试件身份、完整 selector、实际命中、原生退出及逐案 T8 证据。保留 T8:4414 所列全部验收、历史失败和正式域缺口；Design Gate 不代 Validate。#5997 预算及一次性许可不重置，A 仍 UNKNOWN，生产 NOT_AUTHORIZED / HOLD。
+
+<a id="r28-t10"></a>
+## R28-T10：#6039 D28-10 止损保护组件的第二阶段离线例外（2026-12-26）
+
+Pascal 在原 I4 `t_a7a32284` #6038 后批准的 #6039 **仅及 [T8](#r28-t8):4389**。本阶段以如下单件追加、新例重编自测与独立复验、条件式原组件取证，取代 [T9](#r28-t9):4419–4433 的相应范围、前像与执行限制及 T7:4355、T8:4360,4414 等更早对应禁令；不取代止点、身份核验和验收义务。不重开三对资金、09/07/05。run5004 仅 T9 静态 Gate，5005/5006 仅局部自测；禁止旧名重放或改名复跑。
+
+**Rust。** 仅原开发者在 BOT `src/bot/runtime/live_control/tests/startup_history/startup_equity/current_takeover.rs`（BT，1155 行，SHA256 `33a38e1ee0970743f821bfd6b4ea4cc89da58cf968dd3553c243cc886280d41c`）末尾追加新测试与必要私有夹具。既有字节、CT（已有 +129/−2）、QT、Python 和其它代码均不改。原独验者仅对最终候选只读独立复验。双方各按 T9:4429–4433 先核双目标排除、登记及 `LIVE_PATHS`，各在原无凭据、无外网空根隔离用新标签、独立空 target 仅离线重编测试 `libtest`，仅跑已证可分离的新增合成定向个案。
+
+CT:401 的 `legacy()` 在 BT:1080–1095 只换 B、R，留下 total 10 > B 9、order 1 < 旧 r0 约 4.45（USDT）。须在预占前使实际参数与合成公配同源，`0 < target ≤ order ≤ market ≤ total ≤ B ≤ K0`；逐笔核合成成交量价、现金及份额费用、净仓、r0 预占与释放、累计占用均相容且合限，不只改公配，不声称过真实发送。以同次合成首读 K0 按 T8 整数 2000 bps 向下取整至微 USDT，公配与完整账基数取 B、阈值取 R。净亏损 R−1 atom 仅过止损门；R、R+1 atom 分别经原记账及 `refresh_live_risk` 首次锁存，核 `loss_trigger` 为首次触发的 `net_pnl`、停新增、`prepare_lifecycle` 原生 `loss_latch`、`stop` 各一次；同 broker 价格恢复后核净损益已回升、首值不变、不清锁、不重发。
+
+**Python 先证分离。** 仅各自私有一次性取证工装可在上述隔离内调用未改的 BOT `tools/predictfun/btc5m_launch.py:1912–2017` 所在完整 `_read_predecessor_protection(existing, old_bytes, safety, now, recovery=None)`，不进 launcher 主流程或恢复取档。导入前核原模块解析、全传递依赖及顶层与调用副作用，包括 `btc5m_live_guard`、`btc5m_live_events → btc5m_control → local_signer → eth_account/jeepney`；核 `__file__` 推导的 ROOT、扫描与写端只见隔离合成树。原校验硬需的公开固定标识、存储常量仅作内存/临时夹具比对，不查真实账户、取密钥、签名、接总线或连库。不得替换导入、校验器或摘抄函数。不能证明与既拒方向完全分离即停 Python 及依赖项，仅续可独立的 Rust，不假定可跑。
+
+**同次交接。** 每案单独捕获新测试原生输出，逐帧对同次账、run、窗、序号和时间；仅去 `BTC5M_EVENT ` 前缀，保留原序、原字节与换行，不从 `R28_LEDGER` 等投影重建、不拼案。隔离 `ROOT/data/reports` 下唯一匹配的 `evidence/<run>` 仅置临时合成 `started.json`、`public-config.json`、`live-context.json`、`ended.json`、`events.jsonl`。旧激活原字节、guard、safety 与五件的候选及公配摘要、授权引用、部署、账户、资产、gas 和时窗一致；合成标识不代表真实授权。按 started 时点验激活，`started_at ≤ event_time ≤ now`。无 final 严走 :2004–2015 不完整分支：`final_event_seq`、`final_accounting` 均 null，`audit_complete=false`，有效非 NONE 不完整原因；退出原因用原允许的非锁存值，不预填退出锁或伪造 final。
+
+**判别。** 同轮 R−1 无锁正控须由原组件返回五件快照（:2066–2070）；生命周期零帧须对同次账与序号，不能证明读帧。等于、超过及各自恢复后（保留首触发原帧）须在 :2016–2017 首拒 `LOSS_LATCH`，排除退出字段及其它来源，仅归于同次原生帧及其账，不声称分别命中短路条件。另以命中案隔离副本仅变一帧序号，核合法前缀、:1990–1992 首错与 :2071–2072 `RESTART_OCCUPANCY_UNKNOWN`；仅去事件流内容作独立来源负控，应不再报锁且返回快照。副本不作原生证据。错门、应有帧缺失或不可归因均止于已证段。仅留脱敏摘要、命中、原生退出与逐案效果，不留原件。
+
+组件返回不证正式资格，组件拒绝不证整链拒重授或未进 seed。T8:4389 核销、确认、换窗或换 K0 不清锁、不增 B、不重授、拒后不进 seed 及既成效果仍须完整实证；T8:4414 全部验收、正式双域缺证、#5997 预算和一次性限制不变。本节不放行 I4 或启动原独验，不改公开契约。原拒绝及不可分离方向、旧 Python 套件、普通/正式制品及绑定、登记、pin、档案、交易配置、账户、网络、服务、数据库、凭据、模拟/实盘和生产均冻结；事故 A 仍 UNKNOWN，生产 HOLD。
+
+<a id="r28-t11"></a>
+## R28-T11：#6062 D28-10 止损只读路径延迟导入（2026-12-26）
+
+**范围。** Pascal 在原 I4 `t_a7a32284` #6062 同意最小源码优化、必要身份复核与受影响回归，在 `t_d0f29e93` #6066 批准同文件兼容改动，沿原卡审查、实施并验证，不增预算。仅就此处取代 [T10](#r28-t10):4440 及更早不改 Python 的对应限制、:4444 将控制器链列为必经导入的前提，不取消隔离。仅原开发者后续在 BOT `tools/predictfun/btc5m_live_events.py`（SHA256 `b68534fd1cf05a5cb67380e59a1c25cb77f321205d8f881ceda02bac7721b1f3`）将 :16 `from btc5m_control import candidate_input_error` 移至 `LiveRelations._apply` 有候选的非 EVALUATE decision 分支 :436 `require(prior is not None)` 后、:437 唯一调用前，并配套新增下述模块级 `__getattr__`。除此之外，原函数、调用、拒绝、异常处理、状态机、交易与风控不变。BT 当前 SHA256 `8fa1b431832a6e3686a94e7bbe492da216401eecac248d3c4579ea4b2d3dc64f`；BT/CT/QT 及其余源码和测试均不改。
+
+**兼容约束。** `tools/predictfun/tests/test_btc5m_control.py:2420–2423` 在 decision 前即要求 `live.candidate_input_error is control.candidate_input_error`。单移只产生局部名，模块属性消失；事后赋值太晚，包装函数不是原对象。此为静态冲突，未跑旧例，不能按单移实施。按 #6066，模块级 `__getattr__` 仅在显式取 `candidate_input_error` 时惰性导入并返回控制器原对象；未知名不加载控制器，直接抛 `AttributeError`。不扩至其它导出，不预断模块字典、星号导入或其它消费者等价。若该链原依赖缺失且无其它入口先行导入，首错从加载 `btc5m_live_events` 时移至首次显式取该名或首次到达 :436 后、:437 前的局部导入，以先到者为准；仅止损读取不应触发该链。须核真实调用方、首错及副作用，不吞错或改判通过。
+
+**身份。** `btc5m_control.py:76,636–674` 将该文件纳入 live `public_identity`；按 D3/D4 核修前后单件、完整文件集与双 HEAD、制品身份，追至 `control:2157,2187,2212`、`btc5m_launch.py:1647,2086` 的新候选与复核。`live_events:783–786` 以候选和公配身份合算摘要；`launch:1962` 核旧前驱自身绑定，不以新换旧。逐项记录前后摘要与证据适用性，旧签收不转移；不改 `LIVE_PATHS`、绑定、pin、登记或封存，不为核验调用正式流程。不可核即停相关项。
+
+**回归前提。** 各路径在导入、执行前分别证明原模块解析、全传递依赖、原生库初始化、顶层及调用副作用与 #5965/#5966/#5984 等旧拒绝可分离；沿用 T10 最小空根，禁挂宿主命令目录，`__file__` 所定 ROOT 仅见合成树。任一未证即不导入、不执行该项及依赖项；不换形重放，不用替身、摘抄或静态推断代动态结果。仅分列下列受影响证据、首因、效果与原生退出：
+
+- 原生校验与身份：核 decision 前显式取名的对象同一性及未知名行为；`control:755–782` 原比较一致返回 `None`，单改市场或侧别冻结事实分别返回 `CANDIDATE_INPUTS`、`CANDIDATE_SIDE`，不借旧套件取证。
+- 合法与非法 decision：经 `LiveRelations.stage` 原校验，合法 EVALUATE → PRE_SUBMIT 推进；缺 prior 在导入前拒，具 prior 且通过结构校验但冻结事实不符在原比较处拒，均核 `LiveInvalid(OUTPUT_INVALID)`、原索引不推进。实达比较仍需原控制器及签名器依赖，不能以只读路径代证。
+- 仅止损读取：独立冷启动核原 `launch:1912–2017` 及 guard 不加载 `btc5m_control → local_signer → eth_account/jeepney`。按 T10:4444–4448 完整组件与同次原帧，R−1 返回五快照，R、R+1 及各自恢复后首拒 `LOSS_LATCH`，单帧错序首拒 `RESTART_OCCUPANCY_UNKNOWN`，仅清空流的副本返回快照。run5009 RED 保留；5011 仅 Rust 开发自测 3/3，未留原流，不单跑 Rust 充数；5012/5013 止于导入前，一次许可不复用。
+
+T10:4450 及完整验收义务保留。旧拒绝及不可分方向、旧套件、档案、正式和普通制品及绑定、05/07/09、交易配置、账户、服务、网络、凭据、DB、模拟/实盘、部署生产均 HOLD；事故 A UNKNOWN。本节仅同步设计，待独立静审，不构成实施、验收或任何放行，不解锁 I4 或最终独验。
+
 ## 版本记录
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 + R28-T7 + R28-T8 + R28-T9 + R28-T10 + R28-T11 | 2026-12-26 | [R28-T11](#r28-t11) 同步 #6062 延迟导入与 #6066 已批准的同文件按名惰性重导出，保留身份及回归判据，待独立静审，非实施或放行；修前 Design（含 T10）SHA256 `028e49aabfa582b7475afee94c00e9cc660b4ef200d2e2546ea0935525ced647`，RFC V1.82 / SPEC V1.83 不变。 |
+| V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 + R28-T7 + R28-T8 + R28-T9 + R28-T10 | 2026-12-26 | [R28-T10](#r28-t10) 仅同步 #6039 对 T8:4389 的 BT 追加及有条件离线原组件取证，非实施或验收；修前 Design（含 T9）SHA256 `10ddd5b6f9009756dfa684b82aa84b916b1c0ab1ff29ff3e5377c4c5b1d8a031`，RFC V1.82 / SPEC V1.83 不变。 |
+| V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 + R28-T7 + R28-T8 + R28-T9 | 2026-12-26 | [R28-T9](#r28-t9) 仅同步 #6023 对 T8 的 D28-09/10/07 三文件离线测试例外，非实施或验收；修前 Design（含 T8）SHA256 `b9463640cdbc0c963804393e4c646a09271b41dccafd27540a216d6125cac71d`，RFC V1.82 / SPEC V1.83 不变。 |
+| V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 + R28-T7 + R28-T8 | 2026-12-26 | [R28-T8](#r28-t8) 仅补 D28-09/10/07/05 测试证据判据，不授权实施或实测；修前 Design SHA256 `ec3e532fc5e5f2f6591b1e0d347845053333e4dc9fc0cbfa3a78d1a621ef8e1b`，RFC V1.82 / SPEC V1.83 不变。 |
 | V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 + R28-T7 | 2026-12-25 | #5958 后拆分旧严格订单上界、事故约束及零详情、verify/seed 晚拒三项测试判据；修前 Design SHA256 `a04bd5b59cf07d6075403bafd1be9edcbd4b5126e16cfe5982f6eb520c2f3536`，RFC V1.82 / SPEC V1.83 不变。 |
 | V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 + R28-T6 | 2026-12-25 | #5953 后离线固定栈、单叶临时源码漂移与等价边界反例；修前 Design SHA256 `d121b8baf43b0b27d4c55e4970cc3377d8d2af0c495e7f026f9fd5352338814c`，RFC V1.82 / SPEC V1.83 不变。 |
 | V1.89 + R28-T1 + R28-T2 + R28-T3 + R28-T4 + R28-T5 | 2026-12-25 | #5948 后仅测试时钟、旧归档迁移、RR26 连续状态及一次中断续接；修前 Design SHA256 `9791a66bdeeccc2ea6f6dd1690d132818213c18b789cbb1daf5d697fc62293b2`，RFC V1.82 / SPEC V1.83 不变。 |
