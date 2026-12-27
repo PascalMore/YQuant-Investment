@@ -4,7 +4,7 @@
 
 ## 放行条件不是上线许可
 
-Design Gate 放行只允许创建离线 Implement。即使[独立 Validate](../../ai-coding-pipeline/SKILL.md#unified-validate)通过，也必须由用户针对具体生产动作、目标对象、影响和停止规则明确授权，才能创建独立 Activation 卡。本专项不适用于[小型本地写入](../../ai-coding-pipeline/SKILL.md#local-write)。
+Design Gate 通过只满足离线实现的技术前置，能否派发按[主文授权边界](../SKILL.md#1b-生产副作用的-activation-交接)判断。即使[独立 Validate](../../ai-coding-pipeline/SKILL.md#unified-validate)通过，也必须由用户针对具体生产动作、目标对象、影响和停止规则明确授权，才能创建独立 Activation 卡。本专项不适用于[小型本地写入](../../ai-coding-pipeline/SKILL.md#local-write)。
 
 ## 独立 Activation 卡
 
