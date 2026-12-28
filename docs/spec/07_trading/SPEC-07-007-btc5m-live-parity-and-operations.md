@@ -4,11 +4,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 / 版本 | V1.85；#5787 仅 232827 离线研发，交易资格待上线前核验；已有局部实现，未贯通、未验收；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
-| 本次决策 | Pascal #6131：R28.1–2、5 按实际消费区分旧事实与新窗实测；沿用 #5778 单案、#5818 与 #6101，不删验收项。 |
-| 作者 / 更新 | YQuant Principal，t_161aa582，2026-12-27，Asia/Shanghai；#5100 原记录见 R27.4f。 |
-| 来源 RFC | [RFC V1.84：R28 决策与替换清单](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r28-decision)，[R28.4 验收分工](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r28-evidence) |
-| 对应 Design | [Design V1.91：R28.D1–4](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r28-reachability)，[R28-T15](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r28-t15) 与 T14 合读；R28.6 待同步仅述修前基线；待主控核对和独立静审。 |
+| 状态 / 版本 | V1.86；[普通末检](#ordinary-checks)候审未生效；#5787 仅 232827 离线研发，交易资格待上线前核验；已有局部实现，未贯通、未验收；工程 INCOMPLETE_NOT_FOR_RELEASE；账户 NOT_ESTABLISHED；生产 NOT_AUTHORIZED / HOLD |
+| 本次决策 | 仅同步 07-010 V1.4；上轮 Pascal #6131：R28.1–2、5 按实际消费区分旧事实与新窗实测；沿用 #5778 单案、#5818 与 #6101，不删验收项。 |
+| 作者 / 更新 | YQuant Principal，t_256f8a3b，2026-12-28；上轮 t_161aa582，2026-12-27，Asia/Shanghai；#5100 原记录见 R27.4f。 |
+| 来源 RFC | [RFC V1.85 普通差量](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#ordinary-delta)；[R28 决策与替换清单](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r28-decision)，[R28.4 验收分工](../../rfc/07_trading/RFC-07-007-btc5m-live-parity-and-operations.md#r28-evidence) |
+| 对应 Design | [Design V1.92，保留 R28.D1–4](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r28-reachability)，[R28-T15](../../design/07_trading/DESIGN-07-007-btc5m-live-parity-and-operations.md#r28-t15) 与 T14 合读；R28.6 待同步仅述修前基线；待主控核对和独立静审。 |
 | 历史 | run4489 PASS_OFFLINE_MANUAL_RESTART仅其候选；305 fresh+181适用旧结果不是486全跑，不覆盖R27。旧planned/REVISE保留各时点，既有人工/3实现不重建；N/E、旧/2与legacy、历史FAIL/NO-GO及风险边界不变 |
 
 <a id="r28-contract"></a>
@@ -194,7 +194,7 @@ Design V1.85 旧后继、逐槽重验历史全包、相应格式与估算不沿�
 <a id="r27-planned-expiry"></a>
 ### R27 计划到期 N：两个判定时点
 
-**截止时点**：本窗已通过原批准及 seed；使用该窗冻结的身份、起点、绝对期限及对应单调时钟截止值。UTC 或 elapsed 任一达到原截止即停旧窗新增；不能等第二个时钟、下一 tick 或收尾成功才关发送门。只有在首次停新增时由原生核实为计划到期才留作正常候选；提前 D、时钟失败/矛盾、未知来源、手动停止、保护停均不得在稍后跨过期限时补证。先前故障、到期同时或随后至封存前的故障具有否决权。停止本身不宣告无需接管。
+**截止时点**：本窗已通过原批准及 seed；使用该窗冻结的身份、起点、绝对期限及对应单调时钟截止值。UTC 或 elapsed 任一达到原截止即禁止新通过，仅容普通末检本步残余；不能等第二个时钟、下一 tick 或收尾成功才关发送门。只有在首次停新增时由原生核实为计划到期才留作正常候选；提前 D、时钟失败/矛盾、未知来源、手动停止、保护停均不得在稍后跨过期限时补证。先前故障、到期同时或随后至封存前的故障具有否决权。停止本身不宣告无需接管。
 
 **封存时点**：下列各行必须同时成立。缺项、超时、冲突或不确定即保留接管/不完整；没有可信 FINAL 或未耐久落盘也不是 N。保持原字段及拒因，不新设批准、终态枚举或 reader 例外。
 
@@ -205,7 +205,7 @@ Design V1.85 旧后继、逐槽重验历史全包、相应格式与估算不沿�
 | 账务与现金 | 原末次对账完整、身份一致、读数在原双钟新鲜度及世代范围，账本与账户一致；估值 `COMPLETE/NONE` 且现金单独完整。已结持仓只按原严格零赔或已核实到账的 claim 处理，待付权益不是现金，无未结清或解释不明差额。 |
 | 审计与资格 | 原流连续、接受且耐久；FINAL 原生 `stop_reason=DEADLINE`、execution/cash/audit 均 complete 且 `takeover_required=false`；ended 与 FINAL、末次对账及 exit-facts 一致，子/launcher exit 0、无 signal/forced/incomplete。必须由原严格判定得到 `HEALTHY`→`NORMAL_COMPLETE`，不能由调用者指定。 |
 
-**离线验收**（按证据适用性补差量）：在冻结截止前、恰到截止和之后观测新增预占/签名/POST 增量，截止及之后均为零；真到期且全清的原生完整 finish 经原 writer、supervisor、collector 和严格 reader 得 N。由真实 `launch.main` 各带新批准依次产生普通 E、N2、N3，逐窗查直接绑定、20%/实测 K0、预算/期限、双冷读、写前复核、R27.4f S1/S2 完整 seed（E 按发送前止点）及单 dispatch。无新批准、重放旧批准或已有接管标记的历史不能启动，不得创建新 run/attempt 或先读账户。先验明合法起点，再在同一普通 E 独立副本做[九项反控](#r27-direct-only)；G0–G7、M2 与 CL5 独立义务不减。
+**离线验收**（按证据适用性补差量）：在冻结截止前、恰到截止和之后观测新增预占/签名/POST 增量，末检恰到或晚于截止均为零，另计此前通过后被抢占的本步残余和原在途；真到期且全清的原生完整 finish 经原 writer、supervisor、collector 和严格 reader 得 N。由真实 `launch.main` 各带新批准依次产生普通 E、N2、N3，逐窗查直接绑定、20%/实测 K0、预算/期限、双冷读、写前复核、R27.4f S1/S2 完整 seed（E 按发送前止点）及单 dispatch。无新批准、重放旧批准或已有接管标记的历史不能启动，不得创建新 run/attempt 或先读账户。先验明合法起点，再在同一普通 E 独立副本做[九项反控](#r27-direct-only)；G0–G7、M2 与 CL5 独立义务不减。
 
 分别注入提前 Deadline 后才到期、无 stop 的 finish、未知订单、待付现金、损失锁、到期前后反序的父失联/通道错误，以及 cleanup/tail 超时或输出失败。逐例记录实际到达的层级：原生无健康终态，或严格消费拒绝；不是把所有故障都要求为同一个 reason。保留 0942、232827、run4554 原拒及 run4554 九项未达合法起点的记录；起点失败时下游写 `NOT_PROVEN` / 未运行，不能计作早拒通过。
 
@@ -1010,7 +1010,7 @@ S3≤49152字节、F2≤65536、Q1≤32768、完整final≤131072，均先按原
 | D25-04 | 两槽及原seed；K0≠B、启动前旧款在现金；原startup_history/实际账务 | baseline=K0、B不变、opening_claim_cash/P初值0；旧款不重计。现金±1atom、归属/必要终态/当前待结算或占用风险未知、pos/order/inflight/硬停仍拒绝；已结束旧付款缺完整proof不再单独拒绝（N25） |
 | D25-05 | 原final严格批准→RunContext及ControlledLiveOptions→Broker seed→project_window | 同raw同typed批准及实际B/R，不能止于adapter；缺批准/错schema/身份/声明/hash/来源/过期/重放/读后变化拒绝。旧v2proof绑定由本轮严格形状取代，不自动U=0/减旧U |
 | D25-06 | 原Broker实际net_cash/net_inventory/claims/fresh mark→project_window→refresh_live_risk | 触线下1atom/等号/上1atom、净盈利抵后损、买入现金减少但库存等值、费用、claim前后完整性均按P判定；mark缺/陈旧不当0或沿旧值放行；旧claim不进I，不加K0−B |
-| D25-07 | 原check_locked/with_send_permit及实际首次fake transport poll | loss等号即0新POST，先合法候选后触线/硬stop/mark失效仍拒绝；损失反弹、配置重载、cash回收不能清latch；健康正例经原门恰一次fake POST。已可能发送的未知/timeout等保持预占/tombstone不重发，晚fill仍入账 |
+| D25-07 | 原check_locked/with_send_permit及实际首次fake transport poll | loss等号即0新POST，先合法候选后触线/硬stop仍拒绝，mark 按普通末检完整估值判；损失反弹、配置重载、cash回收不能清latch；健康正例经原门恰一次fake POST。已可能发送的未知/timeout等保持预占/tombstone不重发，晚fill仍入账 |
 | D25-08 | 公配mode/duration→原argv→activation/context→native options→原drive双时钟 | supervised 21600 / unattended 86400端点，超1秒/0/错误类型及公配argv冲突拒绝；默认unattended不能覆盖supervised；固定deadline等号/准备耗时/暂停/回拨及更早stop不续期，不自动重启 |
 | D25-09 | 最终公配/原public_config_identity→producer→supervisor首次write→strict reader、ended | policy/n/K0/B/R/版本/两回执/期限可追溯，max_loss读回等R，net_pnl仍预算账同一P；旧合法流兼容/不回写，混合schema/错loss/审计缺口拒绝，不新增假nav账户语义；代码改后两普通binary新构建身份，旧ELF不冒充 |
 | D25-10 | 原入口一条隔离联通并组合既有锁/guard/activation读回/CAS/单次派发/非目标回归 | 只补受影响消费者，复用仍适用旧证据，不重开旧全链/检查点/双ELF组合矩阵。首读或物化/次读拒绝时0activation/CAS/controller；发布/CAS/发送未知时0自动重试/回滚/换ID补发，真实旧latch不被v2断言覆盖 |
@@ -1383,7 +1383,7 @@ Canonical `tools/predictfun/btc5m_launch.py` 仅机械归位获准旧 wrapper �
 | 编号 | 必须行为 | 失败边界 |
 |---|---|---|
 | F-001 | 显式 contract=phase1_net_shares；execution 与 operations_mode 独立 | 缺 opt-in 保持旧行为；不得旧 signed-null 冒新候选 |
-| F-002 | 同 core 候选经济与提交前重验 | 裸 phase1 BUY、无上下文、过期/换源/身份变更不发送 |
+| F-002 | 同 core 候选经济与提交前重验 | 裸 phase1 BUY、无上下文、普通末检过期或换源/身份变更不发送 |
 | F-003 | 原实际 snapshot 记账、未知保留风险 | 不能拿计划量/模型费/订单status充实际净额 |
 | F-004 | 严格 live 事件与真实消费者审计 | 坏事件首次落盘前拒绝；重要输出失败停新增、不假绿 |
 | F-005 | 固定风险窗口、现金/预占/浮亏/费用分责 | 换run/换日/重启不清loss；未知不零填 |
@@ -1417,9 +1417,9 @@ Canonical `tools/predictfun/btc5m_launch.py` 仅机械归位获准旧 wrapper �
 
 1. 净份额模型/公式完全继承07-005 §4.1：h(p)=bps/10000×min(p,1−p)，q_net=q×(1−h(p)/p)，cost=q×p，EV=q_net×fair−cost，edge=EV/q（USDT/gross share），min_edge=0.03。BUY不再把份额费等值额扣现金；实际费用另来自官方事实，不替换成模型费。Down镜像、同edge选Down、q向下取整、模型/EWMA/20returns/300秒gap/5与10秒时效/30秒边界等不变。
 2. common允许输入子域的paper/live同core输出同p_up/候选/净EV/原因；paper可Coinbase降级，signed保留Binance-only。signed遇Coinbase给SOURCE_NOT_ALLOWED，未签名/未POST；不伪称通过相同经济判断就获得相同执行授权。
-3. phase1裸BUY缺candidate即CONTEXT_MISSING。唯一候选冻结原07-005身份、revision/source/epoch/clock/fee、q/limit/两侧诊断。live保留EVALUATE与PRE_SUBMIT，额外FINAL_SEND在最后账户/盘口/权限/认证/签名等待及关键证据确认之后、第一次可能POST之前。每次重新取合法CheckTime，以同core重新计算剩余期限/fair/edge并检查输入/期限/stop/loss/data/account gate。不能持Broker锁跨网络await；预占与最终本地check/send许可状态变更须在原原子保护下序列化。
+3. phase1裸BUY缺candidate即CONTEXT_MISSING。唯一候选冻结原07-005身份、revision/source/epoch/clock/fee、q/limit/两侧诊断。live保留EVALUATE与PRE_SUBMIT，额外FINAL_SEND在最后账户/盘口/权限/认证/签名等待及关键证据确认之后、第一次可能POST之前。每次重新取合法CheckTime，以同core重新计算剩余期限/fair/edge并检查输入/期限/stop/loss/data/account gate。不能持Broker锁跨网络await；预占与最终本地check/send许可状态变更须在原原子保护下序列化。<a id="ordinary-checks"></a> **普通末检**仅指未来采用 [07-010 V1.4 §4.2.4](SPEC-07-010-btc5m-risk-stop-durability.md#step-checks) 的普通 SUPERVISED / UNATTENDED；其余路径含 R28/S4 保持原约。逐动作等完必要等待后同步正证监督、通信，各验原双截止、账户 checked、spot/book 请求年龄及适用源龄、轮次及同次经济重算（含适用 execution_edge）、签单 expiration 和全部必要库存原 mid 接收双钟与完整估值。首 poll 须在 AccountGate 内重新核，等锁失鲜拒，不重打戳。仅各自通过后突亡、非主动独立断管或非主动抢占致列举时间变化可留本步，不传下步；已知反证、主动撤回、硬停、止损、资金等仍拦至实际动作。按[逐项反控](SPEC-07-010-btc5m-risk-stop-durability.md#step-tests)验，无已证延迟上界，未证并发笔数与敞口上界禁用。
 4. 原venue获取的最终book、fee、market/route和签名maker/taker约束必须可与候选核对；不同输入使旧candidate INPUT_CHANGED终结，不能悄悄沿旧fair签新量。若重考虑，只能在尚未可能提交、仍未入场且授权有效时，由原core新attempt重新评估；不是网络重试补单。signed金额必须遵守原限价、净EV及最坏现金/最低净到账约束；不能凭API的isMinAmountOut/slippageBps名字忽略实际已签约束。不能证明则SIGNED_BOUND_UNPROVEN，0POST。2026-11-21轻量纠错：本条“最终book与候选一致”只解释为最终盘口完整且足以支持冻结决策——非空、不越过候选限价、深度覆盖冻结股数；越限或深度不足均为候选级拒绝（释放本候选预占、按NOT_SUBMITTED记录证据、保持窗口，不终结整窗）；身份/hash/ACK/bound/账户/风控不一致仍为硬终止；缺一侧盘口为READ_UNAVAILABLE。其余语义不变。
-5. 顺序：候选检查 → 原原子预占 → 原签名及身份校验 → 同hash的order证据经supervisor严格校验且确认耐久 → FINAL_SEND → 原单次POST。关键证据确认失败不发送；确认等待也不能延长freshness/期限。最后检查和交给POST之间不得另做阻塞证据写入/账户请求/等待；必要控制通道由T2复用原管道，不新建服务。终止发生在发送许可前必须0POST，已可能发送的不能靠取消future假装未提交。
+5. 顺序：候选检查 → 原原子预占 → 原签名及身份校验 → 同hash的order证据经supervisor严格校验且确认耐久 → FINAL_SEND → 原单次POST。关键证据确认失败不发送；确认等待也不能延长freshness/期限。最后检查和交给POST之间不得另做阻塞证据写入/账户请求/等待；必要控制通道由T2复用原管道，不新建服务。终止发生在发送许可前必须0POST，已可能发送的不能靠取消future假装未提交。许可不代首 poll 末检。
 6. live无paper PRE_APPLY“拒绝本地模拟成交”语义。POST后实际晚到/部分/负EV/过30秒/到期成交一律按同hash事实入账，即使已经停新增。能取消仅按预批准原cancel流程；不得回滚真实成交取绿灯。
 7. 原core只有确认正净fill才confirm_fill；费用/net未知时不捏造净量。原round/intent tombstone从可能发送持续阻止同轮补单；确认正gross但net未知也须账户闭锁，不能因core尚未entered自动再试。部分终态也不补余量。同candidate至多一次初始提交，未知时同hash查询不签名、不广播重发，401/timeout不自动重POST。
 
@@ -1509,18 +1509,18 @@ supervisor关系规则：decision→candidate→reservation→signed order持久
 
 | 条件 | 新增风险 | 允许行为 / 不代表什么 |
 |---|---|---|
-| READY且所有输入/账户/预算/监督/期限通过 | 可经同core候选初始发送 | 离线健康正路径必须能到原执行器，不全拒绝取PASS |
+| READY且所有输入/账户/预算/监督/期限通过 | 按普通末检逐步通过才可经同core候选初始发送 | 离线健康正路径必须能到原执行器，不全拒绝取PASS |
 | keyring不可用/locked/需Prompt | 0child/0签名/0POST | 原固定失败，无Unlock/其他key/file fallback |
 | 行情/账户/RPC失败、缺页、费用/mark未知 | 停新增，保存已知风险 | 原有界只读对账；不以空列表/零值恢复健康 |
 | 提交不明/核算冲突/撤单锁/late fill | 停该资金账户全部新增 | 同hash查询、记实际增量、按既有许可取消；不补余量、不释放至零 |
-| loss≤−20或deadline到/人工stop/父失联/控制通道故障 | 立即关闭下一发送许可 | 保留in-flight身份及占用；已有可能发送不冒称已撤销 |
+| loss≤−20或deadline到/人工stop/父失联/控制通道故障 | 立即关闭下一发送许可，按普通末检分判本步 | 保留in-flight身份及占用；已有可能发送不冒称已撤销 |
 | 关键证据/耐久/确认/协议校验失败 | 停新增，audit不完整 | 不回滚真实状态，不把事件故障降为可丢自由日志 |
 | child异常/强制kill/宿主重启 | 无自动child复活；冷启动拒绝 | 屏障+缺结束标异常；锁随进程释放不清屏障 |
 | 首个正兑付claim待回收 | WAIT_CASH，0新增 | 原手工SDK/官网另授权后读回；不自动继续复投 |
 | §R22 唯一合格结算持仓差异 | 仅观察，0 新增 | 原 lane 限时复核；确证前不核销、不释放风险，硬停后仅原安全收尾 |
 | 告警不可用 | 停新增，takeover_required=true | 本地固定code/退出/屏障仍可见；不假称已有人收到 |
 
-父死亡/控制EOF时，child须独立停新增，不等下一完整网络tick后还发新单；每次可能POST前重检。停止有界沿原30秒正常清理、超时强制并如实未决；原600秒只读尾查上界不能变成自动live赎回授权，超界保留pending，不能无限等健康。MAX_FAILED_TICKS既有撤报价保留，但它不是允许失败期间继续新增的宽限。T2必须按原停止管道给出精确EOF/超时检测与测试点，不凭空新增心跳数值或无限恢复loop。
+父死亡/控制EOF时，child须独立停新增，不等下一完整网络tick后还发新单；每次可能POST前重检。普通末检须正证监督和通信，不等 reader。停止有界沿原30秒正常清理、超时强制并如实未决；原600秒只读尾查上界不能变成自动live赎回授权，超界保留pending，不能无限等健康。MAX_FAILED_TICKS既有撤报价保留，但它不是允许失败期间继续新增的宽限。T2必须按原停止管道给出精确EOF/超时检测与测试点，不凭空新增心跳数值或无限恢复loop。
 
 SUPERVISED工程首单可一笔加预批准退出，由人核官方回执/账单；不要求先自动赎回或无人全能力。SUPERVISED策略pilot必须本轮phase1和新live审计通过。UNATTENDED额外要求下面单实例/冷启动屏障/故障/接管/WAIT_CASH演练，能力定义为一次有限窗口内的自主健康交易，不是自动跨重启恢复或连续资金循环。未来真实无人验收还须明示告警接收者/响应安排和允许退出；本轮不发送外部消息。
 
@@ -1609,7 +1609,7 @@ SUPERVISED工程首单可一笔加预批准退出，由人核官方回执/账单
 | A-001 | 同DecisionCore/同有效Binance输入/clock，原paper和新live候选逐字段对拍概率/两侧fee/净EV/选择/原因/epoch | 旧cash edge通过净edge不达0.03拒绝；精确阈值和Down同edge规则不变；不是两套公式互测 |
 | A-002 | 原真实装配显式07-007到phase1，旧默认回归 | 无opt-in旧行为不变；Coinbase只paper降级，live SOURCE_NOT_ALLOWED且0签名/POST；observer仍unsigned-only |
 | A-003 | 真实RoundTaker→Broker→Predict适配器，合法候选健康正路径 | 裸BUY/无context/旧revision、错market/fee/route/q/已签bound不可证，均0POST；不注入PaperCash |
-| A-004 | 各await与关键证据确认后FINAL_SEND，30秒/5秒/10秒边界和deadline等号 | 账户/book/auth/sign/ack等待使过期、loss、stop、父EOF后不得POST；输入变化旧candidate终结，不能旧fair签新量 |
+| A-004 | 各await与关键证据确认后FINAL_SEND，30秒/5秒/10秒边界和deadline等号 | 账户/book/auth/sign/ack等待使过期、loss、stop、末检前父EOF均不得POST；另验普通末检后残余；输入变化旧candidate终结，不能旧fair签新量 |
 | A-005 | accepted→known partial FILLED→terminal partial；官方amount/fee/net/实际VWAP | accepted不满额；只应用实际partial；剩余不补单，费用未知不称COMPLETE；actual late fill越期限仍记账 |
 | A-006 | 单hash timeout→query missing→later fill→settled，重复/旧代/fee coverage补齐 | 初始POST最多一次、无新salt/重签/同hash重发；查不到不释放，旧代不回退，冲突停全账户新增；沿原consumer |
 | A-007 | Rust实际producer→原supervisor→首次write→reader→final，order前耐久确认 | 手拼JSON纯函数不算；signed-null不能当新账务；同hash、candidate、seq、覆盖均实际关联 |
@@ -1623,7 +1623,7 @@ SUPERVISED工程首单可一笔加预批准退出，由人核官方回执/账单
 | A-015 | 进程内R+U恰−20及邻值、回升/结算/同tick第二单 | ≤−20立即锁，后续回升不解；换run不重置；mark未知先停新增，不能靠旧值/成本/浮亏0；Gas另币种不混 |
 | A-016 | 持久屏障+已写事件供人工同账户对账，含无hash窗口不完整 | 普通budget bool/换collection或scope/删屏障/新run不构成恢复许可；未解释hash/损失/持仓仍拒；无自动reset命令 |
 | A-017 | fake keyring正常/locked/缺失/Prompt、断网/账户缺页/无mark | 失败停新增，无Unlock/file备用/秘密重读循环；丢数据保留K/P/持仓，绝不作零账户 |
-| A-018 | 父EOF/监督失联、child异常、控制/证据输出/告警失败、deadline与inflight竞争 | child下一可能POST前停手；原有界退出/原生exit可见，不自动重启；已可能发单即未知，不能假撤销 |
+| A-018 | 父EOF/监督失联、child异常、控制/证据输出/告警失败、deadline与inflight竞争 | child按普通末检停手，集合外零新增；原有界退出/原生exit可见，不自动重启；已可能发单即未知，不能假撤销 |
 | A-019 | remove accepted+removalLockedUntil+late fill+最终权威不可成交 | 原cancel/query消费者处理竞争，只终态且核算全才释放；rest/继承风险不能靠cancel_all成功当清零 |
 | A-020 | 分别考验真实现金不足/单笔/市场/总额/预占并发及实际风险超R0 | 100真预算非仅报表分母，2/2/10各独立约束，等号可、超额拒；不双算/漏算、不自动升额/缩单。（2026-11-22 口径注：该条冻结的 100/2/2 为旧 1u 前验收事实，保留原文不改写；现行契约见 §4.4——C0=98 USDT、单笔下界 0.5（`live_accounting.rs:30`）且上限 1、单市场 ≤1、总额 ≤10，旧“2/2”单笔/市场额度已被 1/1 取代，等号/超额/不双算等判定语义不变。） |
 | A-021 | 官方WON/LOST/DRAW/争议/pending→claim→人工fake原SDK receipt+同目标份额/USDT读回 | 官方结果不代表到账；正claim WAIT_CASH且0新增/自动redeem/approve；错route/读回失败保留未知hash；零兑付不造现金 |
@@ -1663,6 +1663,7 @@ T1仅静态核对两实体/互引/版本/来源路径/字段和验收映射、sc
 
 | 版本 | 日期 | 内容 |
 |---|---|---|
+| V1.86 | 2026-12-28 | 配 RFC V1.85 / Design V1.92；仅同步 07-010 V1.4 普通末检，候审未生效，原专项及历史不改。 |
 | V1.85 | 2026-12-27 | #6131 配 RFC V1.84 / Design V1.91（R28-T15）。R28.1–2、5 明确两用原件、冷槽与热读、验收来源适用性；不改变任何运行判定或 #6101 必验效果。 |
 | V1.84 | 2026-12-27 | #6101 配 RFC V1.83 / Design V1.90（R28-T14）。R28.4–5 仅修订 10/05/07/09 验收分工；不改公开接口、资格、资金或拒绝次序，不代独验。 |
 | V1.83 | 2026-12-24 | 仅管理同步 RFC V1.82 / Design V1.89，政策正文不变。run4935 PASS 仅及原两件政策，本件原 V1.82 SHA256 `e61ad5c3b796d318e67a4a6557936f9ebd78343c41854dc0a6c22b828934639b`；不覆盖新字节或设计。 |
