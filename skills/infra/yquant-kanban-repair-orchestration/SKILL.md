@@ -80,7 +80,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 先用 `kanban_show` 核原实现、原验收、已有修复依赖和最新 run，按轮保留已有证据；通知只触发核查。**先区分执行配置和工具开发**：在已批准入口选择现成参数、加载现成夹具或核读原回执，归独验；若必须改启动器、夹具、回执校验或跨步调用链才能取得证据，停止同型派验。即使只写 scratch，改变验收所依赖的可执行逻辑也属于实现。由原 Developer 在授权范围内一次交付接入原入口的最小修订，Reviewer 不编写该修订再自签。未到业务调用就报首个阻断点与受影响项，不判产品 RED。现行统一 Validate 沿原 Implement → Validate 续接，旧 Verify/Review 链仅按其原契约处理：
 
-1. 优先让原实现卡承载获准的最小修复，allowlist 仅 findings 涉及的路径，正文内嵌 file:line、已闭合项与剩余 delta。已 done 实现卡的重开须使用现有受支持接口，并核对后代是否被重新门禁；只有原卡不能安全续接时才新增 Fix，不默认建修复卡或第二验收阶段。
+1. 优先让原实现卡承载获准的最小修复，allowlist 仅 findings 涉及的路径，正文内嵌 file:line、已闭合项与剩余 delta。若 Implement 已 done 而 Validate 已 blocked/triage，按[原卡重开顺序](references/replacement-verification-chain.md#reopen-completed-author)先更新暂停的验收指令，再重开作者并核后代仍受控；只有原卡不能安全续接时才新增 Fix，不默认建修复卡或第二验收阶段。
 2. 原实现卡已承载修复时保留原边。确需新增 Fix 时先以 `initial_status="blocked"` 创建，执行 `kanban_link(parent_id=<fix>, child_id=<validate>)`，不把待验卡反挂为修复前置。读回原验收的 `parents` 等于原集合并入 Fix、Fix 确实未完成、验收仍为 `blocked` 或 `triage` 且无活动 run。`gated` 不代表边是否存在；依赖与行政 HOLD 分别核对。若需主控另审，先在原验收正文撤下旧执行许可和旧轮时钟，保留未闭义务及有效证据，核对后只解锁 Fix，防止父卡完成时误启旧指令。
 3. 修复交付后核当前候选身份、路径过滤 diff、受保护字节和原生测试回执，不只信作者的文件清单或 GREEN。将新候选、原始证据入口、逐项 finding 与受影响复验范围写入原验收卡；替换过时的当前候选指针，明确撤销已完成的等待交接指令，历史 FAIL/REVISE 及旧证据仍保留。仅按最终输入适用性复用旧独立结果，不为整理日志重跑无关矩阵。
 4. 逐字读回正文，核 assignee、模型、工作目录、期限和真实 parents。主控核准本轮范围后，`blocked` 用 `kanban_unblock`，`triage` 按下文保合同迁移。用 `hermes kanban dispatch --dry-run --max 1 --json` 预演，核当前领取状态后按需派发一次，再用 `show <id> --json` 核实际 run ID、worker PID 和 status。按轮限时授权时，只绑定看板实际产生的唯一活动 run 及其 `started_at`，不预测编号。空 spawn 列表可能是 dispatcher 抢先 claim，不盲目重复派发。
@@ -156,7 +156,7 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 ### 终态迁移后重建状态断言；派发前核实指令可见性
 
 - 持久内核里的看板检查函数若硬编码上一轮状态（旧 run 序列、triage、无 ready/running），卡迁移后（尤其进入 done）会以 AssertionError 失败——这是函数过时，不是看板损坏。按当前实态重建最小断言或放宽终态集合后再用，不重放旧函数。
-- 长卡先在暂停状态把本轮唯一有效范围、必要身份、禁止项、止点和交回要求放在正文前部，评论留详细依据。正文和评论可能分别截断，只引用评论编号不能保证执行者看见授权边界。若安装版支持，先用 `hermes_cli.kanban_db_context._ctx_header` 在内存任务副本上预览；保存后逐字核正文，再用 `kanban_db.build_worker_context(conn, task_id)` 核完整生效段及必要评论确实可见。缺项就保持暂停、精简历史叙述，不删约束。截断按渲染后的 UTF-8 字节计（中文占三字节）并从正文头部末尾截走尾段；必须逐段验证整段头部都在渲染结果里，不能只核开头或身份表。超出额度时合并重复的身份表或导语行（把分列五件并成一行）即可腾出数百字节，不要删约束。跨工具调用拼装交接文本时，从看板 DB 重读当前 body 与 pin 表，不依赖上一轮内核变量。给验收卡签发限时许可时只在该卡指定新时钟路径，领取后再绑定实际轮次；渲染可见不等于活动 worker 已接收。
+- 长卡先在暂停状态把本轮唯一有效范围、必要身份、禁止项、止点和交回要求放在正文前部，评论留详细依据。正文和评论可能分别截断，只引用评论编号不能保证执行者看见授权边界。若安装版支持，先用 `hermes_cli.kanban_db_context._ctx_header` 在内存任务副本上预览；保存后逐字核正文，再用 `kanban_db.build_worker_context(conn, task_id)` 核完整生效段及必要评论确实可见。缺项就保持暂停、精简历史叙述，不删约束。先查安装版 `kanban_db_context._ctx_cap` 的比较与切片：若用 `len(s)` 处理 `str`，计的是字符，不因常量名带 `BYTES` 就按 UTF‑8 字节裁剪中文。以 `hermes kanban --board <board> context <id>` 或同版 `build_worker_context` 的实际输出为准，分别核 `body in context` 与每条必要评论全文；只看到开头或身份表不能证明尾部止点可见。超限先合并重复表格与导语，不删约束。跨工具调用拼装交接文本时，从看板 DB 重读当前 body 与 pin 表，不依赖上一轮内核变量。给验收卡签发限时许可时只在该卡指定新时钟路径，领取后再绑定实际轮次；渲染可见不等于活动 worker 已接收。
 
 ## 卡 body 内部矛盾会直接吃掉一轮 worker 运行
 
