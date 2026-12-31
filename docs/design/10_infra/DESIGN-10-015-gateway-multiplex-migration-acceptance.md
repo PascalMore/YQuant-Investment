@@ -5,15 +5,17 @@
 | 状态 | 已冻结（事后归档） |
 | 作者 | YQuant-Principal |
 | 创建日期 | 2026-10-28 |
-| 最后更新 | 2026-10-28 |
-| 版本号 | V1.2 |
-| 来源RFC | RFC-10-015-gateway-multiplex-migration-acceptance |
+| 最后更新 | 2026-12-31 |
+| 版本号 | V1.3 |
+| 来源RFC | RFC-10-015-gateway-multiplex-migration-acceptance（V1.2） |
+| 来源SPEC | SPEC-10-015-gateway-multiplex-migration-acceptance（V1.2） |
 | 目标模块 | 10_infra（基础设施 / 服务治理） |
-| 适配Agent | YQuant-Test-Engineer（独立验证） |
+| 适配Agent | YQuant-Test-Engineer（历史迁移独验）；后续巡检按 010 由 yquantreviewer 独验 |
 
 关联文档：
-- [RFC V1.1](../../rfc/10_infra/RFC-10-015-gateway-multiplex-migration-acceptance.md)
-- [SPEC V1.1](../../spec/10_infra/SPEC-10-015-gateway-multiplex-migration-acceptance.md)
+- [RFC V1.2](../../rfc/10_infra/RFC-10-015-gateway-multiplex-migration-acceptance.md) D3
+- [SPEC V1.2](../../spec/10_infra/SPEC-10-015-gateway-multiplex-migration-acceptance.md) §1、§2.3、§2.5–§2.6
+- 后续巡检：[RFC-10-010 V0.4](../../rfc/10_infra/RFC-10-010-service-readiness-and-cold-start-governance.md) §1、[SPEC-10-010 V0.4](../../spec/10_infra/SPEC-10-010-service-readiness-and-cold-start-governance.md) §3–§6、[DESIGN-10-010 V0.4](DESIGN-10-010-service-readiness-and-cold-start-governance.md) §1–§8。
 
 ---
 
@@ -24,10 +26,17 @@
 | V1.0 | 2026-10-28 | 初始创建：承载六项验收实测证据、双层口径精确实现路径、systemd 两行修正 patch 与验证读回、回归基线、回滚资产与八项遗留 | YQuant-Principal |
 | V1.1 | 2026-10-28 | T3 修复：修正 §2.5/§2.6/§5 的 `platform_evidence` 来源描述（状态文件 `updated_at` 派生；journal 命中只被计算、不进入输出）；§4.d 代理地址脱敏；§4.f audit 时序口径明确化；L7 计数区间化；新增 L9 遗留记录本次描述偏差修正 | YQuant-Principal |
 | V1.2 | 2026-10-28 | T5 修复：更正 §4.f 中 audit 完成时刻的来源与字段归因——01:47:18 为 systemd `ExecMainExitTimestamp` 字段读数（非「journal 中最后一条 audit ready 输出时刻」）；ready 输出经 `logs/boot-readiness-audit.log` 文件 append、不经 journald（journalctl 检索 0 命中） | YQuant-Principal |
+| V1.3 | 2026-12-31 | §1 明确 010 V0.4 承接后续巡检；区分原 audit 前像、归档命令与新目标，保留迁移实测与遗留 | YQuant-Principal |
 
 ---
 
 ## 1. 已核实的运行时事实（T1 归档会话复核，2026-10-28）
+
+**适用说明（2026-12-31）**：本版承接 T1 所引历史 Design V1.2 和“待 T2”，不改变 RFC/SPEC。按 SPEC-10-015 §1，旧覆盖止于 010 历史 V0.3。以下至 §8 的实测、命令、角色、遗留及勾选结果均属 2026-10 归档，不是本轮执行要求或新验收。后续以 010 V0.4 为准：
+
+- §2 的单 unit、逐键归属和 journal 不判定、不输出仍适用；不再分 profile 轮询或只验 PID。按 DESIGN-10-010 §3–§4，每轮一份活进程身份与根快照，逐键核 `writer_pid/writer_start_time`；`--all` 仅 DSA、hermes-gateway，双路同轮确认才整体 ready。旧名只作显式诊断和历史识别。
+- §3 的迁移后两行是本轮**前像**，不是目标。按 DESIGN-10-010 §6–§7，主控另在原 audit 的 Wants/After 各仅去掉 TA-CN，核文件和生效视图；不得用 §6 迁移前备份回退本轮。本文不授权停服、变更配置或重启。
+- §4–§5 的四项输出、5/5/2 归档实参、85 秒与旧测试结果不转签。F-REG-1 本轮按 DESIGN-10-010 §8 离线核原 audit 5/5/6、两主项及逐路末态，不重跑六项迁移验收。§7 的 L1 零计数仍是历史异常，新输出首轮为 1；L2 的旧覆盖和 L8 的联网建议不作为本轮指令。
 
 以下读数由本卡 T1 在文档归档会话中只读复跑核实（与迁移会话实测一致）：
 
@@ -36,7 +45,7 @@
 | unit 状态 | `hermes-gateway.service` → `ActiveState=active`、`MainPID=1057` | `systemctl --user show hermes-gateway.service -p ActiveState -p MainPID --value` |
 | served_profiles | 恰为 8 个：`default, yinglong, yinglongdesigner, yquant, yquantdeveloper, yquantprincipal, yquantreviewer, yquanttester` | 读 `~/.hermes/gateway_state.json` |
 | 双 platform 条目 | `yquant:feishu` → `state=connected, writer_pid=1057`；`yinglong:feishu` → 同 | 同上 |
-| audit unit 引用 | `Wants=`/`After=` 两行均含 `hermes-gateway.service`；grep `hermes-gateway-<profile>.service` 命中 0 | `grep -nE '^(Wants\|After)=' ~/.config/systemd/user/yquant-boot-readiness-audit.service` + `grep -cE 'hermes-gateway-[a-z]+\.service'` |
+| audit unit 引用 | `Wants=`/`After=` 两行均含 `hermes-gateway.service`；grep `hermes-gateway-<profile>.service` 命中 0 | 迁移时复核命令见表后；结果见 §3 |
 | cron 数量 | yquant `total=6 enabled=6`；yinglong `total=2 enabled=2` | 读 `~/.hermes/profiles/{yquant,yinglong}/cron/jobs.json` |
 | 导航文件 | `weekly-review-f744d394265c4733ab14c7df86efdede.json` 存在；`issued_at=2026-10-28T00:03:48+00:00`、`expires_at=2026-10-28T02:03:48+00:00`、含 `binding_integrity`、`entry_ref=2026-10-21-…dfb411-量化底座工程适配与实盘可靠性应分开评价` | 读该 JSON 文件 |
 | receipts 末两条 | `txn-000027` @`2026-10-28T00:03:38+00:00`、`txn-000028` @`2026-10-28T00:03:48+00:00`，均 `action=defer` / `state=deferred` | `tail -2 ~/.hermes/profiles/yinglong/state/review_v2/receipts.jsonl` |
@@ -45,9 +54,11 @@
 | commit `15238e4` | `readiness_probe.py` +204 行级改动、`test_readiness_probe.py` +411 行级改动（合计 571 insertions / 44 deletions），已推 origin/main | `git show --stat 15238e4` |
 | boot_id | `8801e629-3a21-4047-9284-bb406f5093ff`（与冷启动实测一致） | `cat /proc/sys/kernel/random/boot_id` |
 
+迁移时 audit 复核命令：`grep -nE '^(Wants|After)=' ~/.config/systemd/user/yquant-boot-readiness-audit.service` + `grep -cE 'hermes-gateway-[a-z]+\.service'`。该检查只证明当时的引用修正，不能证明 TA-CN 依赖已移除。
+
 ---
 
-## 2. 双层口径的精确实现路径（对应 readiness_probe.py 实际行为）
+## 2. 双层口径的精确实现路径（迁移时 readiness_probe.py 行为）
 
 commit `15238e4` 后的 `scripts/service_readiness/readiness_probe.py`：
 
@@ -81,7 +92,7 @@ commit `15238e4` 后的 `scripts/service_readiness/readiness_probe.py`：
 
 ---
 
-## 3. systemd 两行修正的精确 patch 与验证读回
+## 3. systemd 两行修正的精确 patch 与验证读回（历史迁移）
 
 文件：`~/.config/systemd/user/yquant-boot-readiness-audit.service`（本机配置，非仓库）。
 
@@ -222,7 +233,7 @@ pytest 全集（区分口径）：
 
 ---
 
-## 6. 回滚资产清单
+## 6. 回滚资产清单（仅历史迁移）
 
 | 资产 | 路径 | 说明 |
 |---|---|---|
@@ -236,7 +247,7 @@ pytest 全集（区分口径）：
 
 ---
 
-## 7. 残余风险与遗留（九项，如实披露）
+## 7. 残余风险与遗留（历史九项，如实披露）
 
 | 编号 | 遗留 | 影响 | 处置建议 |
 |---|---|---|---|
@@ -252,7 +263,7 @@ pytest 全集（区分口径）：
 
 ---
 
-## 8. Design 验收清单（checkbox）
+## 8. Design 验收清单（历史归档）
 
 - [x] RFC / SPEC / Design 三份独立文件存在，路径与命名符合任务约定
 - [x] 三份文档互相引用（RFC↔SPEC↔Design 相对链接有效）
@@ -285,3 +296,5 @@ Start=2026-10-28 01:46:38 CST / Exit=2026-10-28 01:47:18 CST / Result=success /
 ExecMainStatus=0），不是「journal 中最后一条 audit ready 输出时刻」——四服务
 ready 的 ndJSON 行由探针进程 append 到 `logs/boot-readiness-audit.log`，不经
 journald（`journalctl --user` 检索 boot-readiness 为 0 命中）。
+
+V1.3（2026-12-31）：仅界定后续巡检与迁移档案的适用范围，保留当时六项实测、九项遗留和回滚资产；不转签新巡检。

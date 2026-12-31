@@ -5,15 +5,15 @@
 | 状态 | 已冻结 |
 | 作者 | YQuant-Principal |
 | 创建日期 | 2026-10-28 |
-| 最后更新 | 2026-10-28 |
-| 版本号 | V1.1 |
-| 来源RFC | RFC-10-015-gateway-multiplex-migration-acceptance |
+| 最后更新 | 2026-12-31 |
+| 版本号 | V1.2 |
+| 来源RFC | RFC-10-015-gateway-multiplex-migration-acceptance（V1.2） |
 | 目标模块 | 10_infra（基础设施 / 服务治理） |
 | 适配Agent | YQuant-Test-Engineer（独立验证）；实现侧零代码，无 Developer 适配 |
 
 关联文档：
-- [RFC V1.1](../../rfc/10_infra/RFC-10-015-gateway-multiplex-migration-acceptance.md)
-- [DESIGN V1.1](../../design/10_infra/DESIGN-10-015-gateway-multiplex-migration-acceptance.md)
+- [RFC V1.2](../../rfc/10_infra/RFC-10-015-gateway-multiplex-migration-acceptance.md) D3
+- [DESIGN V1.2](../../design/10_infra/DESIGN-10-015-gateway-multiplex-migration-acceptance.md)（历史证据，本轮未同步，待 T2）
 
 ---
 
@@ -23,19 +23,15 @@
 |---|---|---|---|
 | V1.0 | 2026-10-28 | 初始创建：双层就绪判定（F-GWY-1~7）、journal 辅证降级（F-JRN-1）、冷启动 audit unit 引用（F-AUD-1~2）、六项验收标准（F-ACC-a~f）、回归基线记录要求（F-REG-1）、强制约束（F-CON-1~4）；显式声明对 SPEC-10-010 §4.3 / §3.2.3 / §3.2.4 的取代关系 | YQuant-Principal |
 | V1.1 | 2026-10-28 | T3 修复：F-JRN-1 外发契约修正——journal 命中 `P-GWY-3J` 只被计算、不写入任何输出字段；`platform_evidence` 唯一来源为 `gateway_state.json` 条目 `updated_at` 经有界脱敏 | YQuant-Principal |
+| V1.2 | 2026-12-31 | §1、§2.1、§2.3、§2.5–§2.6：后续两主项巡检回归 010 V0.4，迁移验收证据不变 | YQuant-Principal |
 
 ---
 
 ## 1. 与 SPEC-10-010 的关系（取代声明）
 
-本 SPEC 显式声明：**SPEC-10-010 §4.3（`platform_connected` 证据匹配规则）、
-§3.2.3（Gateway yquant 探针契约）、§3.2.4（Gateway yinglong 探针契约）自本 SPEC
-冻结起被本 SPEC §3 的 F-GWY / F-JRN 规格取代**。原因：010 引用的
-`hermes-gateway-yquant.service` / `hermes-gateway-yinglong.service` 两个 unit 已于
-2026-10-27 从磁盘删除，其前置条件已不可执行。
+**历史**：2026-10 迁移后，本文件 §2.1–§2.2 的 F-GWY / F-JRN 取代旧 SPEC-10-010 V0.3 §3.2.3、§3.2.4、§4.3 的双 unit 与 journal 判定。该覆盖不延伸到新版本。
 
-010 正文本卡不重写；是否在 010 追加一行指针对照另行裁决（RFC 遗留 L2）。
-010 的其余章节（DSA / TA-CN 探针、状态 schema、DSA 24 秒预算、allowlist）不受本卡影响。
+**后续巡检**：按 [RFC-10-010 V0.4](../../rfc/10_infra/RFC-10-010-service-readiness-and-cold-start-governance.md) §1 和 [SPEC-10-010 V0.4](SPEC-10-010-service-readiness-and-cold-start-governance.md) §3–§6。由后者取代本文件旧双 service 独立采样与汇总、F-AUD-1 的 TA-CN 依赖、F-REG-1 对本轮的范围及 §2.6 四项预期。保留单 unit、精确命名、先验写者、journal 仅辅证、文件与生效视图一致等约束。历史 F-ACC-a~f、迁移结论和遗留不转签，也不要求本次重跑。
 
 ---
 
@@ -43,8 +39,7 @@
 
 ### 2.1 双层就绪判定（gateway service）
 
-适用对象：`gw-yquant`、`gw-yinglong` 两个 service 条目，均指向同一 unit
-`hermes-gateway.service`。profile 键映射固定：gw-yquant→`yquant`、gw-yinglong→`yinglong`。
+下表保留迁移时单通道判据。后续 `gw-yquant`、`gw-yinglong` 仅为历史标识和手动别名。F-GWY-1/2 每轮共享一次；F-GWY-3/4/6/7 用同一快照分键校验，另验本轮启动身份。F-GWY-5 是单路判定，不可用一路成功代表整体；两路同轮均通过才使 `hermes-gateway` ready。F-JRN-1 的证据来源约束作用于各自通道，聚合不共用一条证据。
 
 | 编号 | 行为 | 输入 | 输出 | 错误边界 |
 |---|---|---|---|---|
@@ -66,10 +61,10 @@
 
 | 编号 | 行为 | 输入 | 输出 | 错误边界 |
 |---|---|---|---|---|
-| F-AUD-1 | `~/.config/systemd/user/yquant-boot-readiness-audit.service` 的 `Wants=` 与 `After=` 两行必须包含 `hermes-gateway.service`，且**不得**含任何 `hermes-gateway-<profile>.service` 引用 | 读 unit 文件 | 两行均形如 `… daily-stock-analysis.service tradingagents-cn.service hermes-gateway.service` | 出现已删除 unit 引用 → 判 FAIL（引用孤儿 unit 会导致 audit 依赖永不满足） |
-| F-AUD-2 | systemd 运行时视图与文件一致 | `systemctl --user show yquant-boot-readiness-audit.service -p Wants -p After` | 读回值与文件两行一致 | 不一致 → 判 FAIL（未 `daemon-reload` 或文件被回退）；本契约只读验证，不授权执行 `daemon-reload` |
+| F-AUD-1 | `~/.config/systemd/user/yquant-boot-readiness-audit.service` 的 `Wants=` 与 `After=` 各仅移除 `tradingagents-cn.service` | 读 unit 文件 | 两行均保留 `daily-stock-analysis.service hermes-gateway.service` | 残留 TA-CN、旧 profile unit 或删除其他依赖均 FAIL；迁移时原值见历史 Design §3 |
+| F-AUD-2 | systemd 运行时视图与文件一致 | `systemctl --user show yquant-boot-readiness-audit.service -p Wants -p After` | 按 010 §5.2 比较相关依赖，不要求隐式项或顺序逐字相同 | 不一致 → 判 FAIL（未 `daemon-reload` 或文件被回退）；本契约只读验证，不授权执行 `daemon-reload` |
 
-### 2.4 六项验收标准
+### 2.4 六项验收标准（历史迁移专用）
 
 判定所需实测证据（命令 + 实际读数）由 Design §4 承载；本节定义可测标准。
 T1 自测与 T2 独立验证必须分开标注来源（见 F-CON-3）。
@@ -85,6 +80,8 @@ T1 自测与 T2 独立验证必须分开标注来源（见 F-CON-3）。
 
 ### 2.5 回归基线记录要求
 
+下表为原迁移全量基线。此次不改拓扑、代理或模型；本轮 F-REG-1 按 010 §6 记录两项输出、共享身份与双路归属、时限、消费者及反例，未实测的宿主时序不作结论。沿用历史基线作对照，不触发外呼、重启或配置复查。
+
 | 编号 | 行为 | 要求 |
 |---|---|---|
 | F-REG-1 | 每次涉及 gateway 拓扑或 readiness 探针的变更后，必须记录可复现回归基线 | 至少含：冷启动时序（关键节点时间戳）、unit 状态（ActiveState/MainPID）、`gateway_state.json` 结构（served_profiles + 双 platform 条目）、代理路由（proxy 变量数、直连/代理分流各一例）、模型 fallback 链、探针 `--all` 输出。基线格式参照本卡 Design §5 |
@@ -95,8 +92,7 @@ T1 自测与 T2 独立验证必须分开标注来源（见 F-CON-3）。
 python3 scripts/service_readiness/readiness_probe.py --all --timeout 5 --interval 5 --max-retries 2
 ```
 
-预期：四服务（DSA / TA-CN / gw-yquant / gw-yinglong）status=ready，exit 0。
-不带 `--report` 执行，保证零文件写入。
+历史迁移预期为四服务 ready、exit 0；上例是归档参数，非现行 unit 参数。新 `--all` 成功样例只有 DSA 与 hermes-gateway 两主项 ready，双通道同轮确认；仅凭 exit 0 不足。无 `--report` 不写聚合文件。
 
 ---
 
@@ -113,9 +109,9 @@ python3 scripts/service_readiness/readiness_probe.py --all --timeout 5 --interva
 
 ## 4. 依赖与引用
 
-- 来源：RFC-10-015（V1.1）
-- 关联 Design：DESIGN-10-015（V1.1，承载全部实测证据）
-- 被取代：SPEC-10-010 §4.3、§3.2.3、§3.2.4（见 §1）
+- 来源：RFC-10-015（V1.2）
+- 关联 Design：DESIGN-10-015（V1.2，历史实测证据）
+- 历史取代与现行 SPEC-10-010 V0.4 适用范围见 §1。
 - 引用实现：`scripts/service_readiness/readiness_probe.py`（commit `15238e4`）、
   `scripts/service_readiness/tests/test_readiness_probe.py`
 - 引用本机配置（只读）：`~/.config/systemd/user/yquant-boot-readiness-audit.service`、
@@ -132,3 +128,5 @@ V1.1（2026-10-28）：T3 修复（Kanban t_368a7769）。F-JRN-1 修正外发�
 （`P-GWY-3J`）只被内部计算、不写入任何输出字段；`platform_evidence` 的唯一来源是
 `gateway_state.json` 条目 `platforms["<profile>:feishu"].updated_at` 经有界脱敏的字符串
 （含 profile 名，128 字上限）。判定语义不变（F-GWY-5 不受影响）。
+
+V1.2（2026-12-31）：仅调整后续巡检适用范围与互引，不重写迁移实测。

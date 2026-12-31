@@ -1,5 +1,5 @@
 #!/usr/bin/env python3.12
-"""Read-only readiness probes for the four YQuant user services.
+"""Audit DSA and the shared Gateway; keep TA-CN and single-channel diagnostics explicit.
 
 The probe uses only local GET calls and local process/systemd/journal
 queries.  The optional report is the sole writable artifact and is replaced
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import math
 import os
 import re
 import subprocess
@@ -30,7 +31,7 @@ from typing import Any, Iterator
 ALL_BUDGET_SECONDS = 80.0
 _OUTPUT_LOCK = Lock()
 _COMMAND_DEADLINE = ContextVar[float | None]("command_deadline", default=None)
-_LAST_EMITTED_PROBE_ERROR = ContextVar[str | None]("last_probe_error", default=None)
+_LAST_DSA_STATE = ContextVar[dict[str, Any] | None]("last_dsa_state", default=None)
 
 DSA_HEALTH_URL = "http://127.0.0.1:8888/health"
 DSA_API_HEALTH_URL = "http://127.0.0.1:8888/api/health"
@@ -39,14 +40,23 @@ TACN_HEALTH_URL = "http://localhost:8000/api/health"
 
 DSA_SERVICE_NAME = "DSA"
 TACN_SERVICE_NAME = "TA-CN"
+GW_SERVICE_NAME = "hermes-gateway"
 GW_YQUANT_SERVICE_NAME = "gw-yquant"
 GW_YINGLONG_SERVICE_NAME = "gw-yinglong"
-ALL_SERVICES = (
+
+# ``--all`` observes exactly these two main items, in report order. TA-CN
+# is NOT part of the default set and is never probed, timed, counted or
+# reported unless an operator asks for it explicitly.
+ALL_SERVICES = (DSA_SERVICE_NAME, GW_SERVICE_NAME)
+# ``--service`` keeps the two main items plus the explicit diagnostics.
+SERVICE_CHOICES = (
     DSA_SERVICE_NAME,
+    GW_SERVICE_NAME,
     TACN_SERVICE_NAME,
     GW_YQUANT_SERVICE_NAME,
     GW_YINGLONG_SERVICE_NAME,
 )
+GW_SERVICES = (GW_SERVICE_NAME, GW_YQUANT_SERVICE_NAME, GW_YINGLONG_SERVICE_NAME)
 
 DSA_UNIT = "daily-stock-analysis.service"
 TACN_UNIT = "tradingagents-cn.service"
@@ -66,6 +76,10 @@ GW_SERVICE_PROFILES = {
     GW_YQUANT_SERVICE_NAME: "yquant",
     GW_YINGLONG_SERVICE_NAME: "yinglong",
 }
+# The aggregate ``hermes-gateway`` item judges both named channels of the
+# one shared process, always in this order.
+GW_CHANNEL_PROFILES = ("yquant", "yinglong")
+GW_PLATFORM = "feishu"
 GATEWAY_STATE_PATH = Path.home() / ".hermes" / "gateway_state.json"
 
 DEFAULT_TIMEOUT = 10.0
@@ -117,6 +131,7 @@ def _run(
 ) -> _CompletedProcess:
     """Run a read-only local command behind an injectable test seam."""
 
+    timeout = DEFAULT_TIMEOUT if timeout is None else min(timeout, DEFAULT_TIMEOUT)
     kwargs: dict[str, Any] = {"check": check}
     if capture:
         kwargs["capture_output"] = True
@@ -129,7 +144,7 @@ def _run(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired(cmd, 0)
-        timeout = remaining if timeout is None else min(timeout, remaining)
+        timeout = min(timeout, remaining)
     result = subprocess.run(list(cmd), timeout=timeout, **kwargs)
     return _CompletedProcess(
         result.returncode,
@@ -141,7 +156,7 @@ def _run(
 def _journal(unit_name: str, since_ts: int) -> _CompletedProcess:
     """Read only the selected user unit's journal since its active timestamp.
 
-    All YQuant readiness targets (DSA, TA-CN, both Hermes Gateways) are
+    All YQuant readiness targets (DSA, TA-CN and the shared Gateway) are
     started under ``systemd --user``. The systemd journal records their
     records under the ``_SYSTEMD_USER_UNIT`` field, NOT the
     system-wide ``_SYSTEMD_UNIT`` field — querying the latter would
@@ -194,7 +209,11 @@ def _http_get(
         return False, None, "curl_not_found", None
 
     if result.returncode != 0:
-        error = (result.stderr or "").strip() or f"curl_exit_{result.returncode}"
+        # curl -f still supplies the HTTP code via -w on HTTP errors.
+        raw = (result.stdout or "").strip()
+        if not parse_json and re.fullmatch(r"[1-5][0-9]{2}", raw):
+            return False, int(raw), f"http_status_{raw}", None
+        error = "timeout" if result.returncode == 28 else f"curl_exit_{result.returncode}"
         return False, None, error, None
 
     if parse_json:
@@ -204,11 +223,8 @@ def _http_get(
             return False, None, f"invalid_json:{exc.msg}", None
         return True, 200, None, payload
     raw_status = (result.stdout or "").strip()
-    # An empty status in a unit-test fake represents a successful HTTP GET.
-    status = int(raw_status) if raw_status.isdigit() else 0
+    status = int(raw_status) if re.fullmatch('[0-9]{3}', raw_status) else 0
     if status == 200:
-        return True, status, None, None
-    if status == 0:
         return True, status, None, None
     return False, status, f"http_status_{status}", None
 
@@ -245,12 +261,8 @@ def _emit(state: dict[str, Any]) -> None:
     with _OUTPUT_LOCK:
         sys.stdout.write(json.dumps(state, ensure_ascii=False) + "\n")
         sys.stdout.flush()
-    _LAST_EMITTED_PROBE_ERROR.set(state.get("probe_error"))
-
-
-def _last_emitted_probe_error() -> str | None:
-    """Keep the DSA deadline observation independent of concurrent emissions."""
-    return _LAST_EMITTED_PROBE_ERROR.get()
+    if state["service"] == DSA_SERVICE_NAME:
+        _LAST_DSA_STATE.set(state)
 
 
 # Individual probe functions -------------------------------------------------
@@ -312,23 +324,6 @@ def probe_gwy_p1(unit_name: str) -> tuple[bool, int | None, str | None]:
     return result.returncode == 0, None, None if result.returncode == 0 else "inactive"
 
 
-def probe_gwy_p2(
-    unit_name: str, main_pid: int | None = None
-) -> tuple[bool, int | None, str | None]:
-    """P-GWY-2 — the unit's main process must be alive.
-
-    ``main_pid`` may be supplied by the caller (the gateway round already
-    resolved it for the P-GWY-3 staleness guard) to avoid a second
-    ``systemctl`` query.
-    """
-
-    if main_pid is None:
-        main_pid, error = _unit_main_pid(unit_name)
-        if main_pid is None:
-            return False, None, error
-    return _probe_pid_alive_pid(main_pid)
-
-
 def _sanitize_evidence(line: str) -> str:
     """Keep only timestamp and a bounded connection category."""
 
@@ -357,15 +352,15 @@ def probe_gwy_journal_connected(
     serves every profile from one unit, so a journal ``connected`` line
     cannot be attributed to a specific profile — two profiles would
     share one piece of evidence. The authoritative per-profile judgement
-    is :func:`probe_gwy_p3`, which reads the gateway state file.
+    is :func:`probe_gwy_p3`, which evaluates the shared snapshot.
     """
 
     try:
         result = _journal(unit_name, unit_active_ts)
     except subprocess.TimeoutExpired:
         return False, None, None, "journal_timeout"
-    except FileNotFoundError:
-        return False, None, None, "journalctl_not_found"
+    except (OSError, UnicodeError):
+        return False, None, None, "journal_unreadable"
     if result.returncode != 0:
         return False, None, None, "journal_unreadable"
     for line in (result.stdout or "").splitlines():
@@ -373,6 +368,10 @@ def probe_gwy_journal_connected(
             timestamp = line[:25].strip() or None
             return True, timestamp, _sanitize_evidence(line), None
     return False, None, None, None
+
+
+def _reject_nonfinite(value: str) -> None:
+    raise ValueError("not a JSON number")
 
 
 def _read_gateway_state() -> tuple[dict[str, Any] | None, str | None]:
@@ -390,60 +389,187 @@ def _read_gateway_state() -> tuple[dict[str, Any] | None, str | None]:
     except (OSError, UnicodeError):
         return None, "gateway_state_unreadable"
     try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
+        payload = json.loads(raw, parse_constant=_reject_nonfinite)
+    except (ValueError, RecursionError):
         return None, "gateway_state_invalid_json"
     if not isinstance(payload, dict):
         return None, "gateway_state_invalid_payload"
     return payload, None
 
 
-def probe_gwy_p3(
-    profile: str, main_pid: int | None
-) -> tuple[bool, str | None, str | None, str | None]:
-    """P-GWY-3 — per-profile platform_connected evidence.
+def _gateway_key(profile: str) -> str:
+    """The only state-file key that can attribute a connection to a profile."""
 
-    The only source that can attribute a connection to one profile is
-    the gateway state file's ``platforms["<profile>:feishu"]`` entry:
-    ``state == "connected"``.
+    return f"{profile}:{GW_PLATFORM}"
 
-    Staleness guard: the entry's ``writer_pid`` must equal the *current*
-    gateway MainPID. The state file is not refreshed while the gateway is
-    down, so a stale ``connected`` record from a previous gateway
-    lifetime would otherwise be reported as a live connection. A stale
-    record is judged as **no evidence** (unknown), never as connected.
+
+def _gateway_profiles(service: str) -> tuple[str, ...]:
+    """Channels this service judges; the aggregate judges both, aliases one."""
+
+    if service == GW_SERVICE_NAME:
+        return GW_CHANNEL_PROFILES
+    return (GW_SERVICE_PROFILES[service],)
+
+
+def _read_process_start_ticks(pid: int) -> int | None:
+    """Return this process's start-time ticks (``/proc/<pid>/stat`` field 22).
+
+    ``None`` means the current generation cannot be proven: the file is
+    unreadable, truncated, belongs to another PID, or the field is not a
+    decimal integer. The value stays internal to the round — it never
+    reaches ndJSON, stderr or the report.
     """
 
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    close = raw.rfind(")")
+    if close < 0:
+        return None
+    if not raw.startswith(f"{pid} (") or raw[close + 1:close + 2] != " ":
+        return None
+    fields = raw[close + 1 :].split()
+    if len(fields) <= 19 or not re.fullmatch(r"[0-9]+", fields[19]):
+        return None
+    try:
+        return int(fields[19])
+    except ValueError:
+        return None
+
+
+def probe_gwy_p2(unit_name: str, main_pid: int | None = None) -> tuple[bool, None, str | None]:
+    """Check the resolved PID, querying the unit only for standalone calls."""
     if main_pid is None:
-        return False, None, None, "no_main_pid"
+        main_pid, error = _unit_main_pid(unit_name)
+        if main_pid is None:
+            return False, None, error
+    return _probe_pid_alive_pid(main_pid)
 
-    payload, error = _read_gateway_state()
-    if payload is None:
-        return False, None, None, error
 
+def _observe_gateway_process(unit_name: str) -> tuple[dict[str, Any], int | None]:
+    """Record each available fact, but only release ticks for a healthy process."""
+    active, _, active_error = probe_gwy_p1(unit_name)
+    pid, pid_error = _unit_main_pid(unit_name)
+    alive = ticks = alive_error = None
+    if pid is not None:
+        alive, _, alive_error = probe_gwy_p2(unit_name, pid)
+        if alive and _has_budget():
+            ticks = _read_process_start_ticks(pid)
+    error = None
+    if not active:
+        error = active_error or "inactive"
+    elif pid is None:
+        error = pid_error or "no_main_pid"
+    elif not alive:
+        error = alive_error or "pid_dead"
+    elif ticks is None or not _has_budget():
+        error = "process_identity_unknown"
+    process = {
+        "active": active if active_error in (None, "inactive") else None,
+        "main_pid": pid,
+        "alive": alive if alive_error in (None, "pid_dead") else None,
+        "error": error,
+    }
+    return process, None if error else ticks
+
+
+_GATEWAY_TIMESTAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?",
+    re.ASCII,
+)
+
+
+def _gateway_evidence(updated_at: Any, profile: str) -> str | None:
+    """Rebuild a bounded, redacted evidence string from ``updated_at``.
+
+    Only a whole-string ISO date-time is accepted; the timestamp is
+    rebuilt from the parsed value so untrusted text never survives.
+    """
+
+    if not isinstance(updated_at, str) or not _GATEWAY_TIMESTAMP.fullmatch(updated_at):
+        return None
+    try:
+        parsed = datetime.fromisoformat(updated_at)
+    except ValueError:
+        return None
+    evidence = f"{parsed.isoformat()} [connected (profile: {profile})]"
+    return evidence if len(evidence) <= 128 else None
+
+
+def _root_identity_error(payload: dict[str, Any], main_pid: int, ticks: int) -> str | None:
+    """Root writer fields may never contradict this round's process identity."""
+
+    for key, expected, minimum in (("pid", main_pid, 1), ("start_time", ticks, 0)):
+        if key not in payload:
+            continue
+        value = payload[key]
+        if type(value) is not int or value < minimum:
+            return "platform_identity_unknown"
+        if value != expected:
+            return "platform_state_stale"
+    return None
+
+
+def probe_gwy_p3(
+    profile: str,
+    payload: dict[str, Any] | None,
+    read_error: str | None,
+    main_pid: int,
+    ticks: int,
+) -> tuple[bool, str | None, str | None]:
+    """P-GWY-3 — judge ONE channel key from this round's shared snapshot.
+
+    The caller owns the single read/parse of the root state file and the
+    single process identity observation; this function performs no I/O
+    and never lets one key's outcome decide the other. Returns
+    ``(confirmed, evidence, error)``.
+    """
+
+    if read_error is not None or payload is None:
+        return False, None, read_error
     platforms = payload.get("platforms")
     if not isinstance(platforms, dict):
-        return False, None, None, "gateway_state_no_platforms"
+        return False, None, "gateway_state_no_platforms"
 
-    entry = platforms.get(f"{profile}:feishu")
+    key = _gateway_key(profile)
+    if key not in platforms:
+        return False, None, "platform_not_found"
+    entry = platforms[key]
     if not isinstance(entry, dict):
-        return False, None, None, "platform_not_found"
+        return False, None, "platform_invalid"
+
+    # An entry may declare its own ownership; a conflict is a mismatch,
+    # but a missing declaration never rejects a legitimately named key.
+    for field, expected in (("profile", profile), ("platform", GW_PLATFORM)):
+        if field in entry and entry[field] != expected:
+            return False, None, "platform_owner_mismatch"
 
     writer_pid = entry.get("writer_pid")
     if writer_pid is None:
-        return False, None, None, "platform_writer_pid_missing"
+        return False, None, "platform_writer_pid_missing"
     if type(writer_pid) is not int or writer_pid <= 0:
-        return False, None, None, "platform_writer_pid_invalid"
+        return False, None, "platform_writer_pid_invalid"
     if writer_pid != main_pid:
-        return False, None, None, "platform_state_stale"
+        return False, None, "platform_state_stale"
 
-    if entry.get("state") != "connected":
-        return False, None, None, "platform_not_connected"
+    writer_start = entry.get("writer_start_time")
+    if type(writer_start) is not int or writer_start < 0:
+        return False, None, "platform_identity_unknown"
+    if writer_start != ticks:
+        return False, None, "platform_state_stale"
 
-    updated_at = str(entry.get("updated_at") or "")
-    timestamp = updated_at[:25].strip() or None
-    evidence = _sanitize_evidence(f"{updated_at} [Lark] connected (profile: {profile})")
-    return True, timestamp, evidence, None
+    root_error = _root_identity_error(payload, main_pid, ticks)
+    if root_error is not None:
+        return False, None, root_error
+
+    state = entry.get("state")
+    if not isinstance(state, str):
+        return False, None, "platform_state_invalid"
+    if state != "connected":
+        return False, None, "platform_not_connected"
+
+    return True, _gateway_evidence(entry.get("updated_at"), profile), None
 
 
 def _unit_main_pid(unit_name: str) -> tuple[int | None, str | None]:
@@ -468,10 +594,13 @@ def _unit_main_pid(unit_name: str) -> tuple[int | None, str | None]:
     if shown.returncode != 0:
         return None, "show_failed"
     pid = (shown.stdout or "").strip()
-    pid = pid.split()[0] if pid else ""
-    if not pid or pid == "0" or not pid.isdigit():
+    if not pid.isascii() or not pid.isdecimal():
         return None, "no_main_pid"
-    return int(pid), None
+    try:
+        value = int(pid)
+    except ValueError:
+        return None, "no_main_pid"
+    return (value, None) if value > 0 else (None, "no_main_pid")
 
 
 def _probe_pid_alive_pid(main_pid: int) -> tuple[bool, int | None, str | None]:
@@ -497,13 +626,19 @@ def _unit_for_service(service: str) -> str:
     return {
         DSA_SERVICE_NAME: DSA_UNIT,
         TACN_SERVICE_NAME: TACN_UNIT,
+        GW_SERVICE_NAME: GW_UNIT,
         GW_YQUANT_SERVICE_NAME: GW_UNIT,
         GW_YINGLONG_SERVICE_NAME: GW_UNIT,
     }[service]
 
 
-def _unit_active_ts(unit_name: str) -> int:
-    """Read the unit active timestamp when available, with a safe fallback."""
+def _has_budget() -> bool:
+    deadline = _COMMAND_DEADLINE.get()
+    return deadline is None or time.monotonic() < deadline
+
+
+def _unit_active_ts(unit_name: str) -> int | None:
+    """Skip auxiliary journal collection if the current start cannot be located."""
 
     if UNIT_ACTIVE_TS_OVERRIDE is not None:
         return UNIT_ACTIVE_TS_OVERRIDE
@@ -532,9 +667,9 @@ def _unit_active_ts(unit_name: str) -> int:
                 f"{match.group(1)} {match.group(2)}", "%Y-%m-%d %H:%M:%S"
             )
             return int(parsed.timestamp())
-    except (FileNotFoundError, ValueError, subprocess.SubprocessError):
-        pass
-    return int(time.time())
+    except (OSError, ValueError, OverflowError, subprocess.SubprocessError):
+        return None
+    return None
 
 
 # Round evaluators -----------------------------------------------------------
@@ -551,32 +686,12 @@ def _probe_pid_and_listener() -> tuple[int | None, str | None, int | None, list[
     """
 
     ls_cache: list[str] = []
-    try:
-        shown = _run(
-            ["systemctl", "--user", "show", "-p", "MainPID", DSA_UNIT, "--value"],
-            capture=True,
-            text=True,
-            timeout=10,
-        )
-    except FileNotFoundError:
-        return None, "systemctl_not_found", None, ls_cache
-    except subprocess.TimeoutExpired:
-        return None, "systemctl_timeout", None, ls_cache
-    if shown.returncode != 0:
-        return None, "show_failed", None, ls_cache
-    pid_text = (shown.stdout or "").strip().split()
-    pid_value = pid_text[0] if pid_text else ""
-    if not pid_value or pid_value == "0" or not pid_value.isdigit():
-        return None, "no_main_pid", None, ls_cache
-    main_pid = int(pid_value)
-    try:
-        process = _run(["ps", "-p", str(main_pid)], timeout=10)
-    except FileNotFoundError:
-        return main_pid, "ps_not_found", None, ls_cache
-    except subprocess.TimeoutExpired:
-        return main_pid, "ps_timeout", None, ls_cache
-    if process.returncode != 0:
-        return main_pid, "pid_dead", None, ls_cache
+    main_pid, error = _unit_main_pid(DSA_UNIT)
+    if main_pid is None:
+        return None, error, None, ls_cache
+    alive, _, error = _probe_pid_alive_pid(main_pid)
+    if not alive:
+        return main_pid, error, None, ls_cache
 
     try:
         ss_result = _run(["ss", "-ltnp"], capture=True, text=True, timeout=10)
@@ -590,12 +705,8 @@ def _probe_pid_and_listener() -> tuple[int | None, str | None, int | None, list[
     ls_cache = raw_lines
     listener_pids: set[int] = set()
     for line in raw_lines:
-        match = re.search(
-            rf"127\.0\.0\.1:8888\b.*?pid=(\d+)",
-            line,
-        )
-        if match:
-            listener_pids.add(int(match.group(1)))
+        if line.split()[3:4] == [DSA_HEALTH_LISTEN]:
+            listener_pids.update(map(int, re.findall(r"\bpid=([0-9]+)\b", line)))
     if not listener_pids:
         return main_pid, None, None, ls_cache
     if len(listener_pids) > 1:
@@ -639,7 +750,7 @@ def _probe_dsa_p4(main_pid: int, listener_pid: int | None) -> tuple[bool, int | 
         return False, None, "cgroup_unreadable"
     if main_cgroup != listener_cgroup:
         return False, None, "cgroup_mismatch"
-    if DSA_CGROUP_UNIT_FRAGMENT not in main_cgroup:
+    if not any(DSA_CGROUP_UNIT_FRAGMENT in line.split('/') for line in main_cgroup.splitlines()):
         return False, None, "cgroup_unit_mismatch"
     return True, None, None
 
@@ -692,101 +803,54 @@ def _evaluate_tacn(results: dict[str, Any]) -> str:
     return "starting"
 
 
-def _probe_round_gwy(
-    service: str, unit: str, unit_active_ts: int
-) -> dict[str, Any]:
-    """Run P-GWY-1/2/3 for one gateway profile against the shared unit.
-
-    P-GWY-1 and P-GWY-2 are unit-level (the multiplexed gateway has one
-    unit). P-GWY-3 is per-profile and is judged from the gateway state
-    file. The unit journal is queried as **corroboration only**
-    (``P-GWY-3J``) — its ``connected`` lines carry no profile name and
-    therefore never decide the per-profile verdict.
-    """
-
-    p1 = (f"systemd:{unit}", *probe_gwy_p1(unit))
-    main_pid, pid_error = _unit_main_pid(unit)
-    if main_pid is None:
-        p2 = (f"pid:{unit}", False, None, pid_error)
-    else:
-        p2 = (f"pid:{unit}", *probe_gwy_p2(unit, main_pid))
-    profile = GW_SERVICE_PROFILES[service]
-    matched, timestamp, evidence, error = probe_gwy_p3(profile, main_pid)
-    p3 = ("gateway_state:platform_connected", matched, timestamp, evidence, error)
-    journal_matched, journal_ts, journal_evidence, journal_error = (
-        probe_gwy_journal_connected(unit, unit_active_ts)
-    )
-    p3j = (
-        "journal:unit_connected",
-        journal_matched,
-        journal_ts,
-        journal_evidence,
-        journal_error,
-    )
-    return {"P-GWY-1": p1, "P-GWY-2": p2, "P-GWY-3": p3, "P-GWY-3J": p3j}
+def _probe_round_gwy(service: str, unit: str) -> dict[str, Any]:
+    """Share one process generation and snapshot, never a previous channel verdict."""
+    process, ticks = _observe_gateway_process(unit)
+    channels = {}
+    results = {"process": process, "channels": channels}
+    if ticks is not None:
+        payload, read_error = _read_gateway_state()
+    for profile in _gateway_profiles(service):
+        if ticks is None:
+            ok, evidence, error = False, None, "process_unavailable"
+        else:
+            ok, evidence, error = probe_gwy_p3(
+                profile, payload, read_error, process["main_pid"], ticks
+            )
+        channels[_gateway_key(profile)] = {
+            "platform_connected": "confirmed_at_boot" if ok else "unknown",
+            "platform_evidence": evidence,
+            "error": error,
+        }
+    if ticks is not None and _has_budget():
+        since = _unit_active_ts(unit)
+        if since is not None and _has_budget():
+            results["P-GWY-3J"] = probe_gwy_journal_connected(unit, since)
+    return results
 
 
-def _evaluate_gwy(results: dict[str, Any]) -> tuple[str, str | None, str | None]:
-    p1 = results["P-GWY-1"][1]
-    p2 = results["P-GWY-2"][1]
-    matched = results["P-GWY-3"][1]
-    evidence = results["P-GWY-3"][3]
-    if p1 and p2 and matched:
-        return "ready", "confirmed_at_boot", evidence
-    if p1 and p2 and not matched:
-        return "degraded", "unknown", None
-    return "starting", None, None
-
-
-def _first_error(*entries: tuple[Any, ...]) -> str | None:
-    for entry in entries:
-        error = entry[-1]
-        if error:
-            return str(error)
-    return None
+def _evaluate_gwy(results: dict[str, Any]) -> tuple[str, str | None, str | None, str | None]:
+    process = results["process"]
+    channels = results["channels"]
+    if process["error"]:
+        return "starting", None, None, process["error"]
+    for channel in channels.values():
+        if channel["error"]:
+            return "degraded", "unknown", None, channel["error"]
+    evidence = next(iter(channels.values()))["platform_evidence"] if len(channels) == 1 else None
+    return "ready", "confirmed_at_boot", evidence, None
 
 
 def _state_probe_details(service: str, results: dict[str, Any]) -> tuple[str, int | None, str | None]:
+    """Keep the HTTP target and status together; never mask an unmet prerequisite."""
     if service == DSA_SERVICE_NAME:
-        entries = [
-            results["P-DSA-1"],
-            results.get("P-DSA-2"),
-            results["P-DSA-3"],
-            results["P-DSA-4"],
-        ]
-    elif service == TACN_SERVICE_NAME:
-        entries = [results[f"P-TACN-{i}"] for i in (2, 3, 1, 4)]
+        http = results.get("P-DSA-2", results["P-DSA-1"])
+        checks = (http, results["P-DSA-3"], results["P-DSA-4"])
     else:
-        entries = [results["P-GWY-3"], results["P-GWY-2"], results["P-GWY-1"]]
-    entries = [entry for entry in entries if entry is not None]
-    for entry in entries:
-        if entry[1]:
-            return str(entry[0]), entry[2] if isinstance(entry[2], int) else None, None
-    entry = entries[0]
-    return str(entry[0]), entry[2] if isinstance(entry[2], int) else None, _first_error(*entries)
-
-
-def _dsa_pick_last_error(results: dict[str, Any]) -> str | None:
-    """Pick the most specific failure reason from a DSA round.
-
-    The DSA budget machine must surface the deepest subsystem error
-    (e.g. ``listener_pid_mismatch``, ``cgroup_unit_mismatch``) on the
-    terminal ``failed`` emission, not the generic
-    ``consecutive_failures`` placeholder that ``_state_probe_details``
-    falls back to when no probe is "PASS". Returns ``None`` if every
-    probe reports success.
-    """
-
-    for key in ("P-DSA-4", "P-DSA-3", "P-DSA-1", "P-DSA-2"):
-        entry = results.get(key)
-        if entry is None:
-            continue
-        if entry[1]:
-            continue
-        error = entry[-1]
-        if error:
-            return str(error)
-    return None
+        http = results["P-TACN-2"]
+        checks = results.values()
+    error = next((entry[3] for entry in checks if not entry[1] and entry[3]), None)
+    return http[0], http[2], error
 
 
 # State machine --------------------------------------------------------------
@@ -843,13 +907,10 @@ def _probe_dsa_with_budget(
 
     now = time.monotonic()
     elapsed = now - started
-    deadline_reached = now >= deadline
-    cap = _dsa_max_probes_before_deadline(
-        interval, args.timeout, deadline - started
-    )
-
-    # Deadline branch — no new probe, no network/systemctl call.
-    if deadline_reached:
+    # Check before computing the cap: a late worker may have no budget at all.
+    if now >= deadline:
+        if not count:
+            raise TimeoutError("no DSA observation")
         final_state = _build_dsa_deadline_state(
             elapsed=elapsed,
             count=count,
@@ -871,6 +932,7 @@ def _probe_dsa_with_budget(
     # the remaining wall time directly) and then adjudicates
     # synchronously — bypassing the outer loop to avoid a 7th probe
     # round (DESIGN §2.3 rule 5).
+    cap = _dsa_max_probes_before_deadline(interval, args.timeout, deadline - started)
     if count >= cap:
         remaining = max(0.0, deadline - now)
         if remaining > 0:
@@ -893,12 +955,7 @@ def _probe_dsa_with_budget(
     results = _probe_round_dsa(args)
     status = _evaluate_dsa(results)
     probe, http_status, error = _state_probe_details(DSA_SERVICE_NAME, results)
-    # Surface the deepest failing probe error on each round emission;
-    # when the round was a complete success we fall back to the legacy
-    # state-details error, then to ``consecutive_failures`` only as a
-    # last resort so a true ``ready`` emission still carries ``None``.
-    round_error = error or _dsa_pick_last_error(results) or "consecutive_failures"
-    last_error = round_error if status != "ready" else error
+    last_error = None if status == "ready" else error or "consecutive_failures"
     state = _build_state(
         service=DSA_SERVICE_NAME,
         status=status,
@@ -906,7 +963,7 @@ def _probe_dsa_with_budget(
         probe_http_status=http_status,
         probe_error=last_error,
         probe_count=probe_count,
-        elapsed_seconds=elapsed,
+        elapsed_seconds=time.monotonic() - started,
         platform_connected=None,
         platform_evidence=None,
     )
@@ -915,13 +972,7 @@ def _probe_dsa_with_budget(
     if status == "ready":
         return state, None, probe_count, 0
 
-    next_consecutive_failures = consecutive_failures + 1
-    if probe_count < cap:
-        return None, None, probe_count, next_consecutive_failures
-    # ``probe_count == cap``: the last scheduled round was just
-    # completed. The next loop iteration will trigger the schedule-gate
-    # which waits for the deadline and adjudicates.
-    return None, None, probe_count, next_consecutive_failures
+    return None, None, probe_count, consecutive_failures + 1
 
 
 def _build_dsa_deadline_state(
@@ -938,31 +989,11 @@ def _build_dsa_deadline_state(
     ``starting`` and end the per-service observation. No new probe is
     triggered in either branch (DESIGN §2.3 rule 4 + SPEC R-006).
     """
-    last_error = _last_emitted_probe_error()
-    if consecutive_failures >= max_retries:
-        probe_error = last_error or "consecutive_failures"
-        return _build_state(
-            service=DSA_SERVICE_NAME,
-            status="failed",
-            probe=f"systemd:{DSA_UNIT}",
-            probe_http_status=None,
-            probe_error=probe_error,
-            probe_count=count,
-            elapsed_seconds=elapsed,
-            platform_connected=None,
-            platform_evidence=None,
-        )
-    return _build_state(
-        service=DSA_SERVICE_NAME,
-        status="starting",
-        probe=f"systemd:{DSA_UNIT}",
-        probe_http_status=None,
-        probe_error=last_error,
-        probe_count=count,
-        elapsed_seconds=elapsed,
-        platform_connected=None,
-        platform_evidence=None,
-    )
+    last = _LAST_DSA_STATE.get()
+    if last is None or last["probe_count"] != count:
+        raise RuntimeError("missing DSA observation")
+    status = "failed" if consecutive_failures >= max_retries else "starting"
+    return dict(last, status=status, elapsed_seconds=round(elapsed, 3))
 
 
 def probe_service(service: str, args: argparse.Namespace) -> dict[str, Any]:
@@ -986,11 +1017,10 @@ def _poll_service(
     unit = _unit_for_service(service)
     interval = max(0.0, float(args.interval))
     max_retries = max(1, int(args.max_retries))
-    active_ts = _unit_active_ts(unit) if service.startswith("gw-") else 0
     count = 0
     consecutive_failures = 0
 
-    _LAST_EMITTED_PROBE_ERROR.set(None)
+    _LAST_DSA_STATE.set(None)
     state = None
     while True:
         now = time.monotonic()
@@ -1014,7 +1044,9 @@ def _poll_service(
             if sleep_for > 0:
                 time.sleep(sleep_for)
             continue
-        if state is not None and now >= deadline:
+        if now >= deadline:
+            if state is None:
+                raise TimeoutError("no observation")
             # A deadline observation is not another probe. Keep profile-specific errors.
             state["elapsed_seconds"] = round(now - started, 3)
             if state["status"] == "starting":
@@ -1027,15 +1059,16 @@ def _poll_service(
             results = _probe_round_tacn(args)
             status = _evaluate_tacn(results)
             platform_connected = platform_evidence = None
+            probe, http_status, error = _state_probe_details(service, results)
+            if status == "ready":
+                error = None
         else:
-            results = _probe_round_gwy(service, unit, active_ts)
-            status, platform_connected, platform_evidence = _evaluate_gwy(results)
-
-        probe, http_status, error = _state_probe_details(service, results)
-        if status != "ready":
-            # Do not mask a failed unit check with a successful peer or journal.
-            failures = (entry for key, entry in results.items() if key != "P-GWY-3J" and not entry[1])
-            error = _first_error(*failures) or error
+            results = _probe_round_gwy(service, unit)
+            status, platform_connected, platform_evidence, error = _evaluate_gwy(results)
+            http_status = None
+            probe = "gateway_state:platform_connected"
+            if status == "starting":
+                probe = f"systemd:{unit}" if results['process']['active'] is not True else f"pid:{unit}"
         elapsed = time.monotonic() - started
         state = _build_state(
             service=service,
@@ -1048,11 +1081,13 @@ def _poll_service(
             platform_connected=platform_connected,
             platform_evidence=platform_evidence,
         )
+        if service == GW_SERVICE_NAME:
+            state.update(process=results["process"], channels=results["channels"])
         _emit(state)
 
         if status == "ready":
             return state
-        if status == "degraded" and not service.startswith("gw-"):
+        if status == "degraded" and service not in GW_SERVICES:
             return state
 
         if status == "starting":
@@ -1083,96 +1118,116 @@ def _boot_id() -> str:
 def _report_service(state: dict[str, Any]) -> dict[str, Any]:
     """Map ndJSON status fields to the cold-start report contract."""
 
-    return {
-        "name": state["service"],
-        "status": state["status"],
-        "probe_count": state["probe_count"],
-        "elapsed": state["elapsed_seconds"],
-        "platform_connected": state.get("platform_connected"),
-        "platform_evidence": state.get("platform_evidence"),
-        "error": state.get("probe_error"),
-        "side_effect_free": True,
-    }
+    item = state.copy()
+    item.pop("probe")
+    http_status = item.pop("probe_http_status")
+    if state["service"] == GW_SERVICE_NAME and http_status is not None:
+        raise ValueError("unexpected gateway HTTP result")
+    item.update(name=item.pop("service"), elapsed=item.pop("elapsed_seconds"),
+                error=item.pop("probe_error"))
+    if len(item) != len(state) - 2:
+        raise ValueError("conflicting projection fields")
+    return item
 
 
-def _complete_service_record(item: dict[str, Any]) -> dict[str, Any]:
-    """Ensure every per-service record carries every schema-required field.
-
-    The ``cold_start_report_schema.json`` ``additionalProperties: false``
-    contract requires ``name``, ``status``, ``probe_count``, ``elapsed`` and
-    ``side_effect_free`` to be present on every services[] entry. When a
-    merge input is missing ``probe_count`` or supplies one that is not an
-    integer ``>= 1`` (bool is also invalid), this helper raises
-    ``ValueError`` so the malformed entry cannot be injected into
-    services[]. For the remaining optional fields a missing value is
-    filled with a safe default so the on-disk report cannot regress the
-    schema invariant. ``side_effect_free`` is always forced to ``True`` —
-    the readiness probe is read-only by contract and this invariant must
-    not be relaxed by a merge input.
-    """
-
-    completed = dict(item)
-    # cold_start_report_schema.json requires ``probe_count``: integer, minimum 1.
-    # Reject missing, non-int (bool is also invalid), or <1 so a partial /
-    # malformed payload cannot inject a schema-invalid entry into services[].
-    probe_count = completed.get("probe_count")
-    if isinstance(probe_count, bool) or not isinstance(probe_count, int) or probe_count < 1:
-        raise ValueError(f"probe_count must be int >= 1 (got {probe_count!r})")
-    completed.setdefault("elapsed", 0.0)
-    completed.setdefault("platform_connected", None)
-    completed.setdefault("platform_evidence", None)
-    completed.setdefault("error", None)
-    completed["side_effect_free"] = True
-    return completed
+_STATE_ERRORS = {
+    "gateway_state_missing", "gateway_state_unreadable", "gateway_state_invalid_json",
+    "gateway_state_invalid_payload", "gateway_state_no_platforms",
+}
+_CHANNEL_ERRORS = _STATE_ERRORS | {
+    "platform_not_found", "platform_invalid", "platform_owner_mismatch",
+    "platform_writer_pid_missing", "platform_writer_pid_invalid", "platform_state_stale",
+    "platform_identity_unknown", "platform_state_invalid", "platform_not_connected",
+}
 
 
-def _merge_reports(existing: dict[str, Any] | None, payload: dict[str, Any]) -> dict[str, Any]:
-    """Merge concurrent per-service callbacks without losing prior states.
+def _require(condition: bool) -> None:
+    if not condition:
+        raise ValueError("invalid report")
 
-    When two readiness probes complete during the same boot (e.g. the four
-    systemd ``ExecStartPost=`` callbacks racing), the second writer must
-    not silently drop a service record from the first writer. This merger:
 
-    * Keeps the latest per-service record by ``name``.
-    * Fills in any schema-required field that is missing on either side,
-      so the merged document always satisfies the
-      ``cold_start_report_schema.json`` contract (``additionalProperties:
-      false`` and the per-service ``required`` list).
-    * Forces ``side_effect_free`` to ``True`` at every level. The probe is
-      zero-side-effect by construction; the merge must not introduce a
-      window where the report claims otherwise.
-    """
+def _seconds(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
-    if not existing or existing.get("boot_id") != payload.get("boot_id"):
-        # Different boot: the incoming payload supersedes the previous file.
-        completed = dict(payload)
-        completed["side_effect_free"] = True
-        completed["services"] = [_complete_service_record(s)
-                                  for s in completed.get("services", [])
-                                  if isinstance(s, dict)]
-        return completed
-    merged = dict(existing)
-    services: dict[str, dict[str, Any]] = {}
-    for item in existing.get("services", []):
-        if isinstance(item, dict) and item.get("name"):
-            services[str(item["name"])] = _complete_service_record(item)
-    for item in payload.get("services", []):
-        if not isinstance(item, dict) or not item.get("name"):
-            continue
-        name = str(item["name"])
-        prior = services.get(name, {})
-        # Newer values overwrite older ones; missing keys fall back to the
-        # prior record so neither writer regresses the schema.
-        merged_item = dict(prior)
-        merged_item.update(item)
-        services[name] = _complete_service_record(merged_item)
-    merged["services"] = list(services.values())
-    merged["total_wait_seconds"] = max(
-        [float(merged.get("total_wait_seconds", 0.0))]
-        + [float(item.get("elapsed", 0.0)) for item in services.values()]
-    )
-    merged["side_effect_free"] = True
-    return merged
+
+def _validate_gateway(item: dict[str, Any]) -> None:
+    process = item["process"]
+    _require(type(process) is dict and set(process) == {"active", "main_pid", "alive", "error"})
+    active, pid, alive, error = (process[k] for k in ("active", "main_pid", "alive", "error"))
+    _require(active is None or type(active) is bool)
+    _require(alive is None or type(alive) is bool)
+    _require(pid is None or (type(pid) is int and pid > 0))
+    _require(pid is not None or alive is None)
+    system_errors = ("systemctl_not_found", "systemctl_timeout")
+    if active is None:
+        _require(error in system_errors)
+    elif not active:
+        _require(error == "inactive")
+    elif pid is None:
+        _require(error in (*system_errors, "show_failed", "no_main_pid"))
+    elif alive is None:
+        _require(error in ("ps_timeout", "ps_not_found"))
+    elif not alive:
+        _require(error == "pid_dead")
+    else:
+        _require(error in (None, "process_identity_unknown"))
+
+    channels = item["channels"]
+    _require(type(channels) is dict and set(channels) == set(map(_gateway_key, GW_CHANNEL_PROFILES)))
+    reasons = []
+    for profile in GW_CHANNEL_PROFILES:
+        channel = channels[_gateway_key(profile)]
+        _require(type(channel) is dict and set(channel) == {
+            "platform_connected", "platform_evidence", "error"
+        })
+        reason, evidence = channel["error"], channel["platform_evidence"]
+        reasons.append(reason)
+        if error:
+            _require(reason == "process_unavailable")
+        if reason is None:
+            _require(channel["platform_connected"] == "confirmed_at_boot")
+            if evidence is not None:
+                _require(isinstance(evidence, str) and len(evidence) <= 128)
+                _require(_gateway_evidence(evidence.partition(" [")[0], profile) == evidence)
+        else:
+            _require(channel["platform_connected"] == "unknown" and evidence is None)
+            _require(bool(error) or reason in _CHANNEL_ERRORS)
+    if any(reason in _STATE_ERRORS for reason in reasons):
+        _require(reasons[0] == reasons[1])
+    summary = error or reasons[0] or reasons[1]
+    _require(item["error"] == summary)
+    _require(item["status"] == ("failed" if error else "degraded" if summary else "ready"))
+    _require(item["platform_connected"] == (
+        None if error else "unknown" if summary else "confirmed_at_boot"
+    ))
+
+
+def _validate_report(payload: dict[str, Any]) -> None:
+    """Only this invocation's complete two-item format may reach the lock."""
+    _require(type(payload) is dict and set(payload) == {
+        "boot_id", "services", "total_wait_seconds", "side_effect_free"
+    })
+    _require(payload["side_effect_free"] is True)
+    _require(isinstance(payload["boot_id"], str) and bool(payload["boot_id"]))
+    services = payload["services"]
+    _require(type(services) is list and len(services) == 2)
+    fields = {"name", "status", "probe_count", "elapsed", "platform_connected",
+              "platform_evidence", "error", "side_effect_free"}
+    for name, item in zip(ALL_SERVICES, services, strict=True):
+        expected = fields if name == DSA_SERVICE_NAME else fields | {"process", "channels"}
+        _require(type(item) is dict and set(item) == expected and item["name"] == name)
+        _require(item["side_effect_free"] is True and item["platform_evidence"] is None)
+        _require(type(item["probe_count"]) is int and item["probe_count"] > 0)
+        _require(_seconds(item["elapsed"]))
+    dsa, gateway = services
+    _require(dsa["platform_connected"] is None and dsa["status"] in ("starting", "failed", "ready"))
+    if dsa["status"] == "ready":
+        _require(dsa["error"] is None)
+    else:
+        _require(isinstance(dsa["error"], str) and bool(dsa["error"]))
+    _validate_gateway(gateway)
+    total = payload["total_wait_seconds"]
+    _require(_seconds(total) and total == max(dsa["elapsed"], gateway["elapsed"]))
 
 
 @contextmanager
@@ -1201,22 +1256,15 @@ def _write_report(path: Path, payload: dict[str, Any]) -> None:
     """Atomically replace a report; inability to write is warning-only."""
 
     try:
+        _validate_report(payload)
         path.parent.mkdir(parents=True, exist_ok=True)
         with _report_lock(path.parent):
-            existing: dict[str, Any] | None = None
-            try:
-                existing_payload = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(existing_payload, dict):
-                    existing = existing_payload
-            except (FileNotFoundError, OSError, json.JSONDecodeError):
-                pass
-            merged = _merge_reports(existing, payload)
             fd, temporary = tempfile.mkstemp(
                 prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
             )
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                    json.dump(merged, stream, ensure_ascii=False, indent=2)
+                    json.dump(payload, stream, ensure_ascii=False, indent=2, allow_nan=False)
                     stream.write("\n")
                     stream.flush()
                     os.fsync(stream.fileno())
@@ -1228,11 +1276,7 @@ def _write_report(path: Path, payload: dict[str, Any]) -> None:
                     pass
                 raise
     except Exception as exc:  # report persistence must not alter readiness
-        print(
-            f"readiness_probe: cannot write report to {path}: "
-            f"{exc.__class__.__name__}: {exc}",
-            file=sys.stderr,
-        )
+        print(f"readiness_probe: cannot write report: {type(exc).__name__}", file=sys.stderr)
 
 
 def _build_report(services: list[dict[str, Any]], boot_id: str | None = None) -> dict[str, Any]:
@@ -1240,9 +1284,7 @@ def _build_report(services: list[dict[str, Any]], boot_id: str | None = None) ->
     return {
         "boot_id": boot_id or _boot_id(),
         "services": converted,
-        "total_wait_seconds": round(
-            max((float(item["elapsed"]) for item in converted), default=0.0), 3
-        ),
+        "total_wait_seconds": max(item["elapsed"] for item in converted),
         "side_effect_free": True,
     }
 
@@ -1259,7 +1301,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         description="Probe YQuant service readiness using bounded, read-only checks.",
     )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--service", choices=ALL_SERVICES)
+    group.add_argument("--service", choices=SERVICE_CHOICES)
     group.add_argument("--all", action="store_true")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     parser.add_argument("--interval", type=float, default=DEFAULT_INTERVAL)
@@ -1285,29 +1327,20 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if not 0 < args.timeout <= DEFAULT_TIMEOUT:
         parser.error("--timeout must be in (0, 10]")
-    if args.interval < 0:
+    if not math.isfinite(args.interval) or args.interval < 0:
         parser.error("--interval must be non-negative")
     if args.max_retries < 1:
         parser.error("--max-retries must be at least 1")
-    # DSA budget is frozen to exactly 24 seconds per RFC §5.3.1 / SPEC
-    # §5.4.1 / DESIGN §2.2. We still accept float input (and reject the
-    # sentinel 0) but hard-reject any drift away from 24.0 so a future
-    # operator can't silently expand the budget into an unbounded wait
-    # or trim it below the measured cold-start baseline. The default of
-    # ``DEFAULT_DSA_BUDGET_SECONDS`` already yields 24.0 on a clean
-    # checkout; the explicit ``abs(...) <= 1e-9`` allows a tiny float
-    # repr drift without permitting a real change.
-    if not (abs(float(args.dsa_budget_seconds) - DEFAULT_DSA_BUDGET_SECONDS) <= 1e-9
-            and float(args.dsa_budget_seconds) > 0):
+    if args.dsa_budget_seconds != DEFAULT_DSA_BUDGET_SECONDS:
         parser.error(
             f"--dsa-budget-seconds must be exactly "
             f"{DEFAULT_DSA_BUDGET_SECONDS} (got {args.dsa_budget_seconds})"
         )
-    if args.report:
+    if args.report is not None:
         try:
             requested = Path(args.report).expanduser().resolve(strict=False)
             allowed = REPORT_PATH.resolve(strict=False)
-        except OSError:
+        except (OSError, RuntimeError, ValueError):
             parser.error("--report path cannot be resolved")
         if requested != allowed:
             parser.error(f"--report must be exactly {allowed}")
@@ -1343,19 +1376,19 @@ def main(argv: list[str] | None = None) -> int:
     try:
         final_states = _probe_all(args) if args.all else [probe_service(args.service, args)]
     except Exception as exc:  # unexpected command/runtime failure
-        print(f"readiness_probe: internal error: {exc}", file=sys.stderr)
+        print(f"readiness_probe: internal error: {type(exc).__name__}", file=sys.stderr)
         return EXIT_INTERNAL
 
     if args.report:
         if args.all:
-            _write_report(
-                REPORT_PATH,
-                _build_report(final_states, boot_id=args.boot_id),
-            )
+            try:
+                _write_report(REPORT_PATH, _build_report(final_states, boot_id=args.boot_id))
+            except Exception as exc:
+                print(f"readiness_probe: cannot build report: {type(exc).__name__}", file=sys.stderr)
         else:
             print(
                 "readiness_probe: skipping canonical report write for --service; "
-                "use --all --report to write the four-service report",
+                "use --all --report to write the two-service report",
                 file=sys.stderr,
             )
     if any(state["status"] == "failed" for state in final_states):

@@ -5,16 +5,16 @@
 | 状态 | 已冻结（事后归档） |
 | 作者 | YQuant-Principal |
 | 创建日期 | 2026-10-28 |
-| 最后更新 | 2026-10-28 |
-| 版本号 | V1.1 |
+| 最后更新 | 2026-12-31 |
+| 版本号 | V1.2 |
 | 来源 | 主控会话迁移执行记录 + Kanban t_afd21921 |
 | 目标模块 | 10_infra（基础设施 / 服务治理） |
 | 适配 Agent | YQuant-Developer-Engineer（无，本卡零代码）、YQuant-Test-Engineer（验证） |
 
 关联文档：
-- [SPEC V1.1](../../spec/10_infra/SPEC-10-015-gateway-multiplex-migration-acceptance.md)
-- [DESIGN V1.1](../../design/10_infra/DESIGN-10-015-gateway-multiplex-migration-acceptance.md)
-- 前置契约：RFC/SPEC/DESIGN-10-010（readiness 与冷启动治理）
+- [SPEC V1.2](../../spec/10_infra/SPEC-10-015-gateway-multiplex-migration-acceptance.md) §1
+- [DESIGN V1.2](../../design/10_infra/DESIGN-10-015-gateway-multiplex-migration-acceptance.md)（历史验收，未同步本轮，待 T2）
+- 后续巡检：[RFC-10-010 V0.4](RFC-10-010-service-readiness-and-cold-start-governance.md) §1、[SPEC-10-010 V0.4](../../spec/10_infra/SPEC-10-010-service-readiness-and-cold-start-governance.md) §3–§6。
 
 ---
 
@@ -24,10 +24,13 @@
 |---|---|---|---|
 | V1.0 | 2026-10-28 | 初始创建：固化 2026-10-27~28 网关多路复用迁移的两类契约变更（双层就绪探针口径、冷启动 audit unit 引用），归档六项验收实测证据、模型/代理配置变更、回滚资产与八项遗留 | YQuant-Principal |
 | V1.1 | 2026-10-28 | T3 修复：修正 §1.1 与 D2 的 `platform_evidence` 来源描述（实现为 `gateway_state.json` 条目 `updated_at` 派生；journal 命中 `P-GWY-3J` 只被计算、不进入输出）；遗留披露扩为九项（新增 L9）；L7 DNS 失败计数改为区间口径 | YQuant-Principal |
+| V1.2 | 2026-12-31 | D3 的旧覆盖止于历史版本，后续巡检指向 010 V0.4；不重签迁移结论 | YQuant-Principal |
 
 ---
 
 ## 1. 背景与原因
+
+**适用边界（2026-12-31）**：下文为 2026-10 迁移归档。§1.1、§2.2、D3 和 L2 所述旧版 010 及未回写状态均指当时；现行巡检已由 010 V0.4 定义为 DSA 与一个共享 Gateway，两个命名通道不再各占主项。这是巡检契约变化，不是再次迁移或验收。
 
 2026-10-27 23:56 – 2026-10-28 00:03（Asia/Shanghai），Hermes Gateway 从「每 profile 一个 systemd
 user unit」迁移为「单 unit 多路复用」：
@@ -130,7 +133,7 @@ profile 键映射：`<profile>:feishu`，gw-yquant→`yquant`、gw-yinglong→`y
 |---|---|---|
 | D1 | 双层就绪口径：unit 层判进程（`ActiveState=active` + `MainPID != 0`），profile 层判连接（`gateway_state.json` 的 `platforms["<profile>:feishu"].state`），`writer_pid == 当前 MainPID` 作陈旧防护 | 单 unit journal 无法归因 profile；per-profile 判决只能来自 gateway 状态文件。状态文件在网关宕机期间不刷新，`writer_pid` 防护避免把上一次网关生命周期的陈旧 `connected` 误判为在线 |
 | D2 | journal 降级为辅证：命中行只被内部计算（`P-GWY-3J`），不参与 per-profile 判决，也不写入 `platform_evidence`；`platform_evidence` 来自 `gateway_state.json` 条目的 `updated_at`（经有界脱敏） | journal `connected` 行不含 profile 名，两个 profile 会共享同一份证据，无法作为判决依据；「判决依据」与「证据字段来源」分离：判决与字段来源均不依赖 journal |
-| D3 | SPEC-10-010 关系：010 §4.3（及 §3.2.3/§3.2.4 的 per-profile unit 引用）被 10-015 SPEC 取代 | 010 引用的两个 unit 已从磁盘删除，其口径已不可执行；不重写 010 正文，避免扩大本卡范围。是否回写 010（建议追加一行指针对照）另行裁决 |
+| D3 | 历史：015 取代 010 V0.3 的 §4.3 及 §3.2.3/§3.2.4；该覆盖不延伸到 010 V0.4 | 新巡检沿用 D1/D2/D5 的单 unit、命名归属与 journal 辅证，在一次共享观察内校验两路，按 SPEC-10-015 §1 衔接 |
 | D4 | 代理口径：统一走代理 + `NO_PROXY` 域名分流（国内模型/飞书/内网直连，OpenAI/Codex/Claude 等海外服务走代理），不按 profile 拆分 | Pascal 已确认；default drop-in 统一引用中性 env 文件，消除 per-profile 重复 |
 | D5 | 机器人归属不变：gw-yquant↔`yquant:feishu`、gw-yinglong↔`yinglong:feishu` 映射不变 | 迁移只改 unit 拓扑，不改机器人凭据与消息归属 |
 
@@ -171,3 +174,5 @@ V1.1（2026-10-28）：T3 修复（Kanban t_368a7769）。修正 §1.1 与 D2 �
 来源描述（实现：`gateway_state.json` 条目 `updated_at` 经有界脱敏；journal 命中 `P-GWY-3J`
 只被计算、不进入任何输出，判定依据与字段来源均不依赖 journal）；遗留披露扩为九项
 （新增 L9 记录本次描述偏差修正）；L7 DNS 失败计数改为区间口径（约 400–750 条，依统计口径）。
+
+V1.2（2026-12-31）：仅同步后续巡检指针与 D3 适用范围，历史验收与遗留不变。

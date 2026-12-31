@@ -1,1253 +1,710 @@
 #!/usr/bin/env python3.12
-"""Offline tests for the YQuant cold-start readiness probe."""
+"""Offline cold-start contract: real CLI and rounds, simulated host boundaries."""
 
 from __future__ import annotations
 
 import json
 import subprocess
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from pathlib import Path
+from threading import Barrier, Event, Thread, local
 from types import SimpleNamespace
-from typing import Any
+from unittest.mock import Mock
 
 import pytest
+from jsonschema import Draft7Validator
 
 import scripts.service_readiness.readiness_probe as rp
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-class _FakeCompletedProcess:
-    """Minimal stand-in for ``subprocess.CompletedProcess``."""
-
-    def __init__(
-        self,
-        returncode: int,
-        stdout: str = "",
-        stderr: str = "",
-    ) -> None:
-        self.returncode = returncode
-        self.stdout = stdout
-        self.stderr = stderr
-
-
-class _FakeRunner:
-    """Records every ``_run`` invocation and returns preset responses."""
-
-    def __init__(self, responses: list[_FakeCompletedProcess] | None = None) -> None:
-        self.calls: list[tuple[list[str], dict[str, Any]]] = []
-        self._responses = list(responses or [])
-        self._default_response = _FakeCompletedProcess(0, "", "")
-
-    def __call__(
-        self,
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        self.calls.append((list(cmd), {"timeout": timeout, "capture": capture, "text": text}))
-        if self._responses:
-            return self._responses.pop(0)
-        return _FakeCompletedProcess(self._default_response.returncode,
-                                     self._default_response.stdout,
-                                     self._default_response.stderr)
-
-
-class _FakeJournal:
-    """Records every ``_journal`` invocation and returns preset stdout."""
-
-    def __init__(self, stdout: str = "", returncode: int = 0) -> None:
-        self.calls: list[dict[str, Any]] = []
-        self._stdout = stdout
-        self._returncode = returncode
-
-    def __call__(self, unit_name: str, since_ts: int) -> _FakeCompletedProcess:
-        self.calls.append({"unit_name": unit_name, "since_ts": since_ts})
-        return _FakeCompletedProcess(self._returncode, self._stdout, "")
-
-
-def _patch_runner_and_journal(
-    monkeypatch: pytest.MonkeyPatch,
-    runner: _FakeRunner,
-    journal: _FakeJournal,
-    *,
-    unit_active_ts: int = 1_700_000_000,
-) -> None:
-    """Install fakes; default ``unit_active_ts`` keeps tests deterministic."""
-    monkeypatch.setattr(rp, "_run", runner)
-    monkeypatch.setattr(rp, "_journal", journal)
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", unit_active_ts)
-
-
-class _SimpleNamespace:
-    """Lightweight stand-in for ``argparse.Namespace``."""
-
-    def __init__(self, **kw: Any) -> None:
-        self.__dict__.update(kw)
-
-
-def _make_args(**overrides: Any) -> Any:
-    """Build a minimal argparse Namespace mirroring the real CLI defaults."""
-    defaults: dict[str, Any] = {
-        "service": None,
-        "all": False,
-        "timeout": 10,
-        "interval": 0.0,
-        "max_retries": 3,
-        "report": None,
-        "boot_id": None,
-    }
-    defaults.update(overrides)
-    return _SimpleNamespace(**defaults)
-
-
-# ss -ltnp ``LISTEN`` row with a single PID matching MainPID=900
-_SS_READY_LINES_900 = (
-    'State   Recv-Q Send-Q Local Address:Port  Peer Address:Port\n'
-    'LISTEN  0      128    127.0.0.1:8888      0.0.0.0:*    users:(("python3.12",pid=900,fd=7))\n'
-)
-
-# ss -ltnp ``LISTEN`` row with a FOREIGN PID (910) — should NOT pass
-# MainPID consistency for a unit whose MainPID is 900.
-_SS_FOREIGN_LINES_910 = (
-    'State   Recv-Q Send-Q Local Address:Port  Peer Address:Port\n'
-    'LISTEN  0      128    127.0.0.1:8888      0.0.0.0:*    users:(("intruder",pid=910,fd=7))\n'
-)
-
-# cgroup for a real DSA launch: user slice -> unit fragment
-_CGROUP_DSA_FRAGMENT = (
-    "0::/user.slice/user-1000.slice/user@1000.service/"
-    "app.slice/daily-stock-analysis.service\n"
-)
-
-# cgroup belonging to a DIFFERENT unit — must trip P-DSA-4
-_CGROUP_OTHER_UNIT = (
-    "0::/user.slice/user-1000.slice/user@1000.service/"
-    "app.slice/some-other-service.service\n"
-)
-
-
-def _patch_dsa_cgroup(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
-    """Helper: return ``text`` from ``_cgroup_for_pid`` regardless of pid."""
-    monkeypatch.setattr(rp, "_cgroup_for_pid", lambda _pid: text)
-
-
-def _monotonic_at(values: list[float]) -> Any:
-    """Return a callable serving ``values`` in order, repeating the last value.
-
-    The first call captures ``started`` (DESIGN §2.3 requires it to be
-    the very first ``time.monotonic()`` invocation); subsequent calls
-    return the deque tail so the probe observes a deterministic clock.
-    """
-
-    iterator = iter(values)
-    last_remaining = values[-1]
-
-    def fake() -> float:
-        try:
-            return next(iterator)
-        except StopIteration:
-            return last_remaining
-
-    return fake
-
-
-def _patch_probe_round_spy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> list[int]:
-    """Wrap ``_probe_round_dsa`` with a call counter.
-
-    Returns a list (mutable reference) whose length equals the number
-    of times ``_probe_round_dsa`` was invoked during the test.  This
-    is the canonical round-level seam — raw ``_run`` call counts
-    cannot distinguish per-round internal probe detail from a seventh
-    probe (per T3.1F contract).
-    """
-    original = rp._probe_round_dsa
-    counter: list[int] = []
-
-    def spy(args: argparse.Namespace) -> dict[str, Any]:  # type: ignore[arg-type]  # noqa: PGH003
-        counter.append(1)
-        return original(args)
-
-    monkeypatch.setattr(rp, "_probe_round_dsa", spy)
-    return counter
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-01: health=200 + MainPID + listener PID + cgroup consistent → ready
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_01_health_pid_listener_cgroup_consistent_yields_ready(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-01 — health=200 + MainPID + listener PID match + matching
-    cgroup containing the unit fragment → status=ready on the very
-    first probe round (no failed emissions).
-    """
-
-    runner = _FakeRunner(
-        [
-            _FakeCompletedProcess(0, "", ""),               # P-DSA-1 curl /health=200
-            _FakeCompletedProcess(0, "900\n", ""),          # systemctl MainPID=900
-            _FakeCompletedProcess(0, "900 ...", ""),        # ps -p 900 PASS
-            _FakeCompletedProcess(0, _SS_READY_LINES_900, ""),  # ss -ltnp
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    _patch_dsa_cgroup(monkeypatch, _CGROUP_DSA_FRAGMENT)
-
-    args = _make_args(timeout=2, interval=2, max_retries=3)
-    final = rp.probe_service("DSA", args)
-
-    assert final["status"] == "ready"
-    assert final["probe_count"] == 1
-    assert final["side_effect_free"] is True
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-02: health=200 but listener PID mismatch → stays starting (under threshold)
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_02_health_200_but_listener_pid_mismatch_stays_starting_under_threshold(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-02 — health=200 but the 127.0.0.1:8888 listener is a
-    DIFFERENT process than MainPID → P-DSA-4 reports
-    ``listener_pid_mismatch``. Only 1 failure inside the budget means
-    consecutive_failures=1 < max_retries=3 at the deadline, so the
-    deadline branch keeps the final state ``starting``
-    (DESIGN §2.3 rule 4 + SPEC R-006).
-    """
-
-    runner = _FakeRunner(
-        [
-            # round 1 — health=200, MainPID=900, listener=910 (mismatch)
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "900\n", ""),
-            _FakeCompletedProcess(0, "900 ...", ""),
-            _FakeCompletedProcess(0, _SS_FOREIGN_LINES_910, ""),
-            # round 2 — same setup (cheap cushion before the deadline)
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "900\n", ""),
-            _FakeCompletedProcess(0, "900 ...", ""),
-            _FakeCompletedProcess(0, _SS_FOREIGN_LINES_910, ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    _patch_dsa_cgroup(monkeypatch, _CGROUP_DSA_FRAGMENT)
-
-    # Round 1 at t≈1s, then jump to t=30 > deadline=24.
-    monkeypatch.setattr(
-        rp.time, "monotonic", _monotonic_at([0.0, 0.0, 1.0, 30.0])
-    )
-
-    args = _make_args(timeout=2, interval=2, max_retries=3)
-    final = rp.probe_service("DSA", args)
-
-    # Only 1 failure → consecutive_failures=1 < max_retries=3 → stays starting
-    assert final["status"] == "starting", (
-        f"under-threshold deadline must stay 'starting', got {final['status']!r}"
-    )
-    assert final["probe_count"] == 1, (
-        f"only 1 round completed before deadline, got probe_count={final['probe_count']}"
-    )
-    assert final["probe_error"] == "listener_pid_mismatch"
-    assert final["side_effect_free"] is True
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-03: cgroup not in unit → 3 rounds reach cf=3 at deadline → failed
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_03_cgroup_not_in_unit_marks_failed_at_deadline(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-03 — health=200, MainPID matches listener PID, but the
-    cgroup does NOT include ``daily-stock-analysis.service`` →
-    P-DSA-4 reports ``cgroup_unit_mismatch``. The DSA budget machine
-    runs 3 consecutive mismatch rounds inside the budget, reaching
-    ``consecutive_failures=3 == max_retries`` at the 24-second
-    deadline, then emits ``failed`` with that exact reason.
-    """
-
-    ss_lines = (
-        'LISTEN 0 128 127.0.0.1:8888 0.0.0.0:* users:(("python",pid=777,fd=7))\n'
-    )
-    # 3 rounds × 4 _run calls each = 12 responses
-    runner = _FakeRunner(
-        [
-            _FakeCompletedProcess(0, "", ""),      # curl /health=200
-            _FakeCompletedProcess(0, "777\n", ""),  # MainPID
-            _FakeCompletedProcess(0, "777 ...", ""),# ps -p 777
-            _FakeCompletedProcess(0, ss_lines, ""), # ss -ltnp
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "777\n", ""),
-            _FakeCompletedProcess(0, "777 ...", ""),
-            _FakeCompletedProcess(0, ss_lines, ""),
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "777\n", ""),
-            _FakeCompletedProcess(0, "777 ...", ""),
-            _FakeCompletedProcess(0, ss_lines, ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    _patch_dsa_cgroup(monkeypatch, _CGROUP_OTHER_UNIT)
-
-    # 3 cgroup-mismatch rounds at t≈[0, 4, 8], then cross deadline
-    monkeypatch.setattr(
-        rp.time,
-        "monotonic",
-        _monotonic_at(
-            [
-                0.0,    # started
-                0.0, 0.0, 4.5,   # R1
-                4.5, 5.0, 8.5,   # R2
-                8.5, 9.0, 12.5,  # R3
-                24.0, 24.0,       # deadline adjudication
-            ]
-        )
-    )
-
-    args = _make_args(timeout=2, interval=2, max_retries=3)
-    final = rp.probe_service("DSA", args)
-
-    # 3 rounds of cgroup mismatch → consecutive_failures=3 >= max_retries=3
-    assert final["status"] == "failed"
-    assert final["probe_count"] == 3
-    assert final["probe_error"] == "cgroup_unit_mismatch"
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-04: cap=6 inside budget → all 6 rounds emit starting, no premature failed
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_04_consecutive_failures_inside_budget_still_starting(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """DSA-UT-04 — once the 6-round closed-form cap has been consumed
-    but ``elapsed_seconds`` is still below the 24-second deadline, the
-    DSA budget machine MUST emit ``starting`` on every round and MUST
-    NEVER emit a terminal ``failed`` within the budget window. The
-    ``probe_count`` on the 6th emission must equal the closed-form cap.
-
-    We capture all emitted ndJSON lines so the test can verify budget-
-    window emissions independently of the final deadline observation
-    (which may legitimately produce ``failed`` when
-    ``consecutive_failures`` reaches the threshold at the deadline).
-
-    The previous loose ``status in {'starting', 'failed'}`` assertion
-    silently accepted the cap-vs-deadline misfire that T2.1R / T3R
-    flagged as R1; this stricter form is the canonical contract.
-    """
-
-    runner = _FakeRunner(
-        [
-            # 6 rounds × 2 _run calls each = 12 responses.
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    round_spy = _patch_probe_round_spy(monkeypatch)
-
-    # Six rounds at t≈[0, 4, 8, 12, 16, 20]; round 6 ends at t≈22;
-    # then the outer loop triggers schedule-gate / deadline at t=24.
-    monkeypatch.setattr(
-        rp.time,
-        "monotonic",
-        _monotonic_at(
-            [
-                0.0,   # started
-                0.0, 0.0, 0.5,     # round 1
-                4.5, 4.5, 5.0,     # round 2
-                8.5, 8.5, 9.0,     # round 3
-                12.5, 12.5, 13.0,  # round 4
-                16.5, 16.5, 17.0,  # round 5
-                20.5, 20.5, 22.0,  # round 6
-                24.0, 24.0,        # deadline adjudication
-            ]
-        ),
-    )
-
-    args = _make_args(timeout=2, interval=2, max_retries=3)
-    final = rp.probe_service("DSA", args)
-
-    emitted_lines = capsys.readouterr().out.strip().splitlines()
-    # 6 round emissions + 1 terminal deadline observation = 7
-    assert len(emitted_lines) == 7, (
-        f"expected 7 emissions (6 rounds + 1 deadline), got {len(emitted_lines)}"
-    )
-
-    for i in range(6):
-        state = json.loads(emitted_lines[i])
-        assert state["status"] == "starting", (
-            f"round {state['probe_count']} must be 'starting', got {state['status']!r}"
-        )
-        assert state["probe_count"] == i + 1
-
-    # Terminal deadline: cf=6 ≥ 3 → failed
-    assert final["status"] == "failed"
-    assert final["probe_count"] == 6
-    assert final["probe_error"] in {
-        "listener_not_found",
-        "no_main_pid",
-        "consecutive_failures",
-    }
-    assert final["side_effect_free"] is True
-    # Round spy confirms exactly 6 probe rounds (no 7th).
-    assert len(round_spy) == 6, (
-        f"expected exactly 6 _probe_round_dsa calls, got {len(round_spy)}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-05: budget=12, cf=3 >= mr=3 at deadline → exactly one failed
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_05_budget_expired_with_consecutive_failures_emits_exactly_one_failed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-05 — once the budget deadline elapses without ready AND
-    ``consecutive_failures`` has reached ``max_retries`` (3) inside the
-    budget, the helper emits EXACTLY one terminal ``failed`` line. The
-    threshold is genuinely exercised by driving three fully-failed
-    rounds before the deadline observation (cap=3 via budget=12,
-    interval=2, timeout=2). An off-by-one or strict-failed-on-cap-6
-    behavior would surface as a 4th probe round or as ``starting``
-    instead.
-
-    Adjusts previous fixture to verifiably demonstrate the
-    consecutive-failure threshold is met (cf=3 >= max_retries=3).
-    """
-
-    runner = _FakeRunner(
-        [
-            _FakeCompletedProcess(7, "", "curl_exit_7"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl_exit_7"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl_exit_7"),
-            _FakeCompletedProcess(0, "0\n", ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    round_spy = _patch_probe_round_spy(monkeypatch)
-
-    args = _make_args(timeout=2, interval=2, max_retries=3, dsa_budget_seconds=12.0)
-
-    # 3 failing rounds inside budget=12, then deadline fires.
-    # Round 3's now must be < 12.0 so the probe runs before deadline.
-    monkeypatch.setattr(
-        rp.time,
-        "monotonic",
-        _monotonic_at(
-            [
-                0.0,   # started
-                0.0, 0.5, 2.5,   # round 1
-                4.5, 7.0, 9.0,   # round 2
-                11.0, 11.5, 11.5, # round 3 (now=11.5 < deadline=12.0)
-                # Deadline adjudication
-                14.0, 14.0,       # deadline check: now=14 >= 12
-            ]
-        ),
-    )
-
-    final = rp.probe_service("DSA", args)
-
-    assert final["status"] == "failed"
-    assert final["probe_count"] == 3
-    assert final["probe_error"] in {
-        "listener_not_found",
-        "no_main_pid",
-        "consecutive_failures",
-    }
-    # Round spy confirms exactly 3 probe rounds (no 4th).
-    assert len(round_spy) == 3, (
-        f"expected exactly 3 _probe_round_dsa calls, got {len(round_spy)}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-05a: 6 closed-form cap rounds, deadline adjudication, no 7th probe
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_05a_deadline_exact_edge_no_seventh_probe(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-05a — when all 6 closed-form cap rounds complete before
-    the 24-second deadline, the helper MUST NOT start a seventh probe
-    round. The 6th round completes at t≈22s; the outer loop's next
-    invocation crosses the deadline and enters the deadline branch,
-    which adjudicates (cf=6 ≥ 3 → failed) without any new
-    ``_probe_round_dsa`` call. Total ``_run`` calls must equal
-    exactly 12 (6 rounds × 2 = curl + systemctl per round).
-    """
-
-    runner = _FakeRunner(
-        [
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(7, "", "curl: (7)"),
-            _FakeCompletedProcess(0, "0\n", ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    round_spy = _patch_probe_round_spy(monkeypatch)
-
-    args = _make_args(timeout=2, interval=2, max_retries=3)
-
-    monkeypatch.setattr(
-        rp.time,
-        "monotonic",
-        _monotonic_at(
-            [
-                0.0,   # started
-                0.0, 0.0, 0.5,     # round 1
-                4.5, 4.5, 5.0,     # round 2
-                8.5, 8.5, 9.0,     # round 3
-                12.5, 12.5, 13.0,  # round 4
-                16.5, 16.5, 17.0,  # round 5
-                20.5, 20.5, 22.0,  # round 6
-                24.0, 24.0,        # deadline adjudication
-            ]
-        ),
-    )
-
-    final = rp.probe_service("DSA", args)
-
-    assert final["status"] == "failed"
-    assert final["probe_count"] == 6
-    assert final["probe_error"] in {
-        "listener_not_found",
-        "no_main_pid",
-        "consecutive_failures",
-    }
-    # Round spy confirms exactly 6 probe rounds (no 7th).
-    assert len(round_spy) == 6, (
-        f"expected exactly 6 _probe_round_dsa calls, got {len(round_spy)}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# DSA-UT-05b: deadline under threshold (cf=3 < mr=4) → final starting, no failed
-# ---------------------------------------------------------------------------
-
-
-def test_dsa_ut_05b_deadline_under_threshold_no_fake_failed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """DSA-UT-05b — when the budget deadline expires with
-    ``consecutive_failures < max_retries`` (cf=3, max_retries=4), the
-    DSA budget machine MUST emit exactly one final ``starting``
-    observation, MUST NOT fabricate a ``failed``, and MUST NOT start
-    a 4th probe round.
-
-    Three fully-failed rounds produce cf=3 which is below the
-    max_retries=4 guard, so at deadline the adjudication yields
-    terminal ``starting``.
-    """
-
-    runner = _FakeRunner(
-        [
-            # 3 rounds × 2 _run calls each = 6 responses.
-            # P-DSA-1 curl OK (status=0) → skips P-DSA-2; systemctl returns MainPID=0.
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "0\n", ""),
-            _FakeCompletedProcess(0, "", ""),
-            _FakeCompletedProcess(0, "0\n", ""),
-        ]
-    )
-    journal = _FakeJournal()
-    _patch_runner_and_journal(monkeypatch, runner, journal)
-    round_spy = _patch_probe_round_spy(monkeypatch)
-
-    args = _make_args(timeout=2, interval=2, max_retries=4, dsa_budget_seconds=12.0)
-
-    monkeypatch.setattr(
-        rp.time,
-        "monotonic",
-        _monotonic_at(
-            [
-                0.0,   # started
-                0.0, 0.5, 2.5,   # round 1
-                4.5, 7.0, 9.0,   # round 2
-                11.0, 11.5, 11.5, # round 3 (now=11.5 < deadline=12.0)
-                # Deadline adjudication
-                14.0, 14.0,       # deadline check: now=14 >= 12
-            ]
-        ),
-    )
-
-    final = rp.probe_service("DSA", args)
-
-    assert final["status"] == "starting", (
-        f"deadline-without-threshold must end at 'starting', got {final['status']!r}"
-    )
-    assert final["probe_count"] == 3
-    # Round spy confirms exactly 3 probe rounds (no 4th).
-    assert len(round_spy) == 3, (
-        f"expected exactly 3 _probe_round_dsa calls, got {len(round_spy)}"
-    )
-    assert final["side_effect_free"] is True
-
-
-# ---------------------------------------------------------------------------
-# GWY-UT-06: _journal() queries the user-systemd field, not the system one
-# ---------------------------------------------------------------------------
-
-
-def test_journal_queries_user_systemd_unit_selector(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """_journal() must select the user-systemd journal field.
-
-    All four readiness targets (DSA, TA-CN, both Hermes Gateways) are
-    started under ``systemd --user``. The journal records their entries
-    under ``_SYSTEMD_USER_UNIT``; querying ``_SYSTEMD_UNIT`` returns
-    empty stdout, which silently masks the real readiness evidence and
-    drives the boot audit to ``unknown`` until the 90-second total_wait
-    expires. This test pins the selector so a future regression to the
-    system-wide field would be caught locally.
-
-    Read-only journal query contract is preserved: ``journalctl``
-    (read-only invocation), ``--since=@<since_ts>``, the matching unit
-    selector, ``--output=short-iso`` and ``--no-pager`` are all
-    unchanged.
-    """
-
-    captured: list[list[str]] = []
-
-    def runner(
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        captured.append(list(cmd))
-        # Mimic ``journalctl`` returning the selected unit's records.
-        return _FakeCompletedProcess(0, "", "")
-
-    monkeypatch.setattr(rp, "_run", runner)
-
-    result = rp._journal("hermes-gateway.service", since_ts=1_700_000_000)
-
-    assert result.returncode == 0
-    assert len(captured) == 1, f"expected exactly one _run call, got {len(captured)}"
-    cmd = captured[0]
-    assert cmd[0] == "journalctl", f"first arg must be 'journalctl', got {cmd[0]!r}"
-    assert "--no-pager" in cmd, "must keep '--no-pager' so the query stays read-only"
-    assert "--output=short-iso" in cmd, "must keep '--output=short-iso'"
-    assert f"--since=@{1_700_000_000}" in cmd, "must forward since_ts as '--since=@<ts>'"
-
-    user_selectors = [arg for arg in cmd if arg.startswith("_SYSTEMD_USER_UNIT=")]
-    sys_selectors = [arg for arg in cmd if arg.startswith("_SYSTEMD_UNIT=")]
-    assert user_selectors == [
-        "_SYSTEMD_USER_UNIT=hermes-gateway.service"
-    ], (
-        "Gateway is a user-systemd unit; _journal must use "
-        f"_SYSTEMD_USER_UNIT=<unit>, got {user_selectors!r}"
-    )
-    assert sys_selectors == [], (
-        "_SYSTEMD_UNIT=... would always return empty stdout for user units "
-        f"and silently mask readiness evidence; got {sys_selectors!r}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# GWY-UT-07: journal connected evidence is unit-level corroboration only
-# ---------------------------------------------------------------------------
-
-
-def test_journal_connected_evidence_is_redacted_unit_level_corroboration(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The journal ``connected`` line stays a redacted unit-level signal.
-
-    After the multiplexed-gateway migration the journal belongs to ONE
-    unit serving every profile, so its ``connected`` lines carry no
-    profile name. They are therefore corroboration only and must never
-    decide a per-profile verdict (see GWY-UT-08).
-
-    The redaction contract must not be relaxed: the evidence string
-    keeps a bounded timestamp prefix, collapses the message into the
-    redacted ``[connected]`` category, and stays under the 128-char cap.
-    """
-
-    journal_line = (
-        "2026-07-28T07:30:01+08:00 hermes[1234]: "
-        "[Lark] connected with session_id=abc123\n"
-    )
-
-    captured: list[list[str]] = []
-
-    def runner(
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        captured.append(list(cmd))
-        # Only the journalctl invocation should reach _run; any other
-        # command means the probe leaked past the journal layer.
-        if cmd and cmd[0] == "journalctl":
-            return _FakeCompletedProcess(0, journal_line, "")
-        return _FakeCompletedProcess(0, "", "")
-
-    monkeypatch.setattr(rp, "_run", runner)
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-
-    matched, timestamp, evidence, error = rp.probe_gwy_journal_connected(
-        "hermes-gateway.service", unit_active_ts=1_700_000_000
-    )
-
-    assert matched is True, "the `[Lark] connected` line must match the platform_connected pattern"
-    assert error is None
-    assert timestamp is not None and timestamp.strip()
-    assert evidence is not None
-    assert "[connected]" in evidence, (
-        f"evidence must carry the redacted `[connected]` category, got {evidence!r}"
-    )
-    assert len(evidence) <= 128, (
-        f"evidence stays bounded to 128 chars, got {len(evidence)} (>128) in {evidence!r}"
-    )
-    # The journalctl invocation used the user-unit selector.
-    assert any(
-        arg == "_SYSTEMD_USER_UNIT=hermes-gateway.service" for arg in captured[0]
-    ), f"journalctl must use _SYSTEMD_USER_UNIT=..., got {captured[0]!r}"
-
-
-# ---------------------------------------------------------------------------
-# GWY-UT-08: P-GWY-3 reads the multiplexed gateway state per profile
-# ---------------------------------------------------------------------------
-
-
-def _write_gateway_state(
-    tmp_path: Path,
-    *,
-    platforms: dict[str, Any],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Inject a fake ``~/.hermes/gateway_state.json`` for offline tests."""
-
-    state_path = tmp_path / "gateway_state.json"
-    state_path.write_text(
-        json.dumps({"platforms": platforms}),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(rp, "GATEWAY_STATE_PATH", state_path)
-
-
-def test_probe_gwy_p3_reads_per_profile_platform_state(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """P-GWY-3 must judge ``platforms["<profile>:feishu"]`` only.
-
-    The multiplexed gateway serves every profile from one unit, so the
-    gateway state file's per-profile entry is the ONLY source that can
-    attribute a connection to one profile.
-    """
-
-    _write_gateway_state(
-        tmp_path,
-        platforms={
-            "yquant:feishu": {
-                "state": "connected",
-                "writer_pid": 66990,
-                "updated_at": "2026-10-27T17:07:53.170497+00:00",
-            },
-            "yinglong:feishu": {
-                "state": "disconnected",
-                "writer_pid": 66990,
-                "updated_at": "2026-10-27T17:07:51.490755+00:00",
-            },
-        },
-        monkeypatch=monkeypatch,
-    )
-
-    matched, timestamp, evidence, error = rp.probe_gwy_p3("yquant", 66990)
-    assert matched is True
-    assert error is None
-    assert timestamp is not None
-    assert evidence is not None and "connected" in evidence
-    assert len(evidence) <= 128
-
-    matched, _timestamp, evidence, error = rp.probe_gwy_p3("yinglong", 66990)
-    assert matched is False, "a disconnected profile must not be reported connected"
-    assert evidence is None
-    assert error == "platform_not_connected"
-
-
-def test_probe_gwy_p3_ignores_journal_connected_lines(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A journal ``connected`` line must NOT confirm a profile.
-
-    Both gateway profiles share one unit, so a journal ``connected`` line
-    would otherwise let two profiles reuse the same evidence. P-GWY-3
-    must stay unknown when the gateway state file has no entry for the
-    profile.
-    """
-
-    _write_gateway_state(
-        tmp_path,
-        platforms={
-            "yquant:feishu": {
-                "state": "connected",
-                "writer_pid": 66990,
-                "updated_at": "2026-10-27T17:07:53.170497+00:00",
-            },
-        },
-        monkeypatch=monkeypatch,
-    )
-
-    journal_line = (
-        "2026-10-28T01:07:24+08:00 hermes[66990]: "
-        "[Lark] connected to wss://msg-frontier.feishu.cn/ws/v2\n"
-    )
-
-    def runner(
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        if cmd and cmd[0] == "journalctl":
-            return _FakeCompletedProcess(0, journal_line, "")
-        return _FakeCompletedProcess(0, "", "")
-
-    monkeypatch.setattr(rp, "_run", runner)
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-
-    matched, _timestamp, evidence, error = rp.probe_gwy_p3("yinglong", 66990)
-    assert matched is False, (
-        "the journal 'connected' line is unit-level only and must not "
-        "confirm a profile that has no gateway-state entry"
-    )
-    assert evidence is None
-    assert error == "platform_not_found"
-
-
-# ---------------------------------------------------------------------------
-# GWY-UT-09: stale gateway-state records are never reported connected
-# ---------------------------------------------------------------------------
-
-
-def test_probe_gwy_p3_rejects_stale_writer_pid(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A stale ``writer_pid`` must degrade to "no evidence".
-
-    ``gateway_state.json`` is not refreshed while the gateway is down,
-    so a leftover ``connected`` record from a previous gateway lifetime
-    must not be reported as a live connection. The record is judged
-    unknown, not connected.
-    """
-
-    _write_gateway_state(
-        tmp_path,
-        platforms={
-            "yquant:feishu": {
-                "state": "connected",
-                "writer_pid": 24440,  # previous gateway lifetime
-                "updated_at": "2026-10-27T16:37:36.014115+00:00",
-            },
-        },
-        monkeypatch=monkeypatch,
-    )
-
-    matched, _timestamp, evidence, error = rp.probe_gwy_p3("yquant", 66990)
-    assert matched is False, "a stale writer_pid must not be judged connected"
-    assert evidence is None
-    assert error == "platform_state_stale"
-
-
-# ---------------------------------------------------------------------------
-# GWY-UT-10: both gateway probes target the single multiplexed unit
-# ---------------------------------------------------------------------------
-
-
-def test_gateway_probes_target_single_multiplexed_unit() -> None:
-    """Both gateway services must map to ``hermes-gateway.service``.
-
-    The per-profile units were deleted during the multiplexed-gateway
-    migration; pointing the probes at them would make P-GWY-1/P-GWY-2
-    fail permanently.
-    """
-
-    assert rp.GW_UNIT == "hermes-gateway.service"
-    assert rp._unit_for_service("gw-yquant") == "hermes-gateway.service"
-    assert rp._unit_for_service("gw-yinglong") == "hermes-gateway.service"
-    assert rp.GW_SERVICE_PROFILES == {
-        "gw-yquant": "yquant",
-        "gw-yinglong": "yinglong",
-    }
-
-
-def test_gateway_round_uses_state_for_p3_and_journal_only_as_corroboration(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """P-GWY-3 must come from the state file; the journal is corroboration.
-
-    The round result must expose P-GWY-3 (per-profile, from the state
-    file) and P-GWY-3J (unit-level journal) separately so a reviewer can
-    see that the journal never decides the per-profile verdict.
-    """
-
-    _write_gateway_state(
-        tmp_path,
-        platforms={
-            "yquant:feishu": {
-                "state": "connected",
-                "writer_pid": 66990,
-                "updated_at": "2026-10-27T17:07:53.170497+00:00",
-            },
-        },
-        monkeypatch=monkeypatch,
-    )
-
-    def runner(
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        if cmd[:2] == ["systemctl", "--user"] and "is-active" in cmd:
-            return _FakeCompletedProcess(0, "", "")
-        if cmd[:2] == ["systemctl", "--user"] and "show" in cmd:
-            return _FakeCompletedProcess(0, "66990\n", "")
-        if cmd[:1] == ["ps"]:
-            return _FakeCompletedProcess(0, "66990 ...", "")
-        if cmd and cmd[0] == "journalctl":
-            return _FakeCompletedProcess(0, "", "")
-        return _FakeCompletedProcess(0, "", "")
-
-    monkeypatch.setattr(rp, "_run", runner)
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-
-    results = rp._probe_round_gwy("gw-yquant", "hermes-gateway.service", 1_700_000_000)
-
-    assert results["P-GWY-1"][1] is True
-    assert results["P-GWY-2"][1] is True
-    assert results["P-GWY-3"][1] is True
-    assert results["P-GWY-3"][0] == "gateway_state:platform_connected"
-    assert results["P-GWY-3J"][1] is False, "no journal connected line was emitted"
-
-    status, platform_connected, platform_evidence = rp._evaluate_gwy(results)
-    assert status == "ready"
-    assert platform_connected == "confirmed_at_boot"
-    assert platform_evidence == results["P-GWY-3"][3]
-
-
-def test_gateway_round_degrades_when_state_has_no_profile_entry(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Unit healthy but no per-profile evidence → degraded/unknown.
-
-    The journal reports a ``connected`` line for the shared unit, but the
-    yquant profile has no entry in the gateway state file, so the
-    per-profile verdict must stay unknown.
-    """
-
-    _write_gateway_state(
-        tmp_path,
-        platforms={
-            "yinglong:feishu": {
-                "state": "connected",
-                "writer_pid": 66990,
-                "updated_at": "2026-10-27T17:07:51.490755+00:00",
-            },
-        },
-        monkeypatch=monkeypatch,
-    )
-
-    journal_line = (
-        "2026-10-28T01:07:24+08:00 hermes[66990]: [Lark] connected\n"
-    )
-
-    def runner(
-        cmd: list[str],
-        *,
-        timeout: float | None = None,
-        capture: bool = False,
-        text: bool | None = None,
-        check: bool = False,
-    ) -> _FakeCompletedProcess:
-        if cmd[:2] == ["systemctl", "--user"] and "is-active" in cmd:
-            return _FakeCompletedProcess(0, "", "")
-        if cmd[:2] == ["systemctl", "--user"] and "show" in cmd:
-            return _FakeCompletedProcess(0, "66990\n", "")
-        if cmd[:1] == ["ps"]:
-            return _FakeCompletedProcess(0, "66990 ...", "")
-        if cmd and cmd[0] == "journalctl":
-            return _FakeCompletedProcess(0, journal_line, "")
-        return _FakeCompletedProcess(0, "", "")
-
-    monkeypatch.setattr(rp, "_run", runner)
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-
-    results = rp._probe_round_gwy("gw-yquant", "hermes-gateway.service", 1_700_000_000)
-
-    assert results["P-GWY-1"][1] is True
-    assert results["P-GWY-2"][1] is True
-    assert results["P-GWY-3"][1] is False
-    assert results["P-GWY-3J"][1] is True, "the journal line is unit-level corroboration"
-
-    status, platform_connected, platform_evidence = rp._evaluate_gwy(results)
-    assert status == "degraded"
-    assert platform_connected == "unknown"
-    assert platform_evidence is None
-
-
-@pytest.mark.parametrize("writer_pid", [True, 66990.5, "66990", [], {}, -1])
-def test_gateway_rejects_invalid_writer_pid(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, writer_pid: Any
-) -> None:
-    """Only the integer PID written by the gateway is valid evidence."""
-    _write_gateway_state(
-        tmp_path,
-        platforms={"yquant:feishu": {"state": "connected", "writer_pid": writer_pid}},
-        monkeypatch=monkeypatch,
-    )
-    assert rp.probe_gwy_p3("yquant", 66990) == (
-        False, None, None, "platform_writer_pid_invalid"
-    )
-
-
-@pytest.mark.parametrize(
-    ("raw", "error"),
-    [
-        (None, "gateway_state_missing"),
-        (b"\xff", "gateway_state_unreadable"),
-        (b"{", "gateway_state_invalid_json"),
-        (b"[]", "gateway_state_invalid_payload"),
-        (b"{}", "gateway_state_no_platforms"),
-    ],
-)
-def test_gateway_invalid_state_is_unknown(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: bytes | None, error: str
-) -> None:
-    """Missing or corrupt local state must never confirm a connection."""
-    state_path = tmp_path / "gateway_state.json"
-    if raw is not None:
-        state_path.write_bytes(raw)
-    monkeypatch.setattr(rp, "GATEWAY_STATE_PATH", state_path)
-    assert rp.probe_gwy_p3("yquant", 66990) == (False, None, None, error)
-
-
-def test_gateway_does_not_echo_untrusted_state(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Unexpected state text must not leak into emitted error strings."""
-    _write_gateway_state(
-        tmp_path,
-        platforms={"yquant:feishu": {"state": "secret=" + "s" * 500, "writer_pid": 66990}},
-        monkeypatch=monkeypatch,
-    )
-    assert rp.probe_gwy_p3("yquant", 66990) == (
-        False, None, None, "platform_not_connected"
-    )
-
-
-@pytest.mark.parametrize("unit_active,pid_alive", [(False, True), (True, False)])
-def test_gateway_unhealthy_unit_eventually_fails(
-    monkeypatch: pytest.MonkeyPatch, unit_active: bool, pid_alive: bool
-) -> None:
-    """Current profile evidence cannot override inactive/dead unit probes."""
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-    monkeypatch.setattr(rp, "probe_gwy_p1", lambda unit: (unit_active, None, None))
-    monkeypatch.setattr(rp, "_unit_main_pid", lambda unit: (66990, None))
-    monkeypatch.setattr(rp, "probe_gwy_p2", lambda unit, pid: (pid_alive, None, None))
-    monkeypatch.setattr(rp, "probe_gwy_p3", lambda profile, pid: (True, None, "connected", None))
-    monkeypatch.setattr(rp, "probe_gwy_journal_connected", lambda *args: (False, None, None, None))
-    result = rp.probe_service("gw-yquant", _make_args(max_retries=1))
-    assert result["status"] == "failed"
-
-
-def test_gateway_ready_is_not_polluted_by_auxiliary_journal_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Journal availability must not affect authoritative readiness evidence."""
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 1_700_000_000)
-    monkeypatch.setattr(rp, "probe_gwy_p1", lambda unit: (True, None, None))
-    monkeypatch.setattr(rp, "_unit_main_pid", lambda unit: (66990, None))
-    monkeypatch.setattr(rp, "probe_gwy_p2", lambda unit, pid: (True, None, None))
-    monkeypatch.setattr(rp, "probe_gwy_p3", lambda profile, pid: (True, None, "connected", None))
-    monkeypatch.setattr(
-        rp, "probe_gwy_journal_connected", lambda *args: (False, None, None, "journal_unreadable")
-    )
-    result = rp.probe_service("gw-yquant", _make_args())
-    assert result["status"] == "ready"
-    assert result["probe_error"] is None
-
-
-@pytest.mark.parametrize("scenario", ["stale", "recover", "both", "slow", "failed", "alternate"])
-def test_all_boot_budget(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], scenario: str
-) -> None:
-    """Exercise the unit argv on one accelerated wall clock, without real service I/O."""
-    origin = time.monotonic()
-
-    def now() -> float:
-        return (time.monotonic() - origin) * 100
-
-    def sleep(seconds: float) -> None:
-        time.sleep(seconds / 100)
-
-    monkeypatch.setattr(rp, "time", SimpleNamespace(monotonic=now, sleep=sleep, time=time.time))
-    monkeypatch.setattr(rp, "UNIT_ACTIVE_TS_OVERRIDE", 123)
-    _patch_dsa_cgroup(monkeypatch, _CGROUP_DSA_FRAGMENT)
-    calls: list[tuple[float, float]] = []
-
-    def run(cmd: list[str], *, timeout: float, **kwargs: Any) -> Any:
-        output = ""
-        if scenario == "slow":
-            calls.append((now(), timeout))
-            if rp.DSA_UNIT in cmd:
-                sleep(9)  # force the DSA listener query to use only the remaining budget
-            if cmd[0] in ("ss", "journalctl", "curl"):
-                sleep(timeout)
-                raise subprocess.TimeoutExpired(cmd, timeout)
-        if cmd[0] == "ss":
-            output = _SS_READY_LINES_900 + "127.0.0.1:8000 "
-        elif cmd[0] == "curl":
-            output = '{"success":true}' if cmd[-1] == rp.TACN_HEALTH_URL else "200"
-        elif "MainPID" in cmd:
-            output = "900"
-        elif cmd[0] == "journalctl":
-            output = "2026-01-01T01:01:01+0800 WebSocket connected"
-        elif "is-active" in cmd and scenario == "failed":
-            return _FakeCompletedProcess(1, "", "")
-        return _FakeCompletedProcess(0, output, "")
-
-    monkeypatch.setattr(rp.subprocess, "run", run)
-    first_seen: dict[str, float] = {}
-    original = rp._probe_round_gwy
-    rounds = 0
-
-    def gateway(service: str, unit: str, active: int) -> dict[str, Any]:
-        nonlocal rounds
-        first_seen.setdefault(service, now())
-        result = original(service, unit, active)
-        if scenario == "alternate" and service == "gw-yquant":
-            rounds += 1
-            if rounds % 2 == 0:
-                result["P-GWY-1"] = (unit, False, None, "inactive")
-        return result
-
-    def state() -> tuple[dict[str, Any], None]:
-        fresh = scenario == "recover" and now() >= 46
-        return {"platforms": {
-            "yquant:feishu": {"writer_pid": 900 if fresh else 899, "state": "connected"},
-            "yinglong:feishu": {"writer_pid": 900, "state": "down" if scenario == "both" else "connected"},
-        }}, None
-
-    monkeypatch.setattr(rp, "_probe_round_gwy", gateway)
-    monkeypatch.setattr(rp, "_read_gateway_state", state)
-    code = rp.main(["--all", "--timeout", "5", "--interval", "5", "--max-retries", "6"])
-    assert now() < 88
-    assert max(first_seen.values()) < 40
+AUDIT = ['--all', '--timeout', '5', '--interval', '5', '--max-retries', '6']
+GW = 'hermes-gateway'
+KEYS = ('yquant:feishu', 'yinglong:feishu')
+COMMON = set('service status probe probe_http_status probe_error probe_count elapsed_seconds '
+             'platform_connected platform_evidence side_effect_free'.split())
+LISTENER = 'LISTEN 0 128 127.0.0.1:8888 0.0.0.0:* users:(("python",pid=900,fd=7))'
+CGROUP = '0::/user.slice/app.slice/daily-stock-analysis.service\n'
+
+
+def _snapshot(pid=901, ticks=555):
+    return {'pid': pid, 'start_time': ticks, 'platforms': {
+        key: {'writer_pid': pid, 'writer_start_time': ticks, 'state': 'connected',
+              'updated_at': f'2026-10-27T17:07:5{index}.170497+00:00'}
+        for index, key in enumerate(KEYS)
+    }}
+
+
+class _Clock(local):
+    """Independent virtual timelines starting at the common audit origin."""
+    now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        assert 0 <= seconds <= 120
+        self.now += seconds
+
+
+@pytest.fixture(autouse=True)
+def host(monkeypatch, tmp_path):
+    clock = _Clock()
+    state = SimpleNamespace(clock=clock, calls=[], reads=Counter(), payload=_snapshot(),
+                            active=True, pid='901', alive=True, ticks=555, stat=None,
+                            primary='200', backup='200', listener=LISTENER, dsa_pid='900',
+                            readyz='200', health='{"success":true}', port=True,
+                            journal='2020-01-01T01:01:01+08:00 connected PRIVATE', hooks={})
+    monkeypatch.setattr(rp, 'time', clock)
+    monkeypatch.setattr(rp, 'REPORT_PATH', tmp_path / 'report.json')
+    monkeypatch.setattr(rp, 'GATEWAY_STATE_PATH', tmp_path / 'state.json')
+    monkeypatch.setattr(rp, '_boot_id', lambda: 'offline')
+    monkeypatch.setattr(rp, '_cgroup_for_pid', lambda pid: CGROUP)
+    read = Path.read_text
+    loads = json.loads
+
+    def read_text(path, *args, **kwargs):
+        if path == rp.GATEWAY_STATE_PATH:
+            state.reads['file'] += 1
+            if isinstance(state.payload, bytes):
+                return state.payload.decode()
+            if isinstance(state.payload, Exception):
+                raise state.payload
+            return json.dumps(state.payload)
+        if str(path).startswith('/proc/'):
+            assert str(path) == f'/proc/{int(state.pid)}/stat'
+            state.reads['stat'] += 1
+            if isinstance(state.stat, Exception):
+                raise state.stat
+            return state.stat or f'{int(state.pid)} (a ) b (c)) S ' + '0 ' * 18 + f'{state.ticks} 1'
+        return read(path, *args, **kwargs)
+
+    def parse(raw, **kwargs):
+        state.reads['parse'] += 1
+        return loads(raw, **kwargs)
+
+    monkeypatch.setattr(Path, 'read_text', read_text)
+    monkeypatch.setattr(rp, 'json', SimpleNamespace(loads=parse, dumps=json.dumps, dump=json.dump,
+                                                    JSONDecodeError=json.JSONDecodeError))
+
+    def run(cmd, *, timeout, **kwargs):
+        start = clock.now
+        assert 0 < timeout <= min(10, rp._COMMAND_DEADLINE.get(10 + start) - start)
+        code, output = 0, ''
+        if cmd[0] == 'curl':
+            assert cmd[1:5] == ['-q', '--noproxy', '*', '-sf']
+            assert not set(cmd).intersection({'-X', '-d', '--data', '--request', '-T'})
+            assert timeout <= float(cmd[cmd.index('--max-time') + 1])
+            name = {'http://127.0.0.1:8888/health': 'primary',
+                    'http://127.0.0.1:8888/api/health': 'backup',
+                    'http://localhost:8000/api/readyz': 'readyz',
+                    'http://localhost:8000/api/health': 'health'}[cmd[-1]]
+            output = getattr(state, name)
+        elif cmd[0] == 'systemctl':
+            assert cmd[1] == '--user'
+            if cmd[2] == 'is-active':
+                assert cmd[3:] == ['--quiet', 'hermes-gateway.service']
+                name, code = 'active', 0 if state.active else 3
+            else:
+                assert cmd[2:4] == ['show', '-p'] and cmd[-1] == '--value'
+                name, output = {('MainPID', 'hermes-gateway.service'): ('pid', state.pid),
+                                ('ActiveEnterTimestamp', 'hermes-gateway.service'):
+                                    ('timestamp', '2026-12-31 09:00:00'),
+                                ('MainPID', 'daily-stock-analysis.service'): ('dsa', state.dsa_pid),
+                                ('MainPID', 'tradingagents-cn.service'): ('ta', '902')}[tuple(cmd[4:6])]
+        elif cmd[0] == 'ps':
+            assert cmd[1] == '-p'
+            name = {'900': 'dsa_ps', '902': 'ta_ps'}.get(cmd[2], 'ps')
+            if name == 'ps':
+                assert cmd[2] == state.pid.strip()
+                code = int(not state.alive)
+        elif cmd == ['ss', '-ltnp']:
+            name, output = 'listener', state.listener
+        elif cmd == ['ss', '-tlnp']:
+            name, output = 'port', '127.0.0.1:8000 ' if state.port else ''
+        else:
+            assert cmd[0] == 'journalctl' and '--no-pager' in cmd and '--output=short-iso' in cmd
+            assert [arg for arg in cmd if arg.startswith('_')] == [
+                '_SYSTEMD_USER_UNIT=hermes-gateway.service']
+            assert cmd[1].startswith('--since=@')
+            state.journal_since = cmd[1]
+            name, output = 'journal', state.journal
+        state.calls.append((name, start, timeout))
+        if name in state.hooks:
+            code, output = state.hooks[name](timeout)
+        return subprocess.CompletedProcess(cmd, code, output, '')
+
+    monkeypatch.setattr(rp.subprocess, 'run', run)
+    return state
+
+
+def _invoke(capsys, argv, expected=0):
+    code = rp.main(argv)
+    output = capsys.readouterr()
+    assert code == expected, output.err
+    assert 'PRIVATE' not in output.out + output.err
+    rows = [json.loads(line) for line in output.out.splitlines()]
+    assert rows
+    for row in rows:
+        aggregate = row['service'] == GW
+        assert set(row) == COMMON | ({'process', 'channels'} if aggregate else set())
+        assert row['side_effect_free'] is True and row['probe_count'] >= 1
+        if aggregate:
+            assert row['probe_http_status'] is row['platform_evidence'] is None
+            assert set(row['process']) == {'active', 'main_pid', 'alive', 'error'}
+            assert set(row['channels']) == set(KEYS)
+            errors = [row['process']['error']]
+            for key in KEYS:
+                channel = row['channels'][key]
+                assert set(channel) == {'platform_connected', 'platform_evidence', 'error'}
+                errors.append(channel['error'])
+                if channel['error']:
+                    assert channel['platform_connected'] == 'unknown'
+                    assert channel['platform_evidence'] is None
+                else:
+                    assert channel['platform_connected'] == 'confirmed_at_boot'
+            assert row['probe_error'] == next(filter(None, errors), None)
+            assert row['platform_connected'] == {'ready': 'confirmed_at_boot', 'degraded': 'unknown',
+                                                  'starting': None, 'failed': None}[row['status']]
+        elif row['service'] in ('DSA', 'TA-CN'):
+            assert row['platform_connected'] is row['platform_evidence'] is None
+    return rows, output.err
+
+
+def _patch_probe_round_spy(monkeypatch):
+    spy = Mock(wraps=rp._probe_round_dsa)
+    monkeypatch.setattr(rp, '_probe_round_dsa', spy)
+    return spy
+
+
+@pytest.mark.parametrize('budget,threshold,count,status', [
+    (24, 3, 6, 'failed'), (12, 3, 3, 'failed'), (12, 4, 3, 'starting'), (24, 7, 6, 'starting')])
+def test_dsa_deadline_exact_edge_no_seventh_probe(host, monkeypatch, capsys, budget, threshold,
+                                                  count, status):
+    spy = _patch_probe_round_spy(monkeypatch)
+    host.hooks['primary'] = lambda timeout: (7, host.clock.sleep(timeout))
+    host.backup = '503'
+    host.dsa_pid = '0'
+    args = SimpleNamespace(timeout=2, interval=2, max_retries=threshold, dsa_budget_seconds=budget)
+    final = rp.probe_service('DSA', args)
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    final = {row["service"]: row for row in rows}
-    assert set(final) == set(rp.ALL_SERVICES)
-    for name, last in final.items():
-        counts = [row["probe_count"] for row in rows if row["service"] == name]
-        assert list(dict.fromkeys(counts)) == list(range(1, last["probe_count"] + 1))
-        rp._complete_service_record(rp._report_service(last))
-    yquant, yinglong = final["gw-yquant"], final["gw-yinglong"]
-    if scenario == "failed":
-        assert code == 1 and yquant["status"] == yinglong["status"] == "failed"
-        assert yinglong["probe_count"] == 6
-        return
-    if scenario == "slow":
-        assert calls and all(0 < timeout <= 84 - start for start, timeout in calls)
-        assert 24 <= final["DSA"]["elapsed_seconds"] < 27
-        assert final["DSA"]["probe_error"] == "timeout"
-        assert final["TA-CN"]["status"] == "failed"
-        assert final["TA-CN"]["probe_error"] == "ss_timeout"
-    if scenario == "alternate":
-        assert rounds > 6 and yquant["status"] in ("failed", "degraded")
-    elif scenario == "recover":
-        assert yquant["status"] == "ready" and yquant["probe_count"] > 6
-        assert yquant["platform_connected"] == "confirmed_at_boot"
+    assert [row['status'] for row in rows] == ['starting'] * count + [status]
+    assert [row['elapsed_seconds'] for row in rows] == list(range(2, budget, 4)) + [budget]
+    assert [row['probe_count'] for row in rows] == list(range(1, count + 1)) + [count]
+    assert final == rows[-1] and final['probe_error'] and final['side_effect_free'] is True
+    assert spy.call_count == count
+    assert [start for name, start, _ in host.calls if name == 'primary'] == list(range(0, budget, 4))
+    assert len(host.calls) == count * 3 and all(start < budget for _, start, _ in host.calls)
+
+
+@pytest.mark.parametrize('edge', [False, True])
+def test_dsa_api_ready_after_14_seconds(host, monkeypatch, capsys, edge):
+    spy = _patch_probe_round_spy(monkeypatch)
+    host.primary = '503'
+
+    def backup(timeout):
+        start = host.clock.now
+        host.clock.sleep(timeout)
+        return 0, '200' if start >= 14 else '503'
+
+    host.hooks['backup'] = backup
+    if edge:
+        host.hooks['listener'] = lambda timeout: (0, LISTENER) if host.clock.now < 16 else (
+            0, host.clock.sleep(timeout) or LISTENER)
+    rows, _ = _invoke(capsys, ['--service', 'DSA', '--timeout', '2', '--interval', '2'])
+    assert spy.call_count == 5 and [r['status'] for r in rows] == ['starting'] * 4 + ['ready']
+    assert rows[-1]['elapsed_seconds'] == (24 if edge else 18)
+    assert rows[-1]['probe'].endswith('/api/health') and rows[-1]['probe_http_status'] == 200
+
+
+@pytest.mark.parametrize('case,error', [
+    ('foreign', 'listener_pid_mismatch'), ('ambiguous', 'listener_pid_ambiguous'),
+    ('cgroup', 'cgroup_unit_mismatch'), ('empty', 'http_status_0'), ('bad', 'http_status_503'),
+    ('pid', 'no_main_pid'), ('dead', 'pid_dead')])
+def test_dsa_exec_start_post(host, monkeypatch, capsys, case, error):
+    if case == 'foreign':
+        host.listener = LISTENER.replace('900', '910')
+    elif case == 'ambiguous':
+        host.listener += ' users:(("other",pid=910,fd=8))'
+    elif case == 'cgroup':
+        monkeypatch.setattr(rp, '_cgroup_for_pid', lambda pid: CGROUP.replace('daily', 'not-daily'))
+    elif case == 'pid':
+        host.dsa_pid = '0'
+    elif case == 'dead':
+        host.hooks['dsa_ps'] = lambda timeout: (1, '')
     else:
-        assert yquant["status"] == "degraded" and yquant["platform_connected"] == "unknown"
-        assert yquant["probe_error"] == "platform_state_stale"
-    if scenario == "both":
-        assert yinglong["probe_error"] == "platform_not_connected"
-        assert yinglong["status"] == "degraded" and yinglong["platform_connected"] == "unknown"
+        host.primary = host.backup = '' if case == 'empty' else '503'
+    rows, warn = _invoke(capsys, ['--service', 'DSA', '--dsa-budget-seconds', '24',
+                                  '--report', str(rp.REPORT_PATH)])
+    assert 'skipping' in warn and not rp.REPORT_PATH.exists()
+    assert len(rows) == 2 and rows[-1]['status'] == 'starting' and rows[-1]['probe_count'] == 1
+    assert rows[-1]['elapsed_seconds'] == 24 and rows[-1]['probe_error'] == error
+    if case == 'bad':
+        assert all(row['probe_http_status'] == 503 and row['probe'].endswith('/api/health')
+                   for row in rows)
+
+
+def _timeout(timeout):
+    raise subprocess.TimeoutExpired('PRIVATE', timeout)
+
+
+@pytest.mark.parametrize('case,status', [('normal', 'ready'), ('timeout', 'ready'),
+                                         ('false', 'degraded'), ('off', 'failed'), ('slow', 'failed')])
+def test_tacn_explicit_only(host, capsys, case, status):
+    if case == 'timeout':
+        host.hooks['health'] = _timeout
+    elif case == 'false':
+        host.readyz, host.health = '503', '{"success":false}'
+    elif case == 'off':
+        host.port = False
+        host.hooks['ta'] = lambda timeout: (0, '0')
+    elif case == 'slow':
+        host.hooks['port'] = lambda timeout: host.clock.sleep(timeout) or _timeout(timeout)
+    rows, warn = _invoke(capsys, ['--service', 'TA-CN', '--report', str(rp.REPORT_PATH)],
+                         int(status == 'failed'))
+    assert 'skipping' in warn and not rp.REPORT_PATH.exists()
+    assert rows[-1]['status'] == status and rows[-1]['probe_count'] == (3 if status == 'failed' else 1)
+    if case == 'slow':
+        assert rows[-1]['probe_error'] == 'ss_timeout'
+    if case == 'false':
+        assert rows[-1]['probe_http_status'] == 503 and rows[-1]['probe'].endswith('/api/readyz')
+
+
+def test_gateway_probes_target_single_multiplexed_unit():
+    assert rp.GW_SERVICE_PROFILES == {'gw-yquant': 'yquant', 'gw-yinglong': 'yinglong'}
+    for name in (GW, 'gw-yquant', 'gw-yinglong'):
+        assert rp._unit_for_service(name) == 'hermes-gateway.service'
+
+
+def test_journal_connected_evidence_is_redacted_unit_level_corroboration(host):
+    ok, timestamp, evidence, error = rp.probe_gwy_journal_connected('hermes-gateway.service', 123)
+    assert ok and timestamp and error is None and '[connected]' in evidence
+    assert 'PRIVATE' not in evidence and len(evidence) <= 128
+    assert host.journal_since == '--since=@123'
+
+
+@pytest.mark.parametrize('argv', [AUDIT, ['--service', GW]])
+def test_single_shared_snapshot(host, monkeypatch, capsys, argv):
+    dispatched = Mock(side_effect=rp.probe_service)
+    monkeypatch.setattr(rp, 'probe_service', dispatched)
+    host.hooks['pid'] = Mock(side_effect=[(0, ' 901\n'), (0, '999')])
+    original = rp._read_gateway_state
+    snapshot = Mock(side_effect=lambda: original() if not host.reads['file'] else ({}, None))
+    monkeypatch.setattr(rp, '_read_gateway_state', snapshot)
+    rows, warn = _invoke(capsys, argv)
+    names = {GW, 'DSA'} if argv == AUDIT else {GW}
+    assert not warn and not rp.REPORT_PATH.exists()
+    assert {call.args[0] for call in dispatched.call_args_list} == names
+    assert {row['service'] for row in rows} == names and len(rows) == len(names)
+    assert all(row['probe_count'] == 1 and row['status'] == 'ready' for row in rows)
+    counts = Counter(name for name, _, _ in host.calls)
+    assert counts['pid'] == counts['active'] == counts['ps'] == snapshot.call_count == 1
+    assert counts['journal'] <= 1 and not counts.keys() & {'port', 'ta', 'health', 'readyz', 'backup'}
+    assert host.reads == {'stat': 1, 'file': 1, 'parse': 1}
+    gateway = next(row for row in rows if row['service'] == GW)
+    assert gateway['process'] == {'active': True, 'main_pid': 901, 'alive': True, 'error': None}
+    for key in KEYS:
+        stamp = host.payload['platforms'][key]['updated_at']
+        assert gateway['channels'][key]['platform_evidence'] == (
+            f"{stamp} [connected (profile: {key.split(':')[0]})]")
+
+
+@pytest.mark.parametrize('index', [0, 1])
+@pytest.mark.parametrize('field,value,error', [
+    ('key', None, 'platform_not_found'), ('entry', None, 'platform_invalid'),
+    ('profile', 'other', 'platform_owner_mismatch'), ('platform', 'telegram', 'platform_owner_mismatch'),
+    ('writer_pid', None, 'platform_writer_pid_missing'),
+    *[('writer_pid', value, 'platform_writer_pid_invalid') for value in (True, 901.0, '901', [], {}, -1, 0)],
+    ('writer_pid', 900, 'platform_state_stale'), ('writer_start_time', 554, 'platform_state_stale'),
+    *[('writer_start_time', value, 'platform_identity_unknown') for value in (None, True, 555.0, '555', -1)],
+    ('state', None, 'platform_state_invalid'), ('state', 1, 'platform_state_invalid'),
+    ('state', 'PRIVATE' * 500, 'platform_not_connected')])
+def test_channel_independent_first_error(host, capsys, index, field, value, error):
+    key = KEYS[index]
+    platforms = host.payload['platforms']
+    if field == 'key':
+        platforms['feishu'] = platforms['other:feishu'] = platforms.pop(key)
+        host.payload['served_profiles'] = ['yquant', 'yinglong']
+    elif field == 'entry':
+        platforms[key] = value
+    elif value is None:
+        platforms[key].pop(field)
     else:
-        assert yinglong["status"] == "ready"
-    assert code == (1 if any(item["status"] == "failed" for item in final.values()) else 0)
+        platforms[key][field] = value
+        if field == 'writer_pid':
+            platforms[key]['state'] = 'down'
+    rows, _ = _invoke(capsys, ['--service', GW, '--interval', '150'])
+    assert len(rows) == 2 and rows[-1]['elapsed_seconds'] == 120
+    for row in rows:
+        assert row['status'] == 'degraded' and row['probe_count'] == 1
+        assert row['probe_error'] == row['channels'][key]['error'] == error
+        assert row['channels'][KEYS[1-index]]['platform_connected'] == 'confirmed_at_boot'
 
 
-def test_report_busy_lock_is_bounded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A busy report directory cannot consume the systemd teardown margin."""
-    elapsed = 0.0
+@pytest.mark.parametrize('index', [0, 1])
+@pytest.mark.parametrize('good', [True, False])
+def test_alias_only_selected_key(host, capsys, index, good):
+    host.payload['platforms'].pop(KEYS[1-index if good else index])
+    alias = ('gw-yquant', 'gw-yinglong')[index]
+    rows, warn = _invoke(capsys, ['--service', alias, '--interval', '120',
+                                  '--report', str(rp.REPORT_PATH)])
+    assert 'skipping' in warn and not rp.REPORT_PATH.exists()
+    assert all(row['service'] == alias for row in rows)
+    assert rows[-1]['status'] == ('ready' if good else 'degraded')
+    assert rows[-1]['probe_error'] == (None if good else 'platform_not_found')
+    assert bool(rows[-1]['platform_evidence']) == good
 
-    def advance(seconds: float) -> None:
-        nonlocal elapsed
-        elapsed += seconds
 
-    def busy(fd: int, flags: int) -> None:
+@pytest.mark.parametrize('stamp', [None, [], '2026-02-30T01:02:03', '2026-01-01X01:02:03',
+                                   '2026-01-01T01:02:03PRIVATE', 'PRIVATE' * 500])
+def test_invalid_evidence_not_echoed(host, capsys, stamp):
+    host.payload['platforms'][KEYS[0]]['updated_at'] = stamp
+    rows, _ = _invoke(capsys, ['--service', GW, '--report', str(rp.REPORT_PATH)])
+    assert rows[-1]['status'] == 'ready' and not rp.REPORT_PATH.exists()
+    assert rows[-1]['channels'][KEYS[0]]['platform_evidence'] is None
+
+
+@pytest.mark.parametrize('payload,error', [
+    (FileNotFoundError(), 'gateway_state_missing'), (b'\xff', 'gateway_state_unreadable'),
+    (b'{', 'gateway_state_invalid_json'), (b'{"key":NaN}', 'gateway_state_invalid_json'),
+    ([], 'gateway_state_invalid_payload'),
+    ({}, 'gateway_state_no_platforms'), (_snapshot() | {'pid': 900}, 'platform_state_stale'),
+    (_snapshot() | {'start_time': 554}, 'platform_state_stale'),
+    (_snapshot() | {'start_time': True}, 'platform_identity_unknown'), (_snapshot(), None)])
+@pytest.mark.parametrize('journal', ['old', 'absent', 'timeout', 'decode'])
+def test_gateway_state_not_journal(host, capsys, payload, error, journal):
+    host.payload = payload
+    if journal == 'absent':
+        host.journal = ''
+    elif journal == 'timeout':
+        host.hooks['journal'] = _timeout
+    elif journal == 'decode':
+        host.hooks['journal'] = Mock(side_effect=UnicodeError('PRIVATE'))
+    rows, _ = _invoke(capsys, ['--service', GW, '--interval', '120'])
+    assert host.reads['file'] == 1 and host.reads['parse'] <= 1
+    assert sum(name == 'journal' for name, *_ in host.calls) == 1
+    assert rows[-1]['status'] == ('degraded' if error else 'ready')
+    assert all(item['error'] == error for item in rows[-1]['channels'].values())
+
+
+@pytest.mark.parametrize('field,value,error', [
+    ('active', False, 'inactive'), ('alive', False, 'pid_dead'),
+    *[('pid', pid, 'no_main_pid') for pid in ('', '00', '0', '901 900', '-1')],
+    *[('stat', stat, 'process_identity_unknown') for stat in (
+        OSError(), '901 (a) S', '900 (b) S ' + '0 ' * 18 + '555', '901 (a) S ' + '0 ' * 18 + 'abc')]])
+def test_gateway_process_failure(host, capsys, field, value, error):
+    setattr(host, field, value)
+    rows, _ = _invoke(capsys, ['--service', GW, '--max-retries', '1'], 1)
+    assert [row['status'] for row in rows] == ['starting', 'failed']
+    assert not host.reads['file'] and 'journal' not in [name for name, *_ in host.calls]
+    if field == 'pid':
+        assert not host.reads['stat'] and 'ps' not in [name for name, *_ in host.calls]
+    for row in rows:
+        assert row['probe_count'] == 1 and row['process']['error'] == error
+        assert all(item['error'] == 'process_unavailable' for item in row['channels'].values())
+
+
+@pytest.mark.parametrize('scenario', ['stale', 'recover', 'both', 'slow', 'failed', 'alternate',
+                                      'switch', 'good'])
+def test_all_boot_budget(host, monkeypatch, capsys, scenario):
+    barrier = Barrier(2, timeout=3)
+    original = rp._probe_round_gwy
+    rounds = []
+
+    def gateway(*args):
+        if not rounds:
+            barrier.wait()
+        rounds.append(host.clock.now)
+        number = len(rounds)
+        host.active = scenario != 'failed' and not (scenario == 'alternate' and number % 6)
+        pid, ticks = (903 if number > 2 else 901), 555 + number // 2
+        host.pid = str(pid)
+        host.ticks = ticks
+        host.payload = _snapshot(pid, ticks)
+        channels = host.payload['platforms']
+        if scenario != 'good' and not (scenario == 'recover' and number == 7):
+            bad = KEYS[number % 2] if scenario == 'switch' else KEYS[0]
+            channels[bad]['writer_start_time'] = ticks - 1
+        if scenario == 'both':
+            channels[KEYS[1]]['state'] = 'PRIVATE'
+        return original(*args)
+
+    def primary(timeout):
+        if not host.clock.now:
+            barrier.wait()
+        if scenario == 'slow':
+            host.clock.sleep(timeout)
+            return _timeout(timeout)
+        return 0, '200'
+
+    host.hooks['primary'] = primary
+    if scenario == 'slow':
+        host.hooks['journal'] = lambda timeout: host.clock.sleep(timeout) or _timeout(timeout)
+        host.hooks['backup'] = lambda timeout: host.clock.sleep(timeout) or _timeout(timeout)
+        host.hooks['dsa'] = lambda timeout: (0, host.clock.sleep(9) or '900')
+        host.hooks['listener'] = lambda timeout: host.clock.sleep(timeout) or _timeout(timeout)
+    monkeypatch.setattr(rp, '_probe_round_gwy', gateway)
+    rows, _ = _invoke(capsys, AUDIT, int(scenario in ('failed', 'alternate')))
+    assert not rp.REPORT_PATH.exists() and {row['service'] for row in rows} == {'DSA', GW}
+    dsa = [row for row in rows if row['service'] == 'DSA'][-1]
+    if scenario == 'slow':
+        assert dsa['elapsed_seconds'] == 24 and dsa['probe_error'] == 'timeout'
+        assert ('listener', 19, 5) in host.calls
+    observations = [row for row in rows if row['service'] == GW]
+    last = observations[-1]
+    step = 15 if scenario == 'slow' else 5
+    assert rounds == list(range(0, len(rounds) * step, step))
+    assert [r['probe_count'] for r in observations[:len(rounds)]] == list(range(1, len(rounds)+1))
+    assert last['probe_count'] == len(rounds)
+    if scenario in ('recover', 'good'):
+        assert last['status'] == 'ready' and len(rounds) == (7 if scenario == 'recover' else 1)
+    elif scenario == 'failed':
+        assert [r['status'] for r in observations] == ['starting'] * 6 + ['failed']
+    elif scenario == 'alternate':
+        assert len(rounds) == 16 and last['status'] == 'failed' and last['elapsed_seconds'] == 80
+        assert observations[5]['status'] == observations[11]['status'] == 'degraded'
+    else:
+        if scenario == 'slow':
+            assert ('journal', 75, 5) in host.calls and len(rounds) == 6
+        else:
+            assert len(rounds) == 16
+        assert last['elapsed_seconds'] == 80
+        assert all(r['status'] == 'degraded' and r['probe_error'] == 'platform_state_stale'
+                   for r in observations)
+        if scenario == 'both':
+            assert last['channels'][KEYS[1]]['error'] == 'platform_not_connected'
+        if scenario == 'switch':
+            for row in observations:
+                assert row['channels'][KEYS[row['probe_count'] % 2]]['error'] == 'platform_state_stale'
+
+
+@pytest.mark.parametrize('argv', [[], ['--service', 'x'], ['--all', '--service', GW],
+    *[['--all', flag, value] for flag, value in [('--timeout', '11'), ('--timeout', '0'),
+      ('--interval', 'nan'), ('--interval', 'inf'), ('--interval', '-1'), ('--max-retries', '0'),
+      ('--dsa-budget-seconds', '24.0000000001'), ('--report', ''), ('--report', 'bad')]],
+    ['--all', '--report']])
+def test_bad_args_before_io(host, argv):
+    with pytest.raises(SystemExit) as failure:
+        rp.main(argv)
+    assert failure.value.code == 3 and not host.calls and not host.reads
+
+
+@pytest.mark.parametrize('statuses,code', [(('failed', 'starting'), 1), (('starting', 'degraded'), 2),
+                                           (('degraded', 'degraded'), 0)])
+def test_exit_priority(monkeypatch, statuses, code):
+    monkeypatch.setattr(rp, '_probe_all', lambda args: [
+        dict(status=status, probe_error='total_timeout') for status in statuses])
+    assert rp.main(AUDIT) == code
+
+
+def test_shared_join_grace_no_partial_report(host, monkeypatch, capsys):
+    release = Event()
+    workers, waits = [], []
+
+    class Blocked(Thread):
+        def join(self, timeout):
+            workers.append(self)
+            waits.append(timeout)
+            host.clock.sleep(timeout)
+
+    monkeypatch.setattr(rp, 'Thread', Blocked)
+    monkeypatch.setattr(rp, 'probe_service', lambda *args: release.wait(3))
+    try:
+        assert rp.main(AUDIT + ['--report', str(rp.REPORT_PATH)]) == 10
+        assert waits == [82, 0] and not rp.REPORT_PATH.exists()
+    finally:
+        release.set()
+        for worker in workers:
+            Thread.join(worker, 3)
+
+
+@pytest.fixture(scope='module')
+def validator():
+    schema = json.loads(Path(rp.__file__).with_name('cold_start_report_schema.json').read_text())
+    Draft7Validator.check_schema(schema)
+    return Draft7Validator(schema)
+
+
+def _legacy():
+    return dict(boot_id='offline', side_effect_free=True, total_wait_seconds=999, services=[
+        dict(name=name, elapsed=999, side_effect_free=True, probe_count=2, status='ready')
+        for name in ('TA-CN', 'gw-yquant', 'DSA', 'gw-yinglong')])
+
+
+@pytest.mark.parametrize('case', ['ready', 'degraded', 'failed', 'starting'])
+def test_report_projection(host, capsys, validator, case):
+    path = rp.REPORT_PATH
+    path.write_text(json.dumps(_legacy()) if case != 'ready' else '{')
+    if case == 'degraded':
+        host.payload['platforms'][KEYS[1]]['state'] = 'PRIVATE'
+    elif case == 'failed':
+        host.active = False
+    elif case == 'starting':
+        host.primary = host.backup = '503'
+    rows, warn = _invoke(capsys, AUDIT + ['--report', str(path)], int(case == 'failed'))
+    assert not warn and 'PRIVATE' not in path.read_text()
+    report = json.loads(path.read_text())
+    validator.validate(report)
+    last = {row['service']: row for row in rows}
+    assert report['total_wait_seconds'] == max(row['elapsed_seconds'] for row in last.values())
+    assert report['boot_id'] == 'offline'
+    assert last['DSA' if case == 'starting' else GW]['status'] == case
+    if case == 'starting':
+        assert last['DSA']['probe_count'] == 2 and last['DSA']['elapsed_seconds'] == 24
+    for name, item in zip(('DSA', GW), report['services'], strict=True):
+        row = last[name].copy()
+        row.pop('probe')
+        row.pop('probe_http_status')
+        row.update(name=row.pop('service'), elapsed=row.pop('elapsed_seconds'), error=row.pop('probe_error'))
+        assert item == row
+
+
+@pytest.fixture
+def candidate(capsys):
+    rows, _ = _invoke(capsys, AUDIT)
+    last = {row['service']: row for row in rows}
+    return rp._build_report([last['DSA'], last[GW]], 'same')
+
+
+def test_schema_and_writer_rejections(candidate, validator, capsys):
+    old = _legacy()
+    validator.validate(old)
+    validator.validate(candidate)
+    path = rp.REPORT_PATH
+    path.write_bytes(b'original')
+    invalid = [old]
+    for source in (old, candidate):
+        for count in (0, True):
+            bad = deepcopy(source)
+            bad['services'][0]['probe_count'] = count
+            invalid.append(bad)
+        for index, value in [('name', source['services'][1]['name']), ('extra', 1), ('name', 'other')]:
+            bad = deepcopy(source)
+            bad['services'][0][index] = value
+            invalid.append(bad)
+        invalid.append(source | {'services': source['services'][1:]})
+    dsa, gateway = candidate['services']
+    invalid.extend([candidate | {'services': items} for items in (
+        [gateway, dsa], [dsa, old['services'][0]], [dsa, gateway | {'status': 'degraded'}],
+        [dsa, gateway | {'process': gateway['process'] | {'alive': False}}],
+        [dsa, gateway | {'channels': {}}], [dsa | {'platform_connected': 'unknown'}, gateway])])
+    for field, value in [('error', 'PRIVATE'), ('platform_connected', 'unknown'), ('extra', True)]:
+        bad = deepcopy(candidate)
+        bad['services'][1]['channels'][KEYS[0]][field] = value
+        invalid.append(bad)
+    assert all(not validator.is_valid(item) for item in invalid[1:])
+    invalid.extend([candidate | {'total_wait_seconds': 99}, candidate | {'total_wait_seconds': False}])
+    for item in invalid:
+        rp._write_report(path, item)
+        warn = capsys.readouterr().err
+        assert warn and 'PRIVATE' not in warn and path.read_bytes() == b'original'
+
+
+@pytest.mark.parametrize('cause', ['busy', 'fsync', 'replace', 'projection'])
+def test_report_busy_lock_is_bounded(host, monkeypatch, capsys, cause):
+    def busy(fd, flags):
         if flags != rp.fcntl.LOCK_UN:
             assert flags & rp.fcntl.LOCK_NB
             raise BlockingIOError
 
-    monkeypatch.setattr(rp, "time", SimpleNamespace(monotonic=lambda: elapsed, sleep=advance))
-    monkeypatch.setattr(rp.fcntl, "flock", busy)
-    path = tmp_path / "report.json"
-    rp._write_report(path, {})
-    assert elapsed == 2.0 and not path.exists()
+    if cause == 'busy':
+        monkeypatch.setattr(rp.fcntl, 'flock', busy)
+    elif cause == 'projection':
+        monkeypatch.setattr(rp, '_report_service', Mock(side_effect=ValueError('PRIVATE')))
+    else:
+        monkeypatch.setattr(rp.os, cause, Mock(side_effect=OSError('PRIVATE')))
+    path = rp.REPORT_PATH
+    path.write_bytes(b'old')
+    host.active = False
+    _, warn = _invoke(capsys, AUDIT + ['--report', str(path)], 1)
+    assert warn and path.read_bytes() == b'old' and not list(path.parent.glob('*.tmp'))
+    assert host.clock.now == (2 if cause == 'busy' else 0)
+
+
+def test_same_boot_complete_replacement(candidate, host, monkeypatch, capsys, validator):
+    path = rp.REPORT_PATH
+    rp._write_report(path, candidate)
+    host.active = False
+    _, warn = _invoke(capsys, AUDIT + ['--boot-id', 'same', '--report', str(path)], 1)
+    failed = json.loads(path.read_text())
+    assert not warn and failed['boot_id'] == 'same' and failed['services'][1]['status'] == 'failed'
+    candidate['services'][0]['elapsed'] = candidate['total_wait_seconds'] = 98
+    validator.validate(candidate)
+    barrier = Barrier(2, timeout=3)
+    monkeypatch.setattr(rp, 'time', time)
+
+    def write(report):
+        barrier.wait()
+        rp._write_report(path, report)
+        assert json.loads(path.read_text()) in (failed, candidate)
+
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(write, [candidate, failed]))
+    assert not capsys.readouterr().err and json.loads(path.read_text()) in (failed, candidate)
+
+
+@pytest.mark.parametrize('step,error', [('active', 'systemctl_timeout'), ('pid', 'systemctl_timeout'),
+                                        ('ps', 'ps_timeout'), ('inactive', 'inactive')])
+def test_process_first_error_and_observations(host, capsys, step, error):
+    if step == 'inactive':
+        host.active = False
+    else:
+        host.hooks[step] = _timeout
+    rows, _ = _invoke(capsys, ['--service', GW, '--max-retries', '1'], 1)
+    process = rows[-1]['process']
+    assert process['error'] == error
+    assert process['active'] is (None if step == 'active' else step != 'inactive')
+    assert process['main_pid'] == (None if step == 'pid' else 901)
+    assert process['alive'] is (None if step in ('pid', 'ps') else True)
+    assert not host.reads['file'] and host.reads['stat'] == int(process['alive'] is True)
+
+
+@pytest.mark.parametrize('key,value,reason', [('profile', None, 'platform_owner_mismatch'),
+                                              ('start_time', None, 'platform_identity_unknown'),
+                                              ('pid', None, 'platform_identity_unknown')])
+def test_explicit_invalid_declarations(host, capsys, key, value, reason):
+    target = host.payload if key != 'profile' else host.payload['platforms'][KEYS[0]]
+    target[key] = value
+    rows, _ = _invoke(capsys, ['--service', GW, '--interval', '120'])
+    assert rows[-1]['probe_error'] == reason
+
+
+@pytest.mark.parametrize('name', [GW, 'DSA', 'TA-CN'])
+def test_no_first_round_after_deadline(host, name, capsys):
+    args = rp._build_arg_parser().parse_args(['--service', name])
+    args.audit_deadline = 0
+    with pytest.raises(TimeoutError):
+        rp.probe_service(name, args)
+    assert not host.calls and not capsys.readouterr().out
+
+
+def test_dsa_cgroup_threshold_and_error_retained(host, monkeypatch, capsys):
+    monkeypatch.setattr(rp, '_cgroup_for_pid', lambda pid: '0::/other.service')
+    rows, _ = _invoke(capsys, ['--service', 'DSA', '--timeout', '2', '--interval', '6'], 1)
+    assert [row['status'] for row in rows] == ['starting'] * 3 + ['failed']
+    assert rows[-1]['elapsed_seconds'] == 24 and rows[-1]['probe_error'] == 'cgroup_unit_mismatch'
+
+
+def test_gateway_alias_process_failure_and_missing_journal_start(host, capsys):
+    host.hooks['timestamp'] = lambda timeout: (1, '')
+    rows, _ = _invoke(capsys, ['--service', 'gw-yquant'])
+    assert rows[-1]['status'] == 'ready' and not any(call[0] == 'journal' for call in host.calls)
+    host.alive = False
+    rows, _ = _invoke(capsys, ['--service', 'gw-yinglong'], 1)
+    assert rows[-1]['probe_error'] == 'pid_dead' and rows[-1]['platform_connected'] is None
+
+
+def test_bad_summary_and_evidence_never_written(candidate, capsys):
+    path = rp.REPORT_PATH
+    path.write_bytes(b'original')
+    gateway = candidate['services'][1]
+    first, second = (gateway['channels'][key] for key in KEYS)
+    first['platform_evidence'] = second['platform_evidence']
+    rp._write_report(path, candidate)
+    assert capsys.readouterr().err and path.read_bytes() == b'original'
+    gateway.update(status='degraded', error='platform_not_found', platform_connected='unknown')
+    first.update(platform_connected='unknown', platform_evidence=None, error='platform_state_stale')
+    second.update(platform_connected='unknown', platform_evidence=None, error='platform_not_found')
+    rp._write_report(path, candidate)
+    assert capsys.readouterr().err and path.read_bytes() == b'original'
