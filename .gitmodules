@@ -26,3 +26,7 @@
 	path = skills/trading/auto-trading/prediction-markets/predict-btc5m-python
 	url = git@github.com:PascalMore/btc.git
 	branch = main
+[submodule "skills/apps/Vibe-Trading"]
+	path = skills/apps/Vibe-Trading
+	url = git@github.com:PascalMore/Vibe-Trading.git
+	branch = main
