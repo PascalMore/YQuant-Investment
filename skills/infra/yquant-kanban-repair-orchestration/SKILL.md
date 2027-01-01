@@ -100,15 +100,15 @@ description: "YQuant 工程流水线中真实验证失败后的修复链重建�
 
 ### 退出 `triage` 列：先保合同，再选受支持的状态迁移
 
-先读取精确卡的 status、最新 run、parents 和当前正文，区分重复阻塞、真实未修缺口与行政状态问题；不要连续盲试 unblock / promote / complete。状态限制以当前工具帮助和公开接口实现为准，不将某次返回固化成永久能力结论；`unblock`（API 与 CLI）只作用于 `blocked`/`scheduled`，对 `triage` 卡静默返回 False，先核 status 再路由，不对未路由的返回值直接断言成功。
+先读原卡的 status、最新 run、事件、parents 和正文，把未修缺陷与调度保护分开。按 [worker-budget-recovery](../worker-budget-recovery/SKILL.md) §4a 判别人工熔断和普通分诊：前者需要本人明确放行该卡，不能以修复已获批代替。分别核安装版工具与 CLI 的准入条件，不用连续试命令来判断权限。
 
 **冻结合同不得用 CLI `specify` 仅为搬列。** 该命令可能调用辅助 LLM 重写标题与正文；事后恢复原文也存在 dispatcher 抢先读取错误合同的窗口。原卡获准续接时，按以下顺序保合同迁移：
 
 1. 先更新并读回尚未运行的独立 Validate，再更新仍处于 triage 的 Implement；记录唯一当前正文、真实 parents 与执行字段，避免父卡变为可派发时下游仍消费旧范围。阶段授权换成新的精确路径集合时，同时写清「本阶段可写」「前阶段已完成、现恢复只读」「仍冻结」三类；累计 diff 的归属并集不等于当前写权限，不能把数轮 allowlist 累加使用。正文要显式取代旧阶段的禁改条款与契约 hash，但保留旧证据；只补独立差量时，列明本轮交付点与不再探索的冻结分支，其余必需项未齐仍不得 complete 或释放下游。执行字段至少覆盖 assignee、workspace、model/provider override、运行上限、重试上限、goal mode 和 completion contract。
-2. 检查安装版 `hermes_cli.kanban_db.specify_triage_task` 的签名、默认值、事务和父边重算行为。若确认省略标题与正文即保留原值，先用 `hermes_cli.kanban_db_connect.connect(board=board_slug)` 连接目标板，在 `try` 中调用 `specify_triage_task(conn, task_id, author='yquant')`，在 `finally` 中 `conn.close()`。只迁移状态，不回写读出的旧快照，以免覆盖并发澄清。由真实父边决定是否 ready；不将此操作用于 done 卡。
+2. 人工熔断走上述单卡放行流程。仅普通分诊才核验安装版保正文接口（如 `specify_triage_task`）的位置、默认值、事务和父边重算行为；仅在确认无活动领取、无保护且省略执行字段会保留原值时迁移状态。不回写旧快照，以免覆盖并发澄清；就绪性由真实父边决定。
 3. 直接调用仅限明确获准的本地管理操作，使用与已安装 Hermes 依赖相容的现有解释器；不得为搬列安装依赖、修改平台或直写 SQL，也不得用 API 调用绕过认证、工具拒绝或审批。接口不适用或运行时拒绝时保留 triage，请求最小处置，不自动重建任务图。
 4. 迁移后逐字比对 title/body，并比对 parents 和上述执行字段；核下游 status、parents 与 runs 没有被提前释放或启动。只核 status 变为 ready 不足以证明合同保全，因为默认值或辅助处理可能同时改变执行配置。
-5. 完成读回后才进行一次 dry-run 与实际 dispatch；明确将两者作为不同动作记录。`dispatch --dry-run` 即使返回 `spawned` 也只是可派发预演，不产生实际启动证据；实际 dispatch 后再读取精确卡的最新 run ID、status 与 worker PID。若中断发生在预演之后，先查当前 run，已被 dispatcher claim 就复用，无新 run 才实际派发一次，不重新建链。历史失败和冻结必需项保持原结论；该动作只恢复执行，不代表修复、独立验收或生产授权已经完成。
+5. 已自动领取则复用该 run。仅需手动派发时才用 `dispatch --dry-run --max 1 --json` 预演；预演的 `spawned` 不证明启动，也不保留名额。临发前再核目标是唯一就绪卡且无活动领取，才派发一次，读回实际 run ID、status 和 worker PID。恢复执行不改历史失败，也不代表修复、独立验收或生产授权完成。
 
 以下窄替代链只在原卡确实不能安全承载新候选、且已获相应续接授权时采用；它不是收到 triage 通知后的默认动作：
 
@@ -411,8 +411,8 @@ worker 崩溃时先读 run 的 `error` 与 worker 输出，再决定恢复路径
 - **共享树并发写同一路径时，用内容而非 mtime 判断是否被覆盖**：并行卡都可能写 `<instance>/reports/agent-backtest.md`。`ls -la` 的 mtime 变化不等于内容变化，必须用 `git diff --stat -- <path>` 判读：diff 为空 = 内容未变（无害），diff 非空 = 一张卡覆盖了另一张卡的证据，须归因后再定处置。不要因 mtime 变了就判定历史证据被污染。
 - `archive <task-id>` 不等于删除（`archive --rm` 才是删除），也不等于 PASS。对用户明确取消的阻塞验收，先核卡无活跃执行、无待放行下游，留取消原因、`NOT_RUN` 和原门禁不豁免的评论，再归档并精确读回卡片、原 runs 与依赖仍在；不要用 `complete` 释放未通过的生产门禁。该做法不自动授权批量归档或归档用户要求保留的独立轨道。
 - `runs <task-id> --json` 返回**裸数组**（不是 `{runs:[...]}`），而 `show --json` 的 `parents` 在顶层；解析时先按实际结构分支（`rs.get('runs', rs) if isinstance(rs, dict) else rs`）。选最新 run 时按明确 run ID 取最大值，例如 JSON 用 `max(runs, key=lambda run: int(run['id']), default=None)`，公开 API 的 dataclass 用 `run.id`；空数组代表尚无 run。不要固定取 `[0]` 或 `[-1]`，也不要依赖 API 与 CLI 恰好使用同一排序，否则可能把最早的 blocked run 错报为最新状态。先选定同一个最新 run，再读取其 status、outcome、worker PID、started_at/ended_at；卡当前 status 另行核对，不由历史 run 倒推。`AttributeError: 'list' object has no attribute 'get'` 是自写解析错，不是命令失败，不要因此重跑查询或改判卡状态。
-- `unblock <task-id> --reason "<text>"` 是把 blocked 卡推回 `ready` 的标准形状；`block` 的原因是位置参数并需 `--kind`；**`block` 不接受 `--reason` 标志**（报 `unrecognized arguments: --reason`），原因文本直接作为位置参数。
-- `complete <task-id> --summary "<text>"` 可用于**行政性关闭**已被替代链取代的旧卡（摘要须写明“工作由哪张卡完成、为何不重跑”），但不得用它替代独立门禁的 PASS。`--force` 覆盖 live-claim guard（关闭 worker 的 run），适用于"worker 已死、结论已落在报告/证据/comment 里"的收尾；`--result` 与 `--summary` 分工：前者写结论与证据，后者写给下游的交接摘要。
+- `unblock <task-id> --reason "<text>"` 用于符合释放条件的单卡，按上文区分暂停机制；读回实际状态，未满足的父边仍可能使其等待。`block` 的原因用位置参数，另传 `--kind`。
+- `complete <task-id> --summary "<text>"` 只登记本卡已经完成且有证据的工作。存在领取冲突时先核最新 run、进程及所有权，不强制覆盖；旧卡被替代或仅有评论不等于已完成，不能为解除父边而登记通过。
 - **审批门超时 ≠ 已批准**：命令明确返回等待用户超时、未执行时，停止该动作，保留原始命令并说明当前门禁未恢复；不得自行改写参数、归一化Unicode、换执行器或把概括性的业务同意当成本次工具审批。用户明确要求重发审批后，原样重发同一命令到原审批通道；审批成功后读取精确目标的状态、真实parents和正文，区分ready与已有新run的running。首次提交前可用短命令和持久正文镜像减少引用/扫描噪音，但不能在被拒后用改写命令规避审批。
 
 ## 用户纠正措辞是持久规则：全局术语问题当场全链清扫
@@ -562,7 +562,7 @@ Principal / Review 卡因 iteration budget 耗尽而 `timed_out`，但已在共�
 - **`--parent` 是硬派发门，不是上下文引用**：create 挂 parent（尤其父卡 blocked/未 done）会让 dispatcher 拒绝 spawn 子卡（pass 显示 `Spawned: 0`、子卡停留 todo），`promote` 也会以 "unsatisfied parent dependencies" 拒绝并给出唯一出路（complete the parents or drop the link）。只想表达"继承上下文/背景来源"时把背景写进 body，不挂 parent；确需依赖时父卡必须真实可完成。父卡核验完成后不必手动派发，下一轮 dispatch 自动 spawn。两个易踩变体：① `kanban_unblock` 对仍有未完成 parent 的子卡会先报 ready、随即被父门禁重算静默降回 `todo`——unblock 后必须 `show` 读回 status，见 todo 先查 parents，不重复 unblock；② 想让旧 triage/blocked 卡「只当背景不当门」时，不能反向把新卡挂到它下面（整条新链会被压死在 todo）：旧卡只发 durable comment（SUPERSEDED 指针）不建边；确需结构门禁时方向只能是新卡为父、旧卡为子。误挂后 `hermes kanban unlink <parent> <child>` 解除，解除后 `show` 读回 parents==[] 与 status（可能已自动晋升 ready；仍为 todo 再 unblock 一次）再派发。
 - **反复 `Spawned: 0` 且无报错时，逐个 parent 查状态**：dispatcher 对 parent 未 done 的卡静默跳过（不报错、不提示根因），诊断只能靠逐张 `show <parent-id>` 看 status。任何一个 blocked/未收口的父卡（如留证冻结卡）都会永久锁住整条下游链；解法只有两个：complete 冻结父卡（审计结论进 `--result`），或 `unlink <frozen-parent> <child>` 把子卡从死链摘除（血缘改由 body/comment 记录）。此外后继卡可同时是两张卡的 child（如既挂 fee 卡又挂 Verify），link/unlink 后必须读回 parents 数组确认最终边集。
 - **link/unlink 边会累积，读回才算数**：unlink 参数顺序是 `<parent> <child>`；每条边变更后 `show <child> --json` 读回 parents 确认。串行修复链（Fix→Fix→Verify）只把 Verify 挂在**最后一个** Fix 上；把每个中间 Fix 都挂到 Verify 会造成门禁冗余与提前触发。
-- **冻结慢 worker 的行政收口序列**：`complete` 被拒 "a live worker is running it" 时不要 `--force`，先 `reclaim <id>` 释放 claim（终止该 run 并退回可 complete 状态），再 `complete --result <已核验产物清单与遗留去向>`。
+- **遇到活动领取冲突先查最新 run**：调度器可能已经启动有效续接。不要为登记状态终止正常工作；仅在确认重复执行且获准回收时才 `reclaim`，读回终止事件与实际写入后，再按本卡证据判断能否收口。
 
 ## 主控直做收尾的边界：可核验的机械尾项可代 worker 收口
 
@@ -609,9 +609,9 @@ dispatcher 会重排队，所以卡状态又回到 `ready`/`running`，但 worke
 3. **区分「一次跑」与「多轮跑」**：同一卡跑过多次时，证据**按轮次分前缀**（`verify-g-*` / `verify-g2-*`），报告保留 `report.prior-run.md` 对照版——审计能看出「两轮独立重跑结论一致」。
 4. **补写缺失交接文件时只做产物索引，不改写结论**：worker 只差交接文件（`*-handoff.md`）时，主控补写该文件，内容限于「产物清单 + 真实命令/exit/计数 + 未运行边界 + 下游入口」；**不得**改写 worker 的判定方向、结论措辞或任何计数数字，也不得在补写文件里追加 worker 未做的验证。补写文件必须写明「真实执行者是 worker，行政登记者是主控」。
 5. **闭合前复跑候选身份，确认无漂移**：用 worker 报告里引用的同一份候选/保护 SHA 清单再跑一次 `sha256sum --check`（cwd 与 worker 一致），exit 0 才证明验收期间输入未变；漂移则该报告不得行政收口。这条检查成本极低，却能挡住「worker 跑完测试后共享树又被改动」这一最常见的伪 PASS 路径。
-6. `kanban complete --force` 闭合（覆盖 live-claim guard）。`--result` 写结论摘要（矩阵计数、命令、exit code、**未闭合项**），`--summary` 写给下游的交接摘要。
+6. 本卡必需证据与独立裁定齐全、无活动领取时才用受支持的完成入口行政登记，不用 `--force` 覆盖领取保护。`--result` 记原作者、证据与验收边界，`--summary` 记登记者及下游交接。
 7. **闭合 ≠ 免除下游**：契约里声明「实物完整 ≠ PASS」的部分（未做的真实网络验证、未闭合的 Gate）必须原样进 `--result`。
-8. **行政闭合后下游卡可能停在 `ready` 且没有 run**：父卡变 done 只解除依赖门禁，dispatcher 未必立即 spawn。显式 `hermes kanban dispatch --json` 一次并读回下游卡最新 run 的 id/`worker_pid`/status，才称「下游已启动」；只看到 `ready` 只能说「已排队」。
+8. **读回下游状态和最新 run**：父卡完成只解除依赖，`ready` 只表示已排队。需要手动派发时按上文的预演和领取检查执行，不重复启动已被领取的工作。
 
 ## 完整研究已通过、仅业务发布报告需更正
 
@@ -640,16 +640,11 @@ dispatcher 会重排队，所以卡状态又回到 `ready`/`running`，但 worke
 - **合验绑定最终候选，不混用中间通过记录**：存在多个必要实现卡时，让一次独立 Verify 覆盖其完整受影响矩阵与原反例；用最终文件身份确认所有修复同时存在，不能把各卡先后各自通过当作联合通过。
 - **契约内部矛盾当场修**：三文档版本记录表与正文冻结口径不一致时（如正文“负零按数值相等归入零成交” vs 版本记录“负零仍拒绝”），这是契约矛盾，Verify 无权放行，编排层先修再放行下游。
 
-## 子模块 + 主仓的提交纪律：一次会话内完成，gitlink 同步
+## 子模块修复收口：本地提交与远端发布分开
 
-项目含 git submodule（如平台上游仓）时，变更往往跨两层：**子仓代码** + **主仓文档/gitlink**。提交纪律：
-
-1. **先提交并推送子仓**（子仓分支固定 `main`）；子仓 push 成功后再动主仓。
-2. **主仓必须同步 gitlink**：`git add <submodule path>` 把 gitlink 指到子仓新 HEAD，再连同文档/脚本 commit。提交后核对 **主仓 gitlink SHA == 子仓 HEAD**，不一致就是漏提交。
-3. **子仓工作树必须干净**：子仓有未提交改动时，主仓 gitlink 指向旧 commit，代码实际不在主仓记录里。
-4. **不 checkout 别人的子模块分支或 `<sha>` 检出**——始终本地 `main`；官方上游分支名不必与本地一致。
-5. **提交前排查“看似本次改动、实为历史遗留”的文件**：主仓工作树可能混有前序卡留下的文档/配置改动。逐个 `git diff` 看内容，判断是本次范围还是遗留；遗留改动要么单独 commit 并在 message 说明来源，要么明确排除，**不要静默混入本次 commit**（会让责任边界无法审计）。典型信号：本次只改 2 个文件但 `git status` 显示 17 个 —— 先逐个核对 diff 再分组提交。
-6. **推送后核验**：主仓 `git status --short` 空、子仓 `git status --short` 空、gitlink SHA == 子仓 HEAD，三项全过才算完成。
+1. 按 `submodule-main-only-workflow` 核两仓本地 `main`、授权路径、暂存差异和候选身份。共享树中其他任务的修改不纳入本次提交，也不为取得全仓干净而清理。
+2. 获准本地提交时，先提交子仓的实际改动，同一会话同步主仓 gitlink；仅登记已有 Fork 不造子仓提交。用 `git ls-tree HEAD -- <path>` 对照 `git -C <path> rev-parse HEAD`，另核未提交差异，因为指针只记录提交，不记录工作树字节。
+3. 只有另获发布授权才按子仓、主仓顺序推送并分别核远端引用。交接分列候选验收、本地提交、远端发布和服务实际装载；一个结果不能替另一个作证。
 
 ## 修复“某取值被拒/校验过严”类缺陷：全链路 grep 同一谓词
 

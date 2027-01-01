@@ -100,4 +100,14 @@ def test_image_pipeline_partially_loads_accepted_rows(monkeypatch, tmp_path):
     assert result["position"] == 1
     assert result["review"]["pending_rows"] == 1
     assert Path(result["pending"]["csv"]).exists()
+    import json
+    import shlex
+
+    pending = result["pending"]
+    payload = json.loads(Path(pending["json"]).read_bytes())
+    assert payload["csv"] == pending["csv"] == result["review"]["pending_files"]["csv"]
+    assert shlex.split(pending["apply_command"])[-2:] == ["--csv", pending["csv"]]
+    for field in ("source", "excel", "csv"):
+        path = Path(payload[field])
+        assert path.is_file() and path.is_relative_to(tmp_path / "2026-06-15")
     assert captured["normalized"]["position"][0]["asset_wind_code"] == "0700.HK"

@@ -33,7 +33,6 @@ CLI usage:
     # Dry run
     python3 load_pending_confirmed.py --csv pending.csv --dry-run
 """
-import glob
 import json as json_lib
 import sys
 from datetime import datetime, timezone
@@ -41,6 +40,7 @@ from pathlib import Path
 
 _scripts = Path(__file__).parent.resolve()
 sys.path.insert(0, str(_scripts))
+import smart_money_paths as paths
 
 import pandas as pd
 from loaders.mongodb_loader import PortfolioMongoLoader
@@ -60,6 +60,25 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Core load functions
 # ---------------------------------------------------------------------------
+
+def _pending_path(value: str | Path) -> Path:
+    """Validate declared references in memory, leaving the audit JSON unchanged."""
+    csv = paths.local_path(value)
+    companion = paths.checked(csv.with_suffix(".json"))
+    if companion.exists():
+        payload = json_lib.loads(companion.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid pending companion")
+        for field in ("csv", "source", "excel"):
+            if field not in payload:
+                continue
+            target = paths.local_path(payload[field])
+            if field == "csv" and target != csv:
+                raise ValueError("Pending CSV mismatch")
+            if not target.is_file():
+                raise FileNotFoundError(target)
+    return csv
+
 
 def _detect_format(headers: list[str]) -> str:
     """Detect 'portfolio' or 'trade' from CSV headers."""
@@ -92,7 +111,7 @@ def load_pending_positions(
     Returns:
         dict with "loaded" count and "errors" list.
     """
-    path = Path(pending_csv_path)
+    path = _pending_path(pending_csv_path)
     if not path.exists():
         return {"loaded": 0, "errors": [f"File not found: {pending_csv_path}"]}
 
@@ -195,7 +214,7 @@ def load_pending_trades(
     Returns:
         dict with "loaded" count and "errors" list.
     """
-    path = Path(pending_csv_path)
+    path = _pending_path(pending_csv_path)
     if not path.exists():
         return {"loaded": 0, "errors": [f"File not found: {pending_csv_path}"]}
 
@@ -269,7 +288,7 @@ def _mark_json_resolved(csv_path: str, loaded_count: int) -> bool:
 
     Returns True if JSON was found and updated, False otherwise.
     """
-    csv_p = Path(csv_path)
+    csv_p = _pending_path(csv_path)
     json_p = csv_p.with_suffix(".json")
     if not json_p.exists():
         return False
@@ -307,9 +326,8 @@ def load_all_pending_for_date(
     Returns:
         Aggregate summary dict.
     """
-    source_root = _scripts.parent.parent.parent / "data" / "source" / "smart-money"
-    review_dir = source_root / date_str / "review_pending"
-    csv_files = sorted(glob.glob(str(review_dir / "*_pending.csv")))
+    review_dir = paths.dated(paths.source_root(), date_str, "review_pending")
+    csv_files = sorted(str(p) for p in review_dir.glob("*_pending.csv"))
 
     if not csv_files:
         logger.info(f"No pending CSV files found in {review_dir}")
@@ -339,6 +357,7 @@ def _process_single_csv(
     confirm_all: bool = False,
 ) -> dict:
     """Process a single pending CSV: detect format, load, mark resolved."""
+    csv_path = str(_pending_path(csv_path))
     # Read headers to detect format
     df_check = pd.read_csv(csv_path, nrows=0, dtype=str)
     fmt = _detect_format(list(df_check.columns))
@@ -448,7 +467,7 @@ Examples:
             print(f"  {r.get('csv', '?')}: loaded={r.get('loaded', 0)}, format={r.get('format', '?')}")
     else:
         # Single file mode
-        csv_path = args.csv
+        csv_path = str(_pending_path(args.csv))
         df_check = pd.read_csv(csv_path, nrows=0, dtype=str)
         fmt = _detect_format(list(df_check.columns))
 

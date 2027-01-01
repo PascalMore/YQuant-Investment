@@ -31,7 +31,7 @@ IMAGE_IDS = [
 ]
 
 INBOUND_DIR = Path("/home/pascal/.openclaw/media/inbound")
-SOURCE_ROOT = SCRIPT_DIR.parents[4] / "skills" / "data" / "source" / "smart-money"
+SOURCE_ROOT = SCRIPT_DIR.parents[3] / "data" / "source" / "smart-money"
 FOLDER_DATE = "2026-06-16"
 OUT_FILE = Path("/home/pascal/.openclaw/workspace-yquant/.openclaw/batch3_results.json")
 
@@ -42,9 +42,8 @@ async def process_one(media_id: str) -> dict:
         return {"media_id": media_id, "status": "error", "error": f"File not found: {image_path}"}
     try:
         result = await run_pipeline(
-            str(image_path),
-            None,
-            SOURCE_ROOT,
+            image_path=str(image_path),
+            source_root=SOURCE_ROOT,
             folder_date=FOLDER_DATE,
             dry_run=False,
         )

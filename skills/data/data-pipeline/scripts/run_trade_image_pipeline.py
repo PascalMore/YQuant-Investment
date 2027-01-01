@@ -19,6 +19,7 @@ from pathlib import Path
 # Add scripts/ to path for imports
 _scripts = Path(__file__).parent.resolve()
 sys.path.insert(0, str(_scripts))
+import smart_money_paths as paths
 
 import pandas as pd
 from openpyxl import load_workbook
@@ -39,12 +40,12 @@ logger = logging.getLogger(__name__)
 
 def save_excel(df: pd.DataFrame, folder_date: str, source_root: Path, base_name: str) -> Path:
     """Save DataFrame to Excel, archiving to source/smart-money/{folder_date}/image/."""
-    image_dir = source_root / folder_date / "image"
+    image_dir = paths.dated(source_root, folder_date, "image")
     image_dir.mkdir(parents=True, exist_ok=True)
-    excel_path = image_dir / f"{base_name}.xlsx"
+    excel_path = paths.output_file(image_dir, f"{base_name}.xlsx")
     counter = 1
     while excel_path.exists():
-        excel_path = image_dir / f"{base_name}_{counter:02d}.xlsx"
+        excel_path = paths.output_file(image_dir, f"{base_name}_{counter:02d}.xlsx")
         counter += 1
     df.to_excel(excel_path, index=False, sheet_name="Sheet1")
     return excel_path
@@ -52,16 +53,16 @@ def save_excel(df: pd.DataFrame, folder_date: str, source_root: Path, base_name:
 
 def archive_image(image_path: Path, folder_date: str, source_root: Path) -> Path:
     """Archive original image to source/smart-money/{folder_date}/image/."""
-    image_dir = source_root / folder_date / "image"
+    image_dir = paths.dated(source_root, folder_date, "image")
     image_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     base_name = f"trade_{timestamp}"
-    new_path = image_dir / f"{base_name}{image_path.suffix}"
+    new_path = paths.output_file(image_dir, f"{base_name}{image_path.suffix}")
     counter = 1
     while new_path.exists():
-        new_path = image_dir / f"{base_name}_{counter:02d}{image_path.suffix}"
+        new_path = paths.output_file(image_dir, f"{base_name}_{counter:02d}{image_path.suffix}")
         counter += 1
-    shutil.copy2(str(image_path), str(new_path))
+    shutil.copy2(str(paths.local_path(image_path)), str(new_path))
     return new_path
 
 
@@ -79,13 +80,14 @@ async def run_pipeline(
     if folder_date is None:
         folder_date = datetime.now().strftime("%Y-%m-%d")
 
-    image_path = Path(image_path)
+    source_root = paths.local_path(source_root)
+    image_path = paths.local_path(image_path)
     if not image_path.exists():
         raise FileNotFoundError(f"Image not found: {image_path}")
 
     # Step 1: MiniMax OCR Image → DataFrame
     logger.info(f"[Step1] Starting OCR: {image_path}")
-    output_dir = source_root / folder_date / "image"
+    output_dir = paths.dated(source_root, folder_date, "image")
     extractor = MiniMaxImageExtractor(output_dir=str(output_dir))
     records = await extractor.extract(str(image_path))
     if not records:
@@ -154,8 +156,8 @@ def main():
     parser.add_argument("--version", action="version", version="0.1.0")
     args = parser.parse_args()
 
-    source_root = Path(__file__).resolve().parents[4] / "skills" / "data" / "source" / "smart-money"
-    result = asyncio.run(run_pipeline(args.image, source_root, dry_run=args.dry_run))
+    source_root = paths.source_root()
+    result = asyncio.run(run_pipeline(str(paths.local_path(args.image)), source_root, dry_run=args.dry_run))
     logger.info(f"[Done] Result: {result}")
 
 

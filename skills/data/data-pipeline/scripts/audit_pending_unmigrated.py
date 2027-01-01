@@ -22,15 +22,19 @@ from pathlib import Path
 
 _BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_BASE))
+import smart_money_paths as paths
 from loaders.mongodb_loader import PortfolioMongoLoader  # noqa: E402
 
-SOURCE_ROOT = _BASE.parent.parent.parent / "data" / "source" / "smart-money"
+SOURCE_ROOT = paths.source_root()
 
 
 def audit_pending_csvs(date_filter: str | None = None) -> dict:
     """扫描所有 review_pending/*_pending.csv，对照 MongoDB 判别状态。"""
     db = PortfolioMongoLoader()._db()
-    pending_dirs = sorted(SOURCE_ROOT.glob("*/review_pending"))
+    pending_dirs = sorted(
+        paths.checked(day / "review_pending") for day in paths.checked(SOURCE_ROOT).glob("*")
+        if paths.checked(day).is_dir()
+    )
 
     buckets = {
         "in_db": [],          # 已在 MongoDB（孤儿 CSV，可归档）
@@ -46,7 +50,7 @@ def audit_pending_csvs(date_filter: str | None = None) -> dict:
             continue
         for csv_path in sorted(rp_dir.glob("*_pending.csv")):
             stats["files"] += 1
-            with csv_path.open(encoding="utf-8-sig") as fh:
+            with paths.checked(csv_path).open(encoding="utf-8-sig") as fh:
                 reader = csv.DictReader(fh)
                 for row in reader:
                     stats["rows"] += 1

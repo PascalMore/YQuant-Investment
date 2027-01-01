@@ -22,6 +22,7 @@ from openpyxl.styles import numbers
 # 复用 data-pipeline 模块
 _pipeline_root = Path(__file__).resolve().parents[2] / "data-pipeline" / "scripts"
 sys.path.insert(0, str(_pipeline_root))
+import smart_money_paths as paths
 
 from extractors.minimax_image_extractor import MiniMaxImageExtractor
 from transformers.portfolio_excel_transformer import PortfolioExcelTransformer
@@ -44,13 +45,13 @@ def save_excel(df: pd.DataFrame, folder_date: str, source_root: Path, base_name:
         source_root: Root directory (source/smart-money)
         base_name: Base filename without extension
     """
-    image_dir = source_root / folder_date / "image"
+    image_dir = paths.dated(source_root, folder_date, "image")
     image_dir.mkdir(parents=True, exist_ok=True)
 
-    excel_path = image_dir / f"{base_name}.xlsx"
+    excel_path = paths.output_file(image_dir, f"{base_name}.xlsx")
     counter = 1
     while excel_path.exists():
-        excel_path = image_dir / f"{base_name}_{counter:02d}.xlsx"
+        excel_path = paths.output_file(image_dir, f"{base_name}_{counter:02d}.xlsx")
         counter += 1
 
     df.to_excel(excel_path, index=False, sheet_name="Sheet1")
@@ -87,19 +88,19 @@ def archive_image(image_path: Path, folder_date: str, source_root: Path) -> Path
     Returns:
         New archived image path
     """
-    image_dir = source_root / folder_date / "image"
+    image_dir = paths.dated(source_root, folder_date, "image")
     image_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     base_name = f"portfolio_{timestamp}"
-    new_image_path = image_dir / f"{base_name}{image_path.suffix}"
+    new_image_path = paths.output_file(image_dir, f"{base_name}{image_path.suffix}")
 
     counter = 1
     while new_image_path.exists():
-        new_image_path = image_dir / f"{base_name}_{counter:02d}{image_path.suffix}"
+        new_image_path = paths.output_file(image_dir, f"{base_name}_{counter:02d}{image_path.suffix}")
         counter += 1
 
-    shutil.copy2(str(image_path), str(new_image_path))
+    shutil.copy2(str(paths.local_path(image_path)), str(new_image_path))
     return new_image_path
 
 
@@ -124,13 +125,14 @@ async def run_pipeline(
     if folder_date is None:
         folder_date = datetime.now().strftime("%Y-%m-%d")
 
-    image_path = Path(image_path)
+    source_root = paths.local_path(source_root)
+    image_path = paths.local_path(image_path)
     if not image_path.exists():
         raise FileNotFoundError(f"Image not found: {image_path}")
 
     # Step 1: MiniMax OCR Image → DataFrame
     print(f"[Step1] 开始 OCR: {image_path}")
-    output_dir = source_root / folder_date / "image"
+    output_dir = paths.dated(source_root, folder_date, "image")
     extractor = MiniMaxImageExtractor(output_dir=str(output_dir))
     records = await extractor.extract(str(image_path))
 
@@ -219,11 +221,10 @@ def main():
     parser.add_argument("--version", action="version", version="0.1.0")
     args = parser.parse_args()
 
-    # source_root: 向上两级到 workspace-yquant/skills/data，然后拼接 source/smart-money
-    source_root = Path(__file__).resolve().parents[2] / "source" / "smart-money"
+    source_root = paths.source_root()
 
     import asyncio
-    result = asyncio.run(run_pipeline(args.image, source_root, dry_run=args.dry_run))
+    result = asyncio.run(run_pipeline(str(paths.local_path(args.image)), source_root, dry_run=args.dry_run))
     print(f"\n✅ 完成：{result}")
 
 

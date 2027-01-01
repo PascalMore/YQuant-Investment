@@ -13,7 +13,7 @@
 ```bash
 # 归档日期 = 今天，不是图片业务日期
 ARCHIVE_DATE=$(date +%Y-%m-%d)
-IMAGE_DIR="/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/${ARCHIVE_DATE}/image"
+IMAGE_DIR="/home/pascal/workspace/yquant-investment/data/source/smart-money/${ARCHIVE_DATE}/image"
 mkdir -p "$IMAGE_DIR"
 cp <用户截图本地路径> "$IMAGE_DIR/portfolio_${ARCHIVE_DATE}_$(date +%H%M%S).jpg"
 ```
@@ -289,15 +289,15 @@ TS=$(date +%H%M%S)
 # 1. 归档（时间戳命名，2026-06-26 用户要求）
 ARCHIVE_DATE=$(date +%Y-%m-%d)
 TS=$(date +%H%M%S)
-mkdir -p "/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/${ARCHIVE_DATE}/image"
-cp /tmp/user_screenshot.jpg "/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/${ARCHIVE_DATE}/image/portfolio_${ARCHIVE_DATE}_${TS}.jpg"
+mkdir -p "/home/pascal/workspace/yquant-investment/data/source/smart-money/${ARCHIVE_DATE}/image"
+cp /tmp/user_screenshot.jpg "/home/pascal/workspace/yquant-investment/data/source/smart-money/${ARCHIVE_DATE}/image/portfolio_${ARCHIVE_DATE}_${TS}.jpg"
 
 # 2. 跑 pipeline（**不要传 --date**，OCR 自己读图内日期）
 cd /home/pascal/workspace/yquant-investment && \
   PYTHONPATH=/home/pascal/workspace/yquant-investment \
   .venv/bin/python \
   skills/data/data-pipeline/scripts/run_unified_image_pipeline.py \
-  --image "/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/${ARCHIVE_DATE}/image/portfolio_${ARCHIVE_DATE}_${TS}.jpg"
+  --image "/home/pascal/workspace/yquant-investment/data/source/smart-money/${ARCHIVE_DATE}/image/portfolio_${ARCHIVE_DATE}_${TS}.jpg"
 
 # 3. 验证入库
 cd /home/pascal/workspace/yquant-investment && \
@@ -314,7 +314,7 @@ print(db['portfolio_position'].count_documents({'position_date': '2025-07-21'}))
 ```bash
 # 单个 CSV，指定名字映射覆盖 OCR 误识别
 .venv/bin/python skills/data/data-pipeline/scripts/load_pending_confirmed.py \
-  --csv "skills/data/source/smart-money/2026-06-23/review_pending/portfolio_20260623_170609_pending.csv" \
+  --csv "data/source/smart-money/2026-06-23/review_pending/portfolio_20260623_170609_pending.csv" \
   --name-mapping '{"9988.HK": "阿里巴巴-W"}'
 
 # 全部放行

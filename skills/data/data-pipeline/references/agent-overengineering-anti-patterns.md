@@ -8,7 +8,7 @@
 
 ## ✅ Agent 应该做的（4 件事）
 
-1. **归档**到 `skills/data/source/smart-money/{archive_date}/image/`
+1. **归档**到 `data/source/smart-money/{archive_date}/image/`
 2. **后台启 pipeline**（profile 默认并发 / provider / timeout）
 3. **等 notify**（不轮询、不 `&` 后台、不 sleep 等待）
 4. **汇总 + closeout**

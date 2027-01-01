@@ -69,10 +69,13 @@ def mongo_client_from_env() -> MongoClient:
     return MongoClient(uri, serverSelectionTimeoutMS=5000)
 
 
+import smart_money_paths as paths
+
+
 def excel_files(source_root: Path) -> list[Path]:
     return sorted(
-        path
-        for path in source_root.rglob("*.xlsx")
+        paths.checked(path)
+        for path in paths.read_root(source_root).rglob("*.xlsx")
         if path.name.startswith(("portfolio_", "trade_"))
     )
 
@@ -162,7 +165,7 @@ def aggregate_source(source_root: Path, start: str) -> tuple[dict[str, list[dict
         "errors": [],
     }
 
-    for path in excel_files(source_root):
+    for path in excel_files(paths.local_path(source_root)):
         stats["files_total"] += 1
         kind = "trade" if path.name.startswith("trade_") else "portfolio"
         stats["by_type"][kind] += 1
@@ -226,13 +229,13 @@ def main() -> None:
     parser.add_argument(
         "--source-root",
         type=Path,
-        default=_WORKSPACE / "skills" / "data" / "source" / "smart-money",
+        default=paths.source_root(_WORKSPACE),
     )
     parser.add_argument("--apply", action="store_true", help="Delete target range and write MongoDB")
     parser.add_argument("--allow-errors", action="store_true", help="Continue apply even if source files fail")
     args = parser.parse_args()
 
-    records, stats = aggregate_source(args.source_root, args.start)
+    records, stats = aggregate_source(paths.local_path(args.source_root), args.start)
     print("=== Source Parse Summary ===")
     print(stats)
     if stats["files_failed"] and (args.apply and not args.allow_errors):

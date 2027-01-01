@@ -45,7 +45,7 @@ a70a46b94a2a42c39af3ce206bffbf0f 10:02:24
 ### Step 3: 看归档目录 + pipeline 痕迹
 
 ```bash
-ARCHIVE_DIR=/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/2026-06-27/image
+ARCHIVE_DIR=/home/pascal/workspace/yquant-investment/data/source/smart-money/2026-06-27/image
 
 # 归档图（已 cp 过去的）
 md5sum "$ARCHIVE_DIR"/portfolio_*.jpg | awk '{print $1}' | sort -u | wc -l
@@ -75,7 +75,7 @@ ls "$ARCHIVE_DIR"/*vision_error*.json | wc -l
 python3 -c "
 import hashlib
 from pathlib import Path
-SM = Path('skills/data/source/smart-money')
+SM = Path('data/source/smart-money')
 today = '2026-06-27'
 # 其他日期的 hash
 other = set()
@@ -116,8 +116,8 @@ Pipeline 文件命名有 4 种格式，HHMMSS 提取各有坑：
 | 概念 | 含义 | 检测方法 |
 |---|---|---|
 | **image_cache** | 飞书推送的所有图（可能含重复推送的副本）| `ls /home/pascal/.hermes/profiles/yquant/image_cache/` |
-| **归档目录** | agent 第一步 cp 过去的图（按 unique hash 去重）| `ls skills/data/source/smart-money/{date}/image/` |
-| **pipeline 跑过** | 留下了同名 xlsx 和 vision_raw json | `ls skills/data/source/smart-money/{date}/image/*.xlsx` |
+| **归档目录** | agent 第一步 cp 过去的图（按 unique hash 去重）| `ls data/source/smart-money/{date}/image/` |
+| **pipeline 跑过** | 留下了同名 xlsx 和 vision_raw json | `ls data/source/smart-money/{date}/image/*.xlsx` |
 
 **反例**：
 - 仅凭"归档目录里有"回复用户"全部入库"
@@ -150,10 +150,10 @@ for r in cursor:
 
 **临时修复（仅针对当天这一行）**：
 ```bash
-sed -i 's/市值（全币）/市值(本币)/g' skills/data/source/smart-money/{date}/review_pending/<file>_pending.csv
+sed -i 's/市值（全币）/市值(本币)/g' data/source/smart-money/{date}/review_pending/<file>_pending.csv
 PYTHONPATH=skills/data/data-pipeline/scripts .venv/bin/python \
   skills/data/data-pipeline/scripts/load_pending_confirmed.py \
-  --csv skills/data/source/smart-money/{date}/review_pending/<file>_pending.csv \
+  --csv data/source/smart-money/{date}/review_pending/<file>_pending.csv \
   --confirm-all
 ```
 

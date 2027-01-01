@@ -16,6 +16,7 @@ from pathlib import Path
 
 _scripts = Path(__file__).parent.resolve()
 sys.path.insert(0, str(_scripts))
+import smart_money_paths as paths
 
 from pandas import DataFrame, read_csv
 
@@ -74,12 +75,12 @@ def parse_text_to_df(text: str):
 
 def save_raw_txt(raw_text: str, date_str: str, source_root: Path, prefix: str, timestamp: str) -> Path:
     """Save raw message text to {date}/message/ directory."""
-    save_dir = source_root / date_str / "message"
+    save_dir = paths.dated(source_root, date_str, "message")
     save_dir.mkdir(parents=True, exist_ok=True)
-    txt_path = save_dir / f"{prefix}_{timestamp}.txt"
+    txt_path = paths.output_file(save_dir, f"{prefix}_{timestamp}.txt")
     counter = 1
     while txt_path.exists():
-        txt_path = save_dir / f"{prefix}_{timestamp}_{counter:02d}.txt"
+        txt_path = paths.output_file(save_dir, f"{prefix}_{timestamp}_{counter:02d}.txt")
         counter += 1
     txt_path.write_text(raw_text, encoding="utf-8")
     return txt_path
@@ -103,12 +104,12 @@ def normalize_percent_columns(df: DataFrame) -> DataFrame:
 
 def save_excel(df, date_str: str, source_root: Path, prefix: str, timestamp: str) -> Path:
     """Save DataFrame to Excel at {date}/message/ directory."""
-    save_dir = source_root / date_str / "message"
+    save_dir = paths.dated(source_root, date_str, "message")
     save_dir.mkdir(parents=True, exist_ok=True)
-    excel_path = save_dir / f"{prefix}_{timestamp}.xlsx"
+    excel_path = paths.output_file(save_dir, f"{prefix}_{timestamp}.xlsx")
     counter = 1
     while excel_path.exists():
-        excel_path = save_dir / f"{prefix}_{timestamp}_{counter:02d}.xlsx"
+        excel_path = paths.output_file(save_dir, f"{prefix}_{timestamp}_{counter:02d}.xlsx")
         counter += 1
     df_normalized = normalize_percent_columns(df)
     df_normalized.to_excel(excel_path, index=False, sheet_name="Sheet1")
@@ -127,6 +128,7 @@ async def run_pipeline(raw_text: str, date_str: str, source_root: Path, folder_d
         folder_date = date_str
 
     logger.info(f"[Step1] Parsing text ({len(raw_text)} chars)")
+    source_root = paths.local_path(source_root)
     df = parse_text_to_df(raw_text)
     logger.info(f"[Step1] Parsed {len(df)} rows, columns: {list(df.columns)}")
 
@@ -144,6 +146,7 @@ async def run_pipeline(raw_text: str, date_str: str, source_root: Path, folder_d
     prefix = "trade" if fmt == "trade" else "portfolio"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     # Archive to folder_date (system date), not data date
+    paths.pending_directory(source_root, folder_date)
     txt_path = save_raw_txt(raw_text, folder_date, source_root, prefix, timestamp)
     excel_path = save_excel(df, folder_date, source_root, prefix, timestamp)
     logger.info(f"[Step1] Saved: {txt_path}, {excel_path}")
@@ -311,10 +314,10 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Skip MongoDB write")
     args = parser.parse_args()
 
-    raw_text = Path(args.input).read_text() if args.input else args.raw
+    raw_text = paths.local_path(args.input).read_text() if args.input else args.raw
     # Folder date is always system date (when the message arrived)
     folder_date = datetime.now().strftime("%Y-%m-%d")
-    source_root = Path(__file__).resolve().parents[4] / "skills" / "data" / "source" / "smart-money"
+    source_root = paths.source_root()
     result = asyncio.run(run_pipeline(raw_text, args.date, source_root, folder_date=folder_date, dry_run=args.dry_run))
     logger.info(f"[Done] {result}")
 

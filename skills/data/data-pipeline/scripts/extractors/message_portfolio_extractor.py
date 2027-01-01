@@ -7,6 +7,7 @@ Message Portfolio Extractor
 Step 1 of String Portfolio Pipeline（替代 Image OCR 步骤）。
 """
 from pathlib import Path
+import smart_money_paths as paths
 from typing import Optional
 
 import pandas as pd
@@ -28,14 +29,9 @@ class MessagePortfolioExtractor(BaseExtractor):
         """
         Args:
             source_dir: Excel 文件所在目录，
-                        默认 `skills/data/source/smart-money/`
+                        默认 `data/source/smart-money/`
         """
-        if source_dir is None:
-            source_dir = (
-                Path(__file__).resolve().parents[5]
-                / "skills" / "data" / "source" / "smart-money"
-            )
-        self.source_dir = Path(source_dir)
+        self.source_dir = paths.source_root() if source_dir is None else paths.local_path(source_dir)
 
     @property
     def source_type(self) -> str:
@@ -54,7 +50,11 @@ class MessagePortfolioExtractor(BaseExtractor):
         """
         # 判断是日期还是文件路径
         date_str = source.strip()
-        excel_path = self.source_dir / date_str
+        excel_path = (
+            paths.dated(self.source_dir, date_str)
+            if len(date_str) == 10 and date_str[:4].isdigit() and date_str[4] == "-"
+            else paths.local_path(source)
+        )
 
         if excel_path.is_dir():
             # 传入日期：查找对应的 Excel 文件
@@ -68,9 +68,7 @@ class MessagePortfolioExtractor(BaseExtractor):
                 raise FileNotFoundError(
                     f"在 {excel_path} 下未找到 portfolio_*.xlsx 文件"
                 )
-            excel_path = candidates[0]
-        else:
-            excel_path = Path(source)
+            excel_path = paths.checked(candidates[0])
 
         if not excel_path.exists():
             raise FileNotFoundError(f"Excel 文件不存在: {excel_path}")
@@ -85,7 +83,11 @@ class MessagePortfolioExtractor(BaseExtractor):
     async def validate_source(self, source: str) -> bool:
         """检查 Excel 文件是否存在。"""
         date_str = source.strip()
-        excel_path = self.source_dir / date_str
+        excel_path = (
+            paths.dated(self.source_dir, date_str)
+            if len(date_str) == 10 and date_str[:4].isdigit() and date_str[4] == "-"
+            else paths.local_path(source)
+        )
         if excel_path.is_dir():
-            return bool(list(excel_path.glob("*portfolio*.xlsx")))
-        return Path(source).exists()
+            return any(paths.checked(p).is_file() for p in excel_path.glob("*portfolio*.xlsx"))
+        return excel_path.is_file()

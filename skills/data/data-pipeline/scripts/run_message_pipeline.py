@@ -23,6 +23,7 @@ from openpyxl.styles import numbers
 # 复用 data-pipeline 模块
 _pipeline_root = Path(__file__).resolve().parents[2] / "data-pipeline" / "scripts"
 sys.path.insert(0, str(_pipeline_root))
+import smart_money_paths as paths
 
 from transformers.portfolio_excel_transformer import PortfolioExcelTransformer
 from transformers.image_portfolio_normalizer import normalize_all
@@ -129,7 +130,7 @@ def save_raw_txt(raw_text: str, date_str: str, source_root: Path) -> Path:
     """
     from datetime import datetime
 
-    message_dir = source_root / date_str / "message"
+    message_dir = paths.dated(source_root, date_str, "message")
     message_dir.mkdir(parents=True, exist_ok=True)
 
     receive_time = datetime.now()
@@ -137,10 +138,10 @@ def save_raw_txt(raw_text: str, date_str: str, source_root: Path) -> Path:
     time_clean = receive_time.strftime("%H%M%S")         # HHMMSS，6位精确到秒
     base = f"portfolio_{date_clean}_{time_clean}"
 
-    txt_path = message_dir / f"{base}.txt"
+    txt_path = paths.output_file(message_dir, f"{base}.txt")
     counter = 1
     while txt_path.exists():
-        txt_path = message_dir / f"{base}_{counter:02d}.txt"
+        txt_path = paths.output_file(message_dir, f"{base}_{counter:02d}.txt")
         counter += 1
 
     txt_path.write_text(raw_text, encoding="utf-8")
@@ -156,13 +157,13 @@ def save_excel(df: pd.DataFrame, date_str: str, source_root: Path, base_name: st
         base_name: 对应的 raw txt 文件名（不含扩展名），
                    由 save_raw_txt 根据收到时间生成。
     """
-    message_dir = source_root / date_str / "message"
+    message_dir = paths.dated(source_root, date_str, "message")
     message_dir.mkdir(parents=True, exist_ok=True)
 
-    excel_path = message_dir / f"{base_name}.xlsx"
+    excel_path = paths.output_file(message_dir, f"{base_name}.xlsx")
     counter = 1
     while excel_path.exists():
-        excel_path = message_dir / f"{base_name}_{counter:02d}.xlsx"
+        excel_path = paths.output_file(message_dir, f"{base_name}_{counter:02d}.xlsx")
         counter += 1
 
     df.to_excel(excel_path, index=False, sheet_name="Sheet1")
@@ -198,6 +199,7 @@ async def run_pipeline(
     直接复用 data-pipeline 的 transformer，不经过 OCR。
     """
     # Step 1: 解析文本 → DataFrame → Excel
+    source_root = paths.local_path(source_root)
     df = parse_text_to_df(raw_text)
     if df.empty:
         raise ValueError("解析后无有效数据")
@@ -271,13 +273,12 @@ def main():
     if args.input:
         raw_text = args.input
     elif args.file:
-        raw_text = Path(args.file).read_text(encoding="utf-8")
+        raw_text = paths.local_path(args.file).read_text(encoding="utf-8")
     else:
         print("请使用 -i '文本' 或 -f /path/to/file.txt 提供数据")
         sys.exit(1)
 
-    # source_root: workspace-yquant/skills/data/source/smart-money
-    source_root = Path(__file__).resolve().parents[4] / "skills" / "data" / "source" / "smart-money"
+    source_root = paths.source_root()
 
     import asyncio
     result = asyncio.run(run_pipeline(raw_text, args.date, source_root, dry_run=args.dry_run))

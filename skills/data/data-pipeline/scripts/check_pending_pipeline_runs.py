@@ -42,10 +42,11 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+import smart_money_paths as paths
 
-DEFAULT_REPO = Path("/home/pascal/workspace/yquant-investment")
+DEFAULT_REPO = paths.WORKSPACE
 DEFAULT_IMAGE_CACHE = Path("/home/pascal/.hermes/profiles/yquant/image_cache")
-SM_ROOT = DEFAULT_REPO / "skills/data/source/smart-money"
+SM_ROOT = paths.source_root(DEFAULT_REPO)
 
 # Pipeline 产物命名约定
 XLSX_NAME_RE = re.compile(r"^(portfolio|trade)_(\d{8})_(\d{6})(_\d+)?\.xlsx$")
@@ -57,7 +58,7 @@ WINDOW_SECONDS = 30 * 60  # 30 分钟
 
 
 def md5(p: Path) -> str:
-    return hashlib.md5(p.read_bytes()).hexdigest()
+    return hashlib.md5(paths.checked(p).read_bytes()).hexdigest()
 
 
 def hhmmss_to_seconds(s: str) -> int:
@@ -132,13 +133,13 @@ def main() -> int:
     args = ap.parse_args()
 
     repo = Path(args.repo)
-    sm = repo / "skills/data/source/smart-money"
+    sm = paths.source_root(repo)
     date = args.date or dt.date.today().isoformat()
     window_sec = args.window_minutes * 60
 
     image_cache = DEFAULT_IMAGE_CACHE
-    archive_dir = sm / date / "image"
-    pending_dir = sm / date / "review_pending"
+    archive_dir = paths.dated(sm, date, "image")
+    pending_dir = paths.dated(sm, date, "review_pending")
 
     if not archive_dir.exists():
         print(f"❌ 归档目录不存在: {archive_dir}")
@@ -176,14 +177,15 @@ def main() -> int:
 
     # 4) 跨日期 hash 查找：jpg hash 是否在其他日期目录已有 pipeline 产物
     cross_date_hashes: dict[str, list[str]] = {}  # hash -> [other_date names]
-    other_dirs = sorted([d for d in sm.iterdir() if d.is_dir() and d.name != date])
+    other_dirs = sorted([d for d in sm.iterdir() if paths.checked(d).is_dir() and d.name != date])
     for d in other_dirs:
-        other_image = d / "image"
+        other_image = paths.checked(d / "image")
         if not other_image.exists():
             continue
         # 只需要看该目录有没有 xlsx/pending（有产物 = 跑过）
+        other_pending = paths.checked(d / "review_pending")
         has_products = bool(list(other_image.glob("*.xlsx")) or
-                           list((d / "review_pending").glob("*_pending.csv")) if (d / "review_pending").exists() else False)
+                            list(other_pending.glob("*_pending.csv")) if other_pending.exists() else False)
         for j in other_image.glob("*.jpg"):
             h = md5(j)
             if h not in cross_date_hashes:

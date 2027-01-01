@@ -125,7 +125,7 @@ Z_AI_API_KEY: 477f940b...   ✅
 $ unset Z_AI_API_KEY
 $ PYTHONPATH=/home/pascal/workspace/yquant-investment \
   .venv/bin/python skills/data/data-pipeline/scripts/run_unified_image_pipeline.py \
-  --image skills/data/source/smart-money/2026-06-26/image/xxx.jpg
+  --image data/source/smart-money/2026-06-26/image/xxx.jpg
   → status: success, minimax 一次通
 ```
 

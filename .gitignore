@@ -74,6 +74,7 @@ tmp_*.py
 memory/
 !memory/.gitkeep
 skills/data/source/
+/.smart_money_processed.txt
 .env
 
 # Auto-push marker (transient)

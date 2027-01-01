@@ -32,6 +32,7 @@ if _PROFILE_ENV.exists():
 # Add scripts/ to path for imports
 _scripts = Path(__file__).parent.resolve()
 sys.path.insert(0, str(_scripts))
+import smart_money_paths as paths
 
 import pandas as pd
 
@@ -163,12 +164,12 @@ def correct_year_if_ocr_error(records: list) -> list:
 
 def save_excel(df: pd.DataFrame, date_str: str, source_root: Path, base_name: str, subdir: str = "image") -> Path:
     """Save DataFrame to Excel at {date}/{subdir}/ directory."""
-    save_dir = source_root / date_str / subdir
+    save_dir = paths.dated(source_root, date_str, subdir)
     save_dir.mkdir(parents=True, exist_ok=True)
-    excel_path = save_dir / f"{base_name}.xlsx"
+    excel_path = paths.output_file(save_dir, f"{base_name}.xlsx")
     counter = 1
     while excel_path.exists():
-        excel_path = save_dir / f"{base_name}_{counter:02d}.xlsx"
+        excel_path = paths.output_file(save_dir, f"{base_name}_{counter:02d}.xlsx")
         counter += 1
     df.to_excel(excel_path, index=False, sheet_name="Sheet1")
     return excel_path
@@ -176,15 +177,15 @@ def save_excel(df: pd.DataFrame, date_str: str, source_root: Path, base_name: st
 
 def archive_image(image_path: Path, date_str: str, source_root: Path, prefix: str, timestamp: str) -> Path:
     """Archive original image to {date}/image/ directory."""
-    save_dir = source_root / date_str / "image"
+    save_dir = paths.dated(source_root, date_str, "image")
     save_dir.mkdir(parents=True, exist_ok=True)
     base_name = f"{prefix}_{timestamp}"
-    new_path = save_dir / f"{base_name}{image_path.suffix}"
+    new_path = paths.output_file(save_dir, f"{base_name}{image_path.suffix}")
     counter = 1
     while new_path.exists():
-        new_path = save_dir / f"{base_name}_{counter:02d}{image_path.suffix}"
+        new_path = paths.output_file(save_dir, f"{base_name}_{counter:02d}{image_path.suffix}")
         counter += 1
-    shutil.copy2(str(image_path), str(new_path))
+    shutil.copy2(str(paths.local_path(image_path)), str(new_path))
     return new_path
 
 async def run_pipeline(
@@ -210,13 +211,15 @@ async def run_pipeline(
     if folder_date is None:
         folder_date = datetime.now().strftime("%Y-%m-%d")
 
-    image_path = Path(image_path)
+    source_root = paths.local_path(source_root)
+    image_path = paths.local_path(image_path)
     if not image_path.exists():
         raise FileNotFoundError(f"Image not found: {image_path}")
 
     # output_dir for raw JSON = folder_date (system date)
-    if output_dir is None:
-        output_dir = source_root / folder_date / "image"
+    paths.pending_directory(source_root, folder_date)
+    archive_dir = paths.dated(source_root, folder_date, "image")
+    output_dir = archive_dir if output_dir is None else paths.local_path(output_dir)
 
     # Step 1: MiniMax OCR
     logger.info(f"[Step1] OCR: {image_path}")
@@ -423,8 +426,8 @@ def main():
 
     # Folder date is always system date (when the image was received/uploaded)
     folder_date = datetime.now().strftime("%Y-%m-%d")
-    source_root = Path(__file__).resolve().parents[4] / "skills" / "data" / "source" / "smart-money"
-    result = asyncio.run(run_pipeline(args.image, source_root, folder_date=folder_date, dry_run=args.dry_run))
+    source_root = paths.source_root()
+    result = asyncio.run(run_pipeline(str(paths.local_path(args.image)), source_root, folder_date=folder_date, dry_run=args.dry_run))
     logger.info(f"[Done] {result}")
 
 

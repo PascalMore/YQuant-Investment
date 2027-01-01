@@ -20,6 +20,7 @@ Downstream consumers of the returned record dict keep reading
 from __future__ import annotations
 
 from pathlib import Path
+import smart_money_paths as paths
 from typing import Any
 
 from .base import BaseExtractor
@@ -60,15 +61,7 @@ class MiniMaxImageExtractor(BaseExtractor):
                 (block ``ocr_providers``); when that is also missing the
                 RouterConfig default of ``["minimax", "zai"]`` is used.
         """
-        if output_dir is None:
-            output_dir = (
-                Path(__file__).resolve().parents[5]
-                / "skills"
-                / "data"
-                / "source"
-                / "smart-money"
-            )
-        self.output_dir = Path(output_dir)
+        self.output_dir = paths.source_root() if output_dir is None else paths.local_path(output_dir)
         self.debug_dir = self.output_dir
         self.debug_dir.mkdir(parents=True, exist_ok=True)
         self._router_config_override = router_config
@@ -108,7 +101,7 @@ class MiniMaxImageExtractor(BaseExtractor):
         router = self._build_router()
 
         for img_path in images:
-            img_path = Path(img_path)
+            img_path = paths.local_path(img_path)
             if not img_path.exists():
                 raise FileNotFoundError(f"Image not found: {img_path}")
 
@@ -139,7 +132,7 @@ class MiniMaxImageExtractor(BaseExtractor):
     async def validate_source(self, source: str | list[str]) -> bool:
         """Check that all image files exist."""
         images = [source] if isinstance(source, str) else source
-        return all(Path(p).exists() for p in images)
+        return all(paths.local_path(p).is_file() for p in images)
 
     # -- internals ---------------------------------------------------------
 
@@ -215,7 +208,7 @@ class MiniMaxImageExtractor(BaseExtractor):
                 return
             debug_dir.mkdir(parents=True, exist_ok=True)
             ts = _dt.now().strftime("%Y%m%d_%H%M%S")
-            debug_path = debug_dir / f"pic_{ts}_vision_error.json"
+            debug_path = paths.checked(debug_dir / f"pic_{ts}_vision_error.json")
             import json as _json
 
             payload = {

@@ -564,7 +564,7 @@ for p, c in d['position_nav_consistency'].items():
 ```bash
 # 归档目录命名：使用系统当前日期（user 发送图片的"今天"）
 ARCHIVE_DATE=$(date +%Y-%m-%d)
-IMAGE_DIR="/home/pascal/workspace/yquant-investment/skills/data/source/smart-money/${ARCHIVE_DATE}/image"
+IMAGE_DIR="/home/pascal/workspace/yquant-investment/data/source/smart-money/${ARCHIVE_DATE}/image"
 mkdir -p "$IMAGE_DIR"
 
 # 命名用时间戳，**不要加 _unknown 后缀**（2026-06-26 用户纠正：多此一举）
@@ -576,7 +576,7 @@ cp <用户截图本地路径> "$DST"
 
 | 日期 | 含义 | 用途 |
 |------|------|------|
-| **归档日期** (archive_date) | 用户**发送图片的当天** | 目录命名 `skills/data/source/smart-money/{archive_date}/image/` |
+| **归档日期** (archive_date) | 用户**发送图片的当天** | 目录命名 `data/source/smart-money/{archive_date}/image/` |
 | **业务日期** (business_date) | 图片**内容显示的日期** | 由 OCR 自己从 `截止日期` 列读取，写入 MongoDB 的 `trade_date` / `position_date` / `nav_date` 字段 |
 | **系统日期** (system_date) | pipeline **实际跑的时刻** | pipeline 内部归档目录会再用一次系统日期（可能和 archive_date 跨日） |
 
@@ -660,7 +660,7 @@ from scripts.run_message_pipeline import run_pipeline
 result = asyncio.run(run_pipeline(
     raw_text="截止日期\t产品名称\t...",
     date_str="2026-05-03",
-    source_root=Path("skills/data/source/smart-money"),
+    source_root=Path("data/source/smart-money"),
     dry_run=False,
 ))
 ```
@@ -758,8 +758,8 @@ cd /home/pascal/workspace/yquant-investment && \
 
 关键目录语义：
 
-- `skills/data/source/smart-money/{system_date}/image/`：归档原始图片、OCR raw JSON、生成的 Excel。
-- `skills/data/source/smart-money/{system_date}/review_pending/`：需要人工确认的 Wind code / asset name 异常 CSV 与 JSON。
+- `data/source/smart-money/{system_date}/image/`：归档原始图片、OCR raw JSON、生成的 Excel。
+- `data/source/smart-money/{system_date}/review_pending/`：需要人工确认的 Wind code / asset name 异常 CSV 与 JSON。
 - 归档目录**永远用系统接收日期**（`folder_date = datetime.now()`），与 `--date` 无关。业务日期 `position_date` / `nav_date` 由 OCR 自己从图内 `截止日期` 列识别（2026-06-26 改造后 `run_unified_image_pipeline.py` 已删除 `--date` 参数）。
 
 MiniMax raw/debug JSON 文件命名为 `pic_{timestamp}_vision_raw.json`、`pic_{timestamp}_vision_retry.json` 或 `pic_{timestamp}_vision_error.json`，只作为 OCR 审计与问题复盘材料，不作为后续入库入口。
@@ -776,7 +776,7 @@ MiniMax raw/debug JSON 文件命名为 `pic_{timestamp}_vision_raw.json`、`pic_
 from pathlib import Path
 import pandas as pd
 
-pending_files = sorted(Path(f"skills/data/source/smart-money/{date}/review_pending").glob("*_pending.csv"))
+pending_files = sorted(Path(f"data/source/smart-money/{date}/review_pending").glob("*_pending.csv"))
 for pf in pending_files:
     df = pd.read_csv(pf)
     pending = df[df["名称复核状态"] == "pending_review"]
@@ -872,7 +872,7 @@ agent 收到用户发图时，**3 个日期必须分别明确**：
 
 收到图片时**只做 4 件事**，不要在前置或中间塞任何额外步骤：
 
-1. **归档**到 `skills/data/source/smart-money/{archive_date}/image/`
+1. **归档**到 `data/source/smart-money/{archive_date}/image/`
 2. **不读图** — 不用 `vision_analyze` / `mcp_Z_AI_Vision_MCP_*` / `mcp_MiniMax_Token_Plan_MCP_understand_image` 给用户描述图片内容（OCR 是 pipeline 的活，不是 agent 的）
 3. **不做去重 / sanity check**：
    - 不要 `md5sum` 检查 image cache（重发就让 pipeline 跑多次，MongoDB unique key 自然 upsert）
@@ -895,7 +895,7 @@ agent 收到用户发图时，**3 个日期必须分别明确**：
 归档时**用时间戳命名，不加 `_unknown` 后缀**：
 
 ```bash
-cp $USER_IMAGE skills/data/source/smart-money/{archive_date}/image/portfolio_{YYYY-MM-DD}_{HHMMSS}.jpg
+cp $USER_IMAGE data/source/smart-money/{archive_date}/image/portfolio_{YYYY-MM-DD}_{HHMMSS}.jpg
 ```
 
 **反例（不这样做）**：
@@ -1048,11 +1048,11 @@ OCR 输出的资产名称有 2 类常见错误，**永久映射**应写入 `scri
 **判断"哪些图还没跑过 pipeline"的标准做法**：
 ```bash
 # 已跑过 pipeline 的图 = 留下了同名 xlsx 的图
-ls skills/data/source/smart-money/2026-06-27/image/portfolio_*.xlsx 2>/dev/null \
+ls data/source/smart-money/2026-06-27/image/portfolio_*.xlsx 2>/dev/null \
   | sed 's/portfolio_/portfolio_/; s/\.xlsx$/.jpg/' | sort -u > /tmp/ran.txt
 
 # 归档目录里所有图
-ls skills/data/source/smart-money/2026-06-27/image/portfolio_*.jpg | sort -u > /tmp/archived.txt
+ls data/source/smart-money/2026-06-27/image/portfolio_*.jpg | sort -u > /tmp/archived.txt
 
 # 还没跑过的 = 差集
 comm -23 /tmp/archived.txt /tmp/ran.txt
@@ -1224,16 +1224,16 @@ sed -i 's/688008\.SH,联讯仪器/688808.SH,联讯仪器/' \
 **正确 glob**：
 ```bash
 # 归档 jpg
-ls skills/data/source/smart-money/2026-06-27/image/portfolio_2026-06-27_20*.jpg
+ls data/source/smart-money/2026-06-27/image/portfolio_2026-06-27_20*.jpg
 
 # pipeline 产出 xlsx（不同格式！）
-ls skills/data/source/smart-money/2026-06-27/image/portfolio_20260627_20*.xlsx
+ls data/source/smart-money/2026-06-27/image/portfolio_20260627_20*.xlsx
 
 # 注意：同一天的 xlsx 与 jpg 时间戳前缀 2026-06-27 vs 20260627 不一致
 ```
 
 **诊断步骤**：
-1. `ls skills/data/source/smart-money/$(date +%Y-%m-%d)/image/` 列出所有文件
+1. `ls data/source/smart-money/$(date +%Y-%m-%d)/image/` 列出所有文件
 2. 按扩展名分组（jpg vs xlsx vs json）
 3. 找 jpg 中没有对应 xlsx 的（去掉扩展名前缀后比较，但要先剥离日期格式差异）
 4. 用 MongoDB 入库时间戳交叉验证（更可靠）
@@ -1287,11 +1287,11 @@ nav_record['share']  # SM001 早期记录没这个字段
 ls -la /home/pascal/.hermes/profiles/yquant/image_cache/img_*.jpg | tail -20
 
 # 2. 看今天归档目录的 xlsx 是否已经生成（pipeline 跑过的痕迹）
-ls /home/pascal/workspace/yquant-investment/skills/data/source/smart-money/$(date +%Y-%m-%d)/image/*.xlsx 2>/dev/null | wc -l
+ls /home/pascal/workspace/yquant-investment/data/source/smart-money/$(date +%Y-%m-%d)/image/*.xlsx 2>/dev/null | wc -l
 # 如果 xlsx 数 > 0，且 unique hash 数 ≈ archive 数 → watcher 已经处理过
 
 # 3. 看今天 review_pending 是否有新文件
-ls /home/pascal/workspace/yquant-investment/skills/data/source/smart-money/$(date +%Y-%m-%d)/review_pending/*.csv 2>/dev/null | wc -l
+ls /home/pascal/workspace/yquant-investment/data/source/smart-money/$(date +%Y-%m-%d)/review_pending/*.csv 2>/dev/null | wc -l
 ```
 
 **判定规则**：
@@ -1347,7 +1347,7 @@ ls /home/pascal/workspace/yquant-investment/skills/data/source/smart-money/$(dat
 cd /home/pascal/workspace/yquant-investment && .venv/bin/python3 -c "
 from openpyxl import Workbook
 wb = Workbook(); ws = wb.active; ws.append(['marker'])
-wb.save('skills/data/source/smart-money/2026-06-27/image/portfolio_20260627_094957.xlsx')
+wb.save('data/source/smart-money/2026-06-27/image/portfolio_20260627_094957.xlsx')
 "
 ```
 
@@ -1510,7 +1510,7 @@ cd /home/pascal/workspace/yquant-investment && \
   PYTHONPATH=/home/pascal/workspace/yquant-investment \
   .venv/bin/python \
   skills/data/data-pipeline/scripts/load_pending_confirmed.py \
-  --csv "skills/data/source/smart-money/{date}/review_pending/{filename}_pending.csv" \
+  --csv "data/source/smart-money/{date}/review_pending/{filename}_pending.csv" \
   --confirm-all
 ```
 
@@ -1627,7 +1627,7 @@ if is_batch_end(user_message):
 
 ```bash
 python3 skills/data/data-pipeline/scripts/load_pending_confirmed.py \
-  --csv "skills/data/source/smart-money/{date}/review_pending/{filename}_pending.csv" \
+  --csv "data/source/smart-money/{date}/review_pending/{filename}_pending.csv" \
   --confirm-all
 ```
 
